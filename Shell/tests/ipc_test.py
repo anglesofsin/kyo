@@ -132,6 +132,7 @@ class CoreIPC(unittest.TestCase):
     def test_close_request_preserves_page_until_native_confirmation(self):
         process = self.start()
         self.read(process)
+        self.send(process, {"type":"navigate", "input":"https://close.example/"})
         requested = self.send(process, {"type":"request_close", "id":2})
         self.assertEqual(requested["state"]["active_tab"], 2)
         self.assertEqual(requested["effects"][0]["type"], "request_close")

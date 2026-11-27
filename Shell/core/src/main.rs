@@ -107,6 +107,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         state = serde_json::from_slice(&fs::read(path)?)?;
         state.validate()?;
+        state.consolidate_new_tabs();
         for t in &mut state.tabs {
             t.loading = false;
             t.sleeping = true;
@@ -151,9 +152,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let parsed = serde_json::from_slice::<Command>(&line);
         let mut response = match parsed {
             Ok(command) => {
-                let query = matches!(command, Command::Query { .. });
+                let persist = match &command {
+                    Command::Query { .. }
+                    | Command::RequestClose { .. }
+                    | Command::Native { .. }
+                    | Command::CopyValue { .. } => false,
+                    Command::CloseTab { id } | Command::EngineUpdate { id, .. } => {
+                        state.tabs.iter().any(|tab| tab.id == *id)
+                    }
+                    _ => true,
+                };
                 let mut response = state.dispatch(command, now);
-                if !query
+                if persist
                     && response.error.is_none()
                     && !private
                     && let Some(path) = &session

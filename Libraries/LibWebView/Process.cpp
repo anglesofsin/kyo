@@ -161,7 +161,9 @@ Vector<ByteString> Process::helper_process_environment(ProcessType type)
         }
         if (type == ProcessType::AudioServer)
             is_allowed |= audio_names.contains_slow(entry.name);
-        if (type == ProcessType::Compositor || type == ProcessType::VideoDecoderServer)
+        // Hub launches these GPU helpers and must retain their driver selection.
+        // Without it Nix's explicit ICD manifests disappear before the second spawn.
+        if (type == ProcessType::Hub || type == ProcessType::Compositor || type == ProcessType::VideoDecoderServer)
             is_allowed |= any_of(gpu_prefixes, [&](auto prefix) { return entry.name.starts_with(prefix); });
         if (is_allowed)
             environment.append(entry.full_entry);

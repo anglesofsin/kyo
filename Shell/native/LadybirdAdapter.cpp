@@ -337,7 +337,7 @@ void KyoAdapter::metadataChanged(Tab& t, bool immediate)
         }
     }
     auto id = t.property("kyoId").toULongLong();
-    if (!id)
+    if (!id || tab(id) != &t)
         return;
     auto bytes = t.url().serialize().to_byte_string();
     // Scripts can update a document title repeatedly. Coalesce updates per tab
@@ -398,7 +398,9 @@ void KyoAdapter::tabRemoved(Tab& t)
     m_tabs.remove(id);
     m_metadataUpdates.remove(id);
     m_shell->setTabIcon(id, {});
-    if (m_initialized && !m_applying && id)
+    // Native removal is the acknowledgement even if it happens reentrantly
+    // while another Rust effect is being applied. Never drop that acknowledgement.
+    if (m_initialized && id)
         m_shell->backend().command({ { "type", "close_tab" }, { "id", QVariant::fromValue(id) } });
 }
 void KyoAdapter::tabSelected(Tab& t)
@@ -508,6 +510,8 @@ void KyoAdapter::execute(QVariantMap const& effect)
         if (ids.isEmpty())
             restoreSplit();
         activate(id);
+        if (auto* root = m_shell->quick().rootObject(); root && root->property("newTab").toBool())
+            focusAddress();
     } else if (type == "request_close") {
         m_applying = false;
         if (auto* t = tab(id))

@@ -20,8 +20,18 @@ if [[ ${KYO_UI_GPU:-1} != 1 || ${KYO_SAFE_RENDERING:-0} == 1 ]]; then
 elif [[ -d /nix/store && -z ${QT_QUICK_BACKEND:-} ]]; then
     export QSG_RHI_BACKEND="${QSG_RHI_BACKEND:-opengl}"
 fi
-# Opt into Vulkan page painting once the local driver has been verified.
-if [[ ${KYO_ENABLE_GPU:-0} != 1 ]]; then
+# Nix's Vulkan loader may not search the active system driver's manifest directory.
+# Use its manifests only when the user has not selected a driver explicitly.
+if [[ -d /nix/store && -d /run/opengl-driver/share/vulkan/icd.d && -z ${VK_DRIVER_FILES:-} && -z ${VK_ICD_FILENAMES:-} ]]; then
+    shopt -s nullglob
+    kyo_driver_files=(/run/opengl-driver/share/vulkan/icd.d/*.json)
+    if (( ${#kyo_driver_files[@]} )); then
+        export VK_DRIVER_FILES="$(IFS=:; echo "${kyo_driver_files[*]}")"
+    fi
+fi
+# Vulkan page painting is enabled after verifying the active Nix driver closure.
+# KYO_ENABLE_GPU=0 and the safe-mode switch retain CPU recovery.
+if [[ ${KYO_ENABLE_GPU:-1} != 1 || ${KYO_SAFE_RENDERING:-0} == 1 ]]; then
     exec "$kyo_binary" --force-cpu-painting "$@"
 fi
 exec "$kyo_binary" "$@"

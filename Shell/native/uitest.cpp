@@ -340,6 +340,10 @@ private slots:
         QTest::qWait(150);
         auto center = button->mapToItem(root, QPointF(button->width() / 2, button->height() / 2)).toPoint();
         QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, center);
+        QTRY_COMPARE(shell.backend().state().value("tabs").toList().size(), 1);
+        shell.backend().command({ { "type", "navigate" }, { "input", "https://example.com/" } });
+        QTRY_COMPARE(root->property("activeUrl").toString(), QString("https://example.com/"));
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, center);
         QTRY_COMPARE(shell.backend().state().value("tabs").toList().size(), 2);
         shell.quick().setFocus();
         QTest::keyClick(&shell.quick(), Qt::Key_L, Qt::ControlModifier);

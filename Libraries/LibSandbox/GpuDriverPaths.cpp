@@ -15,6 +15,7 @@
 #include <LibCore/StandardPaths.h>
 #include <LibCore/System.h>
 #include <LibSandbox/Sandbox.h>
+#include <dlfcn.h>
 
 namespace Sandbox {
 
@@ -30,18 +31,29 @@ static ErrorOr<void> add_manifest_library_paths(Vector<PathRule>& paths, StringV
     if (manifest.is_error() || !manifest.value().is_object())
         return {};
 
-    auto add_library_path = [&](JsonObject const& entry) -> ErrorOr<void> {
+    auto add_library_path = [&](JsonObject const& entry, bool is_driver = false) -> ErrorOr<void> {
         auto library_path = entry.get_string("library_path"sv);
         if (!library_path.has_value() || !library_path->contains('/'))
             return {};
         auto path = LexicalPath::absolute_path(LexicalPath::dirname(manifest_path), *library_path);
-        return add_path_if_exists(paths, path, PathRule::Access::ReadOnly);
+        TRY(add_path_if_exists(paths, path, PathRule::Access::ReadOnly));
+        if (is_driver && path.starts_with("/nix/store/"sv)) {
+            // Nix places a driver's dependencies in distinct immutable directories.
+            // Discover its actual loaded dependencies before Landlock, rather than
+            // allowing the whole store or forwarding arbitrary loader search paths.
+            if (auto* handle = dlopen(path.characters(), RTLD_LAZY | RTLD_LOCAL)) {
+                auto result = add_loaded_library_directories(paths, "/nix/store"sv);
+                dlclose(handle);
+                TRY(result);
+            }
+        }
+        return {};
     };
 
     auto const& object = manifest.value().as_object();
     for (auto key : { "ICD"sv, "layer"sv }) {
         if (auto entry = object.get_object(key); entry.has_value())
-            TRY(add_library_path(*entry));
+            TRY(add_library_path(*entry, key == "ICD"sv));
     }
     if (auto layers = object.get_array("layers"sv); layers.has_value()) {
         for (auto const& layer : layers->values()) {

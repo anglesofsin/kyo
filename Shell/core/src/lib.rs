@@ -436,6 +436,15 @@ impl State {
             .ok_or_else(|| "Space no longer exists".into())
     }
     fn open(&mut self, url: String, now: u64, effects: &mut Vec<Value>) -> Result<(), String> {
+        if url == NEW_TAB
+            && let Some(tab) = self
+                .tabs
+                .iter()
+                .find(|tab| tab.space == self.active_space && !tab.pinned && tab.url == NEW_TAB)
+        {
+            let id = tab.id;
+            return self.select(id, now, effects);
+        }
         if self.tabs.len() >= MAX_TABS {
             return Err("Tab limit reached".into());
         }
@@ -469,10 +478,12 @@ impl State {
         Ok(())
     }
     fn close(&mut self, id: Id, now: u64, effects: &mut Vec<Value>) -> Result<(), String> {
-        let i = self.tab_index(id)?;
+        let Some(i) = self.tabs.iter().position(|tab| tab.id == id) else {
+            return Ok(());
+        };
         let mut tab = self.tabs.remove(i);
         tab.loading = false;
-        if !self.private {
+        if !self.private && tab.url != NEW_TAB {
             self.closed.push(tab);
             if self.closed.len() > 100 {
                 self.closed.remove(0);
@@ -533,8 +544,13 @@ impl State {
             }
             Command::SelectTab { id } => self.select(id, now, effects)?,
             Command::RequestClose { id } => {
-                self.tab_index(id)?;
-                effects.push(json!({"type":"request_close", "id":id}));
+                if let Some(tab) = self.tabs.iter().find(|tab| tab.id == id) {
+                    let only_blank =
+                        tab.url == NEW_TAB && self.tabs.iter().filter(|other| other.space == tab.space).count() == 1;
+                    if !only_blank {
+                        effects.push(json!({"type":"request_close", "id":id}));
+                    }
+                }
             }
             Command::CloseTab { id } => self.close(id, now, effects)?,
             Command::Reopen => {
@@ -829,7 +845,9 @@ impl State {
                 title,
                 loading,
             } => {
-                let i = self.tab_index(id)?;
+                let Some(i) = self.tabs.iter().position(|tab| tab.id == id) else {
+                    return Ok(());
+                };
                 if url.len() > 16384 || title.len() > 65536 {
                     return Err("Page metadata too long".into());
                 }
@@ -933,6 +951,26 @@ impl State {
             }
         }
         Ok(())
+    }
+    /// Consolidate homes left by older builds while retaining every real page.
+    pub fn consolidate_new_tabs(&mut self) {
+        let mut homes = std::collections::HashMap::new();
+        for tab in &self.tabs {
+            if tab.url == NEW_TAB && !tab.pinned {
+                if tab.id == self.active_tab {
+                    homes.insert(tab.space, tab.id);
+                } else {
+                    homes.entry(tab.space).or_insert(tab.id);
+                }
+            }
+        }
+        self.tabs
+            .retain(|tab| tab.url != NEW_TAB || tab.pinned || homes.get(&tab.space) == Some(&tab.id));
+        self.closed.retain(|tab| tab.url != NEW_TAB);
+        self.split.retain(|id| self.tabs.iter().any(|tab| tab.id == *id));
+        if self.split.len() < 2 {
+            self.split.clear();
+        }
     }
     /// Validate persisted state before exposing it to the shell or native engine.
     pub fn validate(&self) -> Result<(), String> {
@@ -1050,6 +1088,87 @@ mod tests {
             resolve("localhost:8000", "duckduckgo").unwrap(),
             "http://localhost:8000/"
         );
+    }
+    #[test]
+    fn restoring_older_duplicate_homes_keeps_active_home_and_real_pages() {
+        let mut state = State::default();
+        send(
+            &mut state,
+            Command::NewTab {
+                input: "https://example.com/".into(),
+            },
+        );
+        let mut duplicate = state.tabs[0].clone();
+        duplicate.id = state.next_id;
+        state.next_id += 1;
+        state.active_tab = duplicate.id;
+        state.tabs.push(duplicate);
+        state.consolidate_new_tabs();
+        assert_eq!(state.tabs.len(), 2);
+        assert!(state.tabs.iter().any(|tab| tab.id == state.active_tab));
+        assert!(state.tabs.iter().any(|tab| tab.url == "https://example.com/"));
+        state.validate().unwrap();
+    }
+    #[test]
+    fn repeated_new_tab_and_close_blank_keep_one_stable_home() {
+        let mut state = State::default();
+        for _ in 0..50 {
+            send(&mut state, Command::NewTab { input: String::new() });
+            let id = state.active_tab;
+            let response = send(&mut state, Command::RequestClose { id });
+            assert!(response.effects.is_empty());
+        }
+        assert_eq!(state.tabs.len(), 1);
+        assert_eq!(state.active_tab, 2);
+        assert_eq!(state.next_id, 3);
+        assert!(state.closed.is_empty());
+    }
+    #[test]
+    fn new_tab_reuses_home_in_its_space_without_replacing_pages() {
+        let mut state = State::default();
+        send(
+            &mut state,
+            Command::NewTab {
+                input: "https://example.com/".into(),
+            },
+        );
+        let response = send(&mut state, Command::NewTab { input: String::new() });
+        assert_eq!(state.active_tab, 2);
+        assert_eq!(state.tabs.len(), 2);
+        assert_eq!(response.effects[0]["type"], "activate");
+        send(&mut state, Command::NewSpace { name: "Work".into() });
+        let home = state.active_tab;
+        send(&mut state, Command::NewTab { input: String::new() });
+        assert_eq!(state.active_tab, home);
+        assert_eq!(state.tabs.iter().filter(|tab| tab.url == NEW_TAB).count(), 2);
+    }
+    #[test]
+    fn delayed_close_and_metadata_are_idempotent() {
+        let mut state = State::default();
+        send(
+            &mut state,
+            Command::Navigate {
+                input: "https://example.com/".into(),
+            },
+        );
+        send(&mut state, Command::CloseTab { id: 2 });
+        let next = state.active_tab;
+        let snapshot = serde_json::to_value(&state).unwrap();
+        for command in [
+            Command::RequestClose { id: 2 },
+            Command::CloseTab { id: 2 },
+            Command::EngineUpdate {
+                id: 2,
+                url: "https://example.com/".into(),
+                title: "Late title".into(),
+                loading: false,
+            },
+        ] {
+            let response = send(&mut state, command);
+            assert!(response.effects.is_empty());
+            assert_eq!(serde_json::to_value(&state).unwrap(), snapshot);
+        }
+        assert_ne!(next, 2);
     }
     #[test]
     fn reset_appearance_only_changes_the_active_space() {
@@ -1297,7 +1416,12 @@ mod tests {
     #[test]
     fn closing_split_tab_returns_to_single_pane() {
         let mut s = State::default();
-        send(&mut s, Command::NewTab { input: String::new() });
+        send(
+            &mut s,
+            Command::NewTab {
+                input: "https://split.example/".into(),
+            },
+        );
         send(&mut s, Command::Split { id: 2, vertical: false });
         send(&mut s, Command::CloseTab { id: 2 });
         assert!(s.split.is_empty());
