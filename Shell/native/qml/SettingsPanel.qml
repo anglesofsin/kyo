@@ -57,6 +57,10 @@ Rectangle {
                         icon: "panel-left"
                     },
                     {
+                        name: "Search",
+                        icon: "search"
+                    },
+                    {
                         name: "Privacy",
                         icon: "shield-check"
                     },
@@ -119,7 +123,7 @@ Rectangle {
         x: 170
         width: parent.width - 170
         height: parent.height
-        sourceComponent: settings.category === "Appearance" ? appearance : preferences
+        sourceComponent: settings.category === "Appearance" ? appearance : settings.category === "Search" ? searchSettings : preferences
     }
     Component {
         id: appearance
@@ -128,6 +132,10 @@ Rectangle {
             border.width: 0
             radius: 16
         }
+    }
+    Component {
+        id: searchSettings
+        SearchSettings { shell: settings.shell }
     }
     Component {
         id: preferences
@@ -238,9 +246,9 @@ Rectangle {
                             }
                             KyoCombo {
                                 dark: shell.dark
-                                model: ["DuckDuckGo", "Brave", "Google"]
-                                currentIndex: ["duckduckgo", "brave", "google"].indexOf(shell.browserState.preferences.search)
-                                onActivated: settings.preference("search", ["duckduckgo", "brave", "google"][currentIndex])
+                                model: ["DuckDuckGo", "Brave", "Google"].concat((shell.browserState.preferences.custom_search_engines || []).map(e => e.name))
+                                currentIndex: ["duckduckgo", "brave", "google"].concat((shell.browserState.preferences.custom_search_engines || []).map(e => "custom:" + e.keyword)).indexOf(shell.browserState.preferences.search)
+                                onActivated: settings.preference("search", ["duckduckgo", "brave", "google"].concat((shell.browserState.preferences.custom_search_engines || []).map(e => "custom:" + e.keyword))[currentIndex])
                             }
                         }
                         RowLayout {

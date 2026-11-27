@@ -116,9 +116,16 @@ pub struct Visit {
     pub at: u64,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SearchEngine {
+    pub name: String,
+    pub keyword: String,
+    pub url: String,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
     pub search: String,
+    pub custom_search_engines: Vec<SearchEngine>,
     pub restore_session: bool,
     pub sleep_minutes: u32,
     pub clean_copied_links: bool,
@@ -137,6 +144,7 @@ impl Default for Preferences {
     fn default() -> Self {
         Self {
             search: "duckduckgo".into(),
+            custom_search_engines: vec![],
             restore_session: true,
             sleep_minutes: 30,
             clean_copied_links: true,
@@ -151,6 +159,74 @@ impl Default for Preferences {
             new_tab_opens: "page".into(),
             tab_switcher_order: "recent".into(),
         }
+    }
+}
+impl Preferences {
+    fn validate_search(&self) -> Result<(), String> {
+        if self.custom_search_engines.len() > 32 {
+            return Err("Choose at most 32 search engines".into());
+        }
+        let mut keywords = std::collections::HashSet::new();
+        for engine in &self.custom_search_engines {
+            label(&engine.name)?;
+            if engine.keyword.is_empty()
+                || engine.keyword.len() > 32
+                || !engine
+                    .keyword
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+                || !keywords.insert(engine.keyword.clone())
+            {
+                return Err("Search keywords must be unique letters, numbers, dashes or underscores".into());
+            }
+            if engine.url.len() > 4096
+                || engine.url.matches("{query}").count() != 1
+                || engine.url.chars().any(char::is_control)
+            {
+                return Err("Search URLs need exactly one {query} placeholder".into());
+            }
+            let sample = engine.url.replace("{query}", "kyo");
+            let parsed = Url::parse(&sample).map_err(|_| "Invalid search URL")?;
+            if !["http", "https"].contains(&parsed.scheme())
+                || parsed.host_str().is_none()
+                || !parsed.username().is_empty()
+                || parsed.password().is_some()
+                || engine
+                    .url
+                    .split("://")
+                    .nth(1)
+                    .unwrap_or("")
+                    .split('/')
+                    .next()
+                    .unwrap_or("")
+                    .contains("{query}")
+            {
+                return Err("Use a web search URL without credentials or a variable host".into());
+            }
+        }
+        if !["duckduckgo", "google", "brave"].contains(&self.search.as_str())
+            && !self
+                .search
+                .strip_prefix("custom:")
+                .is_some_and(|keyword| keywords.contains(keyword))
+        {
+            return Err("Choose an available search engine".into());
+        }
+        Ok(())
+    }
+    fn resolve(&self, input: &str) -> Result<String, String> {
+        let input = input.trim();
+        if let Some((keyword, query)) = input.strip_prefix('@').and_then(|s| s.split_once(' '))
+            && let Some(engine) = self.custom_search_engines.iter().find(|e| e.keyword == keyword)
+        {
+            return resolve_with_template(query, &self.search, Some(&engine.url));
+        }
+        let template = self
+            .search
+            .strip_prefix("custom:")
+            .and_then(|keyword| self.custom_search_engines.iter().find(|e| e.keyword == keyword))
+            .map(|e| e.url.as_str());
+        resolve_with_template(input, &self.search, template)
     }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -372,6 +448,9 @@ fn label(value: &str) -> Result<String, String> {
 }
 /// Resolve user input locally. Search text is never transmitted until navigation.
 pub fn resolve(input: &str, search: &str) -> Result<String, String> {
+    resolve_with_template(input, search, None)
+}
+fn resolve_with_template(input: &str, search: &str, template: Option<&str>) -> Result<String, String> {
     let input = input.trim();
     if input.len() > 16384 || input.chars().any(char::is_control) {
         return Err("Invalid address".into());
@@ -426,6 +505,10 @@ pub fn resolve(input: &str, search: &str) -> Result<String, String> {
     // A colon-prefixed scheme is never silently treated as a search.
     if input.split_whitespace().count() == 1 && input.contains(':') {
         return Err("Unsupported address scheme".into());
+    }
+    if let Some(template) = template {
+        let encoded: String = url::form_urlencoded::byte_serialize(input.as_bytes()).collect();
+        return Ok(template.replace("{query}", &encoded));
     }
     let mut url = Url::parse(match search {
         "google" => "https://www.google.com/search",
@@ -625,9 +708,9 @@ impl State {
         suggestions: &mut Vec<Value>,
     ) -> Result<(), String> {
         match command {
-            Command::NewTab { input } => self.open(resolve(&input, &self.preferences.search)?, now, effects)?,
+            Command::NewTab { input } => self.open(self.preferences.resolve(&input)?, now, effects)?,
             Command::OpenBackground { input } => {
-                let url = resolve(&input, &self.preferences.search)?;
+                let url = self.preferences.resolve(&input)?;
                 if url == NEW_TAB {
                     return Ok(());
                 }
@@ -643,7 +726,7 @@ impl State {
                 }
             }
             Command::Navigate { input } => {
-                let url = resolve(&input, &self.preferences.search)?;
+                let url = self.preferences.resolve(&input)?;
                 let i = self.tab_index(self.active_tab)?;
                 self.tabs[i].url = url.clone();
                 self.tabs[i].title = if url == NEW_TAB { "New Tab".into() } else { url.clone() };
@@ -877,7 +960,7 @@ impl State {
             }
             Command::Preferences { preferences } => {
                 if !["vertical", "horizontal"].contains(&preferences.tab_layout.as_str())
-                    || !["duckduckgo", "google", "brave"].contains(&preferences.search.as_str())
+                    || preferences.validate_search().is_err()
                     || !["top", "bottom", "next"].contains(&preferences.new_tab_position.as_str())
                     || !["recent", "above", "below"].contains(&preferences.after_closing_tab.as_str())
                     || !["page", "command"].contains(&preferences.new_tab_opens.as_str())
@@ -912,7 +995,7 @@ impl State {
                 if url.len() > 16384 || url.chars().any(char::is_control) {
                     return Err("Invalid link".into());
                 }
-                let url = resolve(&url, &self.preferences.search)?;
+                let url = self.preferences.resolve(&url)?;
                 if !url.starts_with("https://") && !url.starts_with("http://") {
                     return Err("Choose a web link".into());
                 }
@@ -977,7 +1060,7 @@ impl State {
                     return Err("Bookmark import exceeds 10,000 entries".into());
                 }
                 for entry in entries {
-                    let url = resolve(&entry.url, &self.preferences.search)?;
+                    let url = self.preferences.resolve(&entry.url)?;
                     if !url.starts_with("https://") && !url.starts_with("http://") {
                         return Err("Only web addresses may be imported as bookmarks".into());
                     }
@@ -990,7 +1073,7 @@ impl State {
             }
             Command::RemoveBookmark { id } => self.bookmarks.retain(|b| b.id != id),
             Command::UpdateBookmark { id, title, url } => {
-                let url = resolve(&url, &self.preferences.search)?;
+                let url = self.preferences.resolve(&url)?;
                 if url.starts_with("about:") {
                     return Err("Browser pages cannot be bookmarked".into());
                 }
@@ -1065,7 +1148,7 @@ impl State {
                 }
                 // Engine metadata must satisfy the same restore policy as saved tabs.
                 // Otherwise a redirect could save a session that cannot be reopened.
-                let url = resolve(&url, &self.preferences.search)?;
+                let url = self.preferences.resolve(&url)?;
                 let completed_navigation = self.tabs[i].url != url || self.tabs[i].loading;
                 self.tabs[i].url = url.clone();
                 self.tabs[i].title = title.chars().filter(|c| !c.is_control()).take(512).collect();
@@ -1205,7 +1288,7 @@ impl State {
             return Err("Invalid session dimensions or version".into());
         }
         if !["vertical", "horizontal"].contains(&self.preferences.tab_layout.as_str())
-            || !["duckduckgo", "brave", "google"].contains(&self.preferences.search.as_str())
+            || self.preferences.validate_search().is_err()
             || !["top", "bottom", "next"].contains(&self.preferences.new_tab_position.as_str())
             || !["recent", "above", "below"].contains(&self.preferences.after_closing_tab.as_str())
             || !["page", "command"].contains(&self.preferences.new_tab_opens.as_str())
@@ -1224,7 +1307,7 @@ impl State {
             if entry.0.len() > 16384 || entry.1.len() > 65536 {
                 return Err("Persisted page metadata too long".into());
             }
-            resolve(entry.0, &self.preferences.search)?;
+            self.preferences.resolve(entry.0)?;
         }
         let mut ids = std::collections::HashSet::new();
         for id in self
@@ -1266,9 +1349,9 @@ impl State {
             {
                 return Err("Invalid folder".into());
             }
-            resolve(&t.url, &self.preferences.search)?;
+            self.preferences.resolve(&t.url)?;
             if let Some(home) = &t.pinned_url {
-                resolve(home, &self.preferences.search)?;
+                self.preferences.resolve(home)?;
             }
         }
         if self.split.len() > 3
@@ -2189,5 +2272,74 @@ mod collection_expansion_tests {
             .error
             .is_some()
         );
+    }
+}
+
+#[cfg(test)]
+mod custom_search_tests {
+    use super::*;
+    fn engine() -> SearchEngine {
+        SearchEngine {
+            name: "Documentation".into(),
+            keyword: "docs".into(),
+            url: "https://search.example/find?q={query}".into(),
+        }
+    }
+    #[test]
+    fn custom_default_and_keyword_encode_without_changing_direct_links() {
+        let prefs = Preferences {
+            search: "custom:docs".into(),
+            custom_search_engines: vec![engine()],
+            ..Preferences::default()
+        };
+        assert!(prefs.validate_search().is_ok());
+        assert_eq!(
+            prefs.resolve("a & café").unwrap(),
+            "https://search.example/find?q=a+%26+caf%C3%A9"
+        );
+        assert_eq!(
+            prefs.resolve("https://example.org/path").unwrap(),
+            "https://example.org/path"
+        );
+        assert_eq!(
+            prefs.resolve("@docs hello world").unwrap(),
+            "https://search.example/find?q=hello+world"
+        );
+    }
+    #[test]
+    fn unsafe_templates_and_duplicate_keywords_are_rejected_transactionally() {
+        for template in [
+            "javascript:{query}",
+            "https://{query}.example/search",
+            "https://user:pass@example.com/?q={query}",
+            "https://example.com/?q={query}&x={query}",
+            "https://example.com/",
+        ] {
+            let mut s = State::default();
+            let mut custom = engine();
+            custom.url = template.into();
+            let preferences = Preferences {
+                custom_search_engines: vec![custom],
+                ..Preferences::default()
+            };
+            assert!(
+                s.dispatch(Command::Preferences { preferences }, 0).error.is_some(),
+                "{template}"
+            );
+            assert!(s.preferences.custom_search_engines.is_empty());
+        }
+        let prefs = Preferences {
+            custom_search_engines: vec![engine(), engine()],
+            ..Preferences::default()
+        };
+        assert!(prefs.validate_search().is_err());
+    }
+    #[test]
+    fn keyword_lookup_does_not_bypass_scheme_policy() {
+        let prefs = Preferences {
+            custom_search_engines: vec![engine()],
+            ..Preferences::default()
+        };
+        assert!(prefs.resolve("@docs javascript:alert(1)").is_err());
     }
 }

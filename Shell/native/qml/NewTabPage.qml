@@ -98,11 +98,11 @@ Item {
                     dark: shell.dark
                     implicitHeight: 28
                     implicitWidth: 130
-                    model: ["DuckDuckGo", "Brave", "Google"]
-                    currentIndex: ["duckduckgo", "brave", "google"].indexOf(shell.browserState.preferences ? shell.browserState.preferences.search : "duckduckgo")
+                    model: ["DuckDuckGo", "Brave", "Google"].concat((shell.browserState.preferences ? shell.browserState.preferences.custom_search_engines || [] : []).map(e => e.name))
+                    currentIndex: ["duckduckgo", "brave", "google"].concat((shell.browserState.preferences ? shell.browserState.preferences.custom_search_engines || [] : []).map(e => "custom:" + e.keyword)).indexOf(shell.browserState.preferences ? shell.browserState.preferences.search : "duckduckgo")
                     onActivated: {
                         let preferences = JSON.parse(JSON.stringify(shell.browserState.preferences));
-                        preferences.search = ["duckduckgo", "brave", "google"][currentIndex];
+                        preferences.search = ["duckduckgo", "brave", "google"].concat((preferences.custom_search_engines || []).map(e => "custom:" + e.keyword))[currentIndex];
                         shell.send({type: "preferences", preferences: preferences});
                     }
                 }

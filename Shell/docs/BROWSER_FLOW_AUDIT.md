@@ -73,3 +73,18 @@ captures in `output/kyo-collections-ui`; native build 34 passed against Ladybird
 run failed the rapid-close settling assertion; subsequent runs passed, so that
 intermittent timing/lifecycle case remains open rather than being declared fixed.
 No motor replacement or new rendering engine is introduced.
+
+## Custom search checkpoint
+
+The Rust shell now validates up to 32 custom engines (name, keyword and web URL
+with one `{query}` placeholder). Default-engine selection and `@keyword query`
+are supported. Direct URLs retain the existing scheme policy; search text is
+encoded before substitution. The settings page supports add/update/remove and
+removing the default custom engine resets the default to DuckDuckGo.
+
+61 Rust tests and strict Clippy passed. The isolated Qt suite passed 19 cases,
+including adding an engine through the settings controls and resolving a query;
+17 OpenGL chrome captures passed in `output/kyo-custom-search-ui`. The settings
+screenshot was inspected at `output/kyo-custom-search/settings.png`.
+These search changes are preview-validated and are not yet compiled into the
+full browser executable. Build 34 remains the last validated full runtime.
