@@ -95,6 +95,8 @@ pub struct Folder {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Tab {
     pub id: Id,
+    #[serde(default)]
+    pub opener: Option<Id>,
     pub space: Id,
     pub folder: Option<Id>,
     pub title: String,
@@ -368,6 +370,7 @@ impl Default for State {
             active_space: 1,
             tabs: vec![Tab {
                 id: 2,
+                opener: None,
                 space: 1,
                 folder: None,
                 title: "New Tab".into(),
@@ -783,6 +786,7 @@ impl State {
         let id = self.allocate()?;
         self.tabs.push(Tab {
             id,
+            opener: None,
             space: self.active_space,
             folder: None,
             title: if url == NEW_TAB { "New Tab".into() } else { url.clone() },
@@ -816,6 +820,45 @@ impl State {
         }
         Ok(())
     }
+    // Keep successive background links in opening order beside their source,
+    // including descendants, without inserting a child inside an active split.
+    fn background_family_end(&self, opener: Id) -> usize {
+        let Some(source) = self.tabs.iter().find(|t| t.id == opener) else {
+            return self.tabs.len();
+        };
+        if source.pinned {
+            return self
+                .tabs
+                .iter()
+                .position(|t| t.space == source.space && !t.pinned)
+                .unwrap_or(self.tabs.len());
+        }
+        let mut end = self
+            .tabs
+            .iter()
+            .position(|t| t.id == opener)
+            .map_or(self.tabs.len(), |i| i + 1);
+        let mut family = std::collections::HashSet::from([opener]);
+        if self.split.contains(&opener) {
+            for (index, tab) in self.tabs.iter().enumerate() {
+                if self.split.contains(&tab.id) {
+                    end = end.max(index + 1);
+                    family.insert(tab.id);
+                }
+            }
+        }
+        for (index, tab) in self.tabs.iter().enumerate().skip(end) {
+            if tab.space != source.space {
+                continue;
+            }
+            if tab.pinned || tab.folder != source.folder || !tab.opener.is_some_and(|id| family.contains(&id)) {
+                break;
+            }
+            family.insert(tab.id);
+            end = index + 1;
+        }
+        end
+    }
     fn select(&mut self, id: Id, now: u64, effects: &mut Vec<Value>) -> Result<(), String> {
         let i = self.tab_index(id)?;
         self.active_tab = id;
@@ -833,6 +876,12 @@ impl State {
             return Ok(());
         };
         let mut tab = self.tabs.remove(i);
+        for child in &mut self.tabs {
+            if child.opener == Some(id) {
+                child.opener = None;
+            }
+        }
+        tab.opener = None;
         tab.loading = false;
         if !self.private && tab.url != NEW_TAB {
             self.closed.push(tab);
@@ -965,8 +1014,17 @@ impl State {
                     return Ok(());
                 }
                 let active = self.active_tab;
+                let family_end = self.background_family_end(active);
+                let opener_folder = self.tabs[self.tab_index(active)?].folder;
                 self.open(url, now, effects)?;
                 let created = self.active_tab;
+                let index = self.tab_index(created)?;
+                self.tabs[index].opener = Some(active);
+                if self.preferences.new_tab_position == "next" {
+                    let mut tab = self.tabs.remove(index);
+                    tab.folder = opener_folder;
+                    self.tabs.insert(family_end.min(self.tabs.len()), tab);
+                }
                 self.active_tab = active;
                 if let Some(effect) = effects.last_mut() {
                     effect["background"] = json!(true);
@@ -2912,5 +2970,49 @@ mod deferred_tab_presence_tests {
         state.dispatch(Command::RestoreBookmark, 6);
         assert_eq!(state.bookmarks.len(), 1);
         assert_eq!(state.bookmarks[0].id, id);
+    }
+    #[test]
+    fn background_family_keeps_opening_order_and_folder() {
+        let mut state = State::default();
+        state.preferences.new_tab_position = "next".into();
+        state.dispatch(
+            Command::Navigate {
+                input: "https://source.example/".into(),
+            },
+            1,
+        );
+        let source = state.active_tab;
+        for (index, input) in ["https://first.example/", "https://second.example/"]
+            .into_iter()
+            .enumerate()
+        {
+            let response = state.dispatch(Command::OpenBackground { input: input.into() }, index as u64 + 2);
+            assert!(response.error.is_none());
+            assert_eq!(state.active_tab, source);
+        }
+        assert_eq!(state.tabs[1].url, "https://first.example/");
+        assert_eq!(state.tabs[2].url, "https://second.example/");
+        assert_eq!(state.tabs[1].opener, Some(source));
+        assert_eq!(state.tabs[2].opener, Some(source));
+        state.dispatch(Command::CloseTab { id: source }, 5);
+        assert!(state.tabs.iter().all(|tab| tab.opener.is_none()));
+    }
+
+    #[test]
+    fn native_blank_background_does_not_use_custom_start_page_or_focus() {
+        let mut state = State::default();
+        state.preferences.new_tab_url = "https://start.example/".into();
+        let active = state.active_tab;
+        let response = state.dispatch(
+            Command::OpenBackground {
+                input: "about:blank".into(),
+            },
+            1,
+        );
+        assert!(response.error.is_none());
+        assert_eq!(state.active_tab, active);
+        assert_eq!(state.tabs.iter().filter(|tab| tab.url == NEW_TAB).count(), 1);
+        assert_eq!(state.tabs.iter().filter(|tab| tab.url == "about:blank").count(), 1);
+        assert_eq!(response.effects[0]["background"], true);
     }
 }

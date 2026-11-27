@@ -463,9 +463,9 @@ void KyoAdapter::metadataChanged(Tab& t, bool immediate)
     // before crossing IPC and syncing the session, keeping only the latest value.
     auto displayUrl=QString::fromUtf8(bytes.characters(), static_cast<qsizetype>(bytes.length()));
     if(displayUrl.startsWith("about:newtab"))displayUrl="about:newtab";
-    if(displayUrl=="about:blank" && t.title()=="New Tab")displayUrl="about:newtab";
-    // Kyo supplies its own new-tab surface instead of Ladybird's first-run page.
-    if (displayUrl == "about:welcome") {
+    // Only an existing shell home may normalize the engine's blank/welcome
+    // document. Script-created and background blank documents are real tabs.
+    if (displayUrl == "about:welcome" || displayUrl == "about:blank") {
         auto records = m_shell->backend().state().value("tabs").toList();
         for (auto const& record : records) {
             auto info = record.toMap();
@@ -502,7 +502,11 @@ void KyoAdapter::tabAdded(Tab& t)
     auto bytes = t.url().serialize().to_byte_string();
     auto url = QString::fromUtf8(bytes.characters(), static_cast<qsizetype>(bytes.length()));
     t.setProperty("kyoPending", true);
-    m_shell->backend().command({ { "type", "new_tab" }, { "input", url.isEmpty() ? QString("about:newtab") : url } });
+    // initialize_tab runs before new_tab_from_url navigates. Adopt this native
+    // blank document rather than invoking the configurable shell start page.
+    // In particular, a middle-click must not activate its new background tab.
+    bool background = m_window.current_tab() != &t;
+    m_shell->backend().command({ { "type", background ? "open_background" : "new_tab" }, { "input", url.isEmpty() ? QString("about:blank") : url } });
 }
 void KyoAdapter::tabReplaced(Tab& oldTab, Tab& replacement)
 {

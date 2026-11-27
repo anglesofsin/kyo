@@ -42,6 +42,9 @@ implementation pass is complete. Do not describe source additions below as teste
 - Repeated shell close requests no longer escalate an outstanding native
   beforeunload decision into a forced close. Native confirmation/cancellation
   still determines removal; final dialog/cancellation tests remain required.
+- Native background-tab adoption preserves focus and distinguishes real blank
+  documents from Kyo home. Background links in next-to-current mode retain
+  opening order, opener identity and folder placement without splitting panes.
 - New Rust/Qt regression cases and an isolated reader integration test are written
   but have NOT been run against these additions.
 
@@ -49,7 +52,8 @@ implementation pass is complete. Do not describe source additions below as teste
 
 - Bookmark drag/drop and broader import sources; whole-batch undo improvements.
 - Peek and compact-window lifecycle/adoption, link routing policies (Air Traffic).
-- Opener-aware tab families; multiselect and moves between windows.
+- Broader opener policies (pinned-family grouping, explicit opener supplied by
+  the page engine), tab multiselect and moves between windows.
 - Nested tab groups, group looks and complete split composition persistence.
 - Full session navigation history/recovery; beforeunload cancellation and rapid
   close queues; investigate the previously intermittent native-close assertion.
