@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#pragma once
+#include <QHash>
+#include <QObject>
+#include <QPointer>
+#include <QTimer>
+#include <QVariantMap>
+#include <QWidget>
+class ShellView;
+class QSplitter;
+namespace Ladybird {
+
+class BrowserWindow;
+class Tab;
+// Owns integration only; browser policy and interface state remain in Rust.
+class KyoAdapter final : public QObject {
+    Q_OBJECT
+public:
+    explicit KyoAdapter(BrowserWindow&);
+    ~KyoAdapter() override;
+    void tabAdded(Tab&);
+    void tabRemoved(Tab&);
+    void tabSelected(Tab&);
+    void metadataChanged(Tab&, bool immediate = false);
+    void showCommandBar();
+
+protected:
+    bool eventFilter(QObject*, QEvent*) override;
+
+private:
+    void initialize();
+    void execute(QVariantMap const&);
+    void attach(qulonglong, Tab&);
+    void flushMetadata();
+    void activate(qulonglong);
+    void restoreSplit();
+    void split(QVariantList const&, bool vertical);
+    Tab* tab(qulonglong) const;
+    Tab* materialize(qulonglong);
+    BrowserWindow& m_window;
+    ShellView* m_shell { nullptr };
+    QHash<qulonglong, QPointer<Tab>> m_tabs;
+    QHash<qulonglong, QVariantMap> m_metadataUpdates;
+    QTimer m_metadataTimer;
+    struct SplitView {
+        QPointer<QWidget> view;
+        QPointer<QWidget> parent;
+    };
+    QList<SplitView> m_splitViews;
+    QSplitter* m_splitter { nullptr };
+    bool m_applying { false };
+    bool m_initialized { false };
+    bool m_viewportVisible { false };
+};
+
+}

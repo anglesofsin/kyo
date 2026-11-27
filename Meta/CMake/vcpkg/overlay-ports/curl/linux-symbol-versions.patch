@@ -1,0 +1,12 @@
+diff --git a/lib/CMakeLists.txt b/lib/CMakeLists.txt
+--- a/lib/CMakeLists.txt
++++ b/lib/CMakeLists.txt
+@@ -282,2 +282,8 @@
++  # System Qt/libproxy on Linux can require CURL_OPENSSL_4 symbols. Export
++  # curl's standard version nodes so the private dependency remains compatible.
++  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
++    set(CURL_LIBCURL_VERSIONED_SYMBOLS ON)
++  endif()
++
+   if(CURL_LIBCURL_VERSIONED_SYMBOLS)
+     if(NOT DEFINED CURL_LIBCURL_VERSIONED_SYMBOLS_PREFIX)

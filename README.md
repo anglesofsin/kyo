@@ -1,55 +1,34 @@
-# Ladybird
+# Kyo
 
-[Ladybird](https://ladybird.org) is a truly independent web browser, using a novel engine based on web standards.
+Kyo is an independent browser project built on Ladybird, with a new Rust-driven native shell inspired by the minimal interfaces of Ardia and Yab. The goal is a fast, quiet browser with a customizable macOS-style interface and no AI features.
 
-> [!IMPORTANT]
-> Ladybird is in a pre-alpha state, and only suitable for use by developers
->
+**Development status:** the native shell builds independently and has automated state, persistence and UI interaction tests. The new shell's full Ladybird integration is under development. It is not yet a production-ready browser, and the full reference feature set is not complete.
 
-## Features
+## Native shell
 
-We aim to build a complete, usable browser for the modern web.
+The new [shell](Shell/README.md) uses Rust for browser state and policy, and Qt Quick for the interface. It includes spaces, folders, pinned tabs, local command-field suggestions, a local calculator, bookmarks, session state, gradient themes, configurable sidebar materials and light/dark appearance.
 
-Ladybird uses a [multi-process architecture](Documentation/ProcessArchitecture.md) with a main UI process,
-WebContent renderer processes, and helper processes for tasks such as networking, image decoding, compositing and media.
+```sh
+cargo test --manifest-path Shell/core/Cargo.toml --locked
+cmake -S Shell -B Build/kyo-shell -G Ninja
+cmake --build Build/kyo-shell
+Build/kyo-shell/native/kyo-shell-preview
+```
 
-Documents from different sites run in separate renderer processes, each sandboxed from the rest of the system.
-Image decoding and network connections are done out of process, separately for each site, to be more robust against
-malicious content.
+The preview deliberately has no web renderer. It validates the real native interface without misrepresenting a prototype as a working engine integration. Read the [architecture](Shell/docs/ARCHITECTURE.md) and [feature validation ledger](Shell/docs/PARITY.md).
 
-At the moment, many core library support components are inherited from SerenityOS:
+## Browser engine
 
-- LibWeb: Web rendering engine
-- LibJS: JavaScript engine
-- LibWasm: WebAssembly implementation
-- LibCrypto/LibTLS: Cryptography primitives and Transport Layer Security
-- LibHTTP: HTTP/1.1 client
-- LibGfx: 2D Graphics Library, Image Decoding and Rendering
-- LibUnicode: Unicode and locale support
-- LibMedia: Audio and video playback
-- LibCore: Event loop, OS abstraction layer
-- LibIPC: Inter-process communication
+Ladybird supplies the independent standards-based web engine, JavaScript and WebAssembly runtimes, multiprocess isolation and sandboxing. Root engine builds require their own dependencies and Rust toolchain; see the [build instructions](Documentation/BuildInstructionsLadybird.md).
 
-## How do I build and run this?
+```sh
+python Meta/ladybird.py build --jobs 2
+```
 
-See [build instructions](Documentation/BuildInstructionsLadybird.md) for information on how to build Ladybird.
+The new shell is selected with `KYO_NATIVE_SHELL`. Keep the upstream fallback available with `-DKYO_NATIVE_SHELL=OFF` while validating engine integration. Upstream auto-update feeds are disabled for this fork.
 
-Ladybird runs on Linux, macOS, Windows (with WSL2), and many other \*Nixes.
+## References and licensing
 
-## How do I read the documentation?
+Design references: [Ardia](https://github.com/ardia-browser/ardia) and [Yab](https://github.com/yetanotherbrowser/yab). Kyo's shell is independently implemented; it does not copy GPL application source from Ardia.
 
-Code-related documentation can be found in the [documentation](Documentation/) folder.
-
-## Get in touch and participate!
-
-Join [our Discord server](https://discord.gg/nvfjVJ4Svh) to participate in issue and development discussions.
-
-Please read [Getting involved with Ladybird](Documentation/GettingStartedContributing.md) if you're new to Ladybird and want to help.
-
-Before opening an issue, please see the [issue policy](CONTRIBUTING.md#issue-policy) and the [detailed issue-reporting guidelines](ISSUES.md).
-
-The project participation guidelines can be found in [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
-## License
-
-Ladybird is licensed under a 2-clause BSD license.
+The existing Ladybird code and new shell use the repository's [BSD-2-Clause license](LICENSE). Lucide control icons retain their ISC license; bundled Inter retains its SIL Open Font License. Third-party notices live with their assets in `Shell/native/qml`.

@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: BSD-2-Clause
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+Item {
+    id: row
+    required property var tab
+    required property var shell
+    objectName: "tabRow-" + tab.id
+    readonly property var iconRevision: backend.icons[String(tab.id)] || 0
+    property bool active: shell.browserState.active_tab === tab.id
+    implicitHeight: shell.rowHeight
+    Component.onCompleted: shell.registerRow(row)
+    Component.onDestruction: if (shell)
+        shell.unregisterRow(row)
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: 2
+        radius: 9
+        color: row.active ? (shell.dark ? "#563a3c40" : "#bfffffff") : hit.containsMouse ? (shell.dark ? "#16ffffff" : "#0b000000") : "transparent"
+        Behavior on color {
+            ColorAnimation {
+                duration: shell.look.reduced_motion ? 0 : 100
+            }
+        }
+        border.width: row.activeFocus ? 2 : row.active ? 1 : 0
+        border.color: row.activeFocus ? "#809f99" : shell.dark ? "#1fffffff" : "#40ffffff"
+    }
+    MouseArea {
+        id: hit
+        anchors.fill: parent
+        hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        property point pressPosition: Qt.point(0, 0)
+        onPressed: mouse => pressPosition = Qt.point(mouse.x, mouse.y)
+        onClicked: mouse => {
+            row.forceActiveFocus(Qt.MouseFocusReason);
+            if (mouse.button === Qt.RightButton)
+                menu.popup();
+            else if (mouse.button === Qt.MiddleButton)
+                shell.send({
+                    type: "request_close",
+                    id: row.tab.id
+                });
+            else
+                shell.send({
+                    type: "select_tab",
+                    id: row.tab.id
+                });
+        }
+        drag.target: dragHandle
+        onReleased: mouse => {
+            let distance = Math.abs(mouse.x - pressPosition.x) + Math.abs(mouse.y - pressPosition.y);
+            if (mouse.button === Qt.LeftButton && distance >= 12) {
+                // Use the pointer position: Qt's drag target starts moving only
+                // after its threshold, and can lag behind the actual drop point.
+                let p = hit.mapToItem(shell, mouse.x, mouse.y);
+                shell.dropTab(row.tab.id, p.x, p.y);
+            }
+            dragHandle.x = 0;
+            dragHandle.y = 0;
+        }
+    }
+    Item {
+        id: dragHandle
+    }
+    RowLayout {
+        anchors.fill: parent
+        anchors.leftMargin: 9
+        anchors.rightMargin: 6
+        spacing: 5
+        Image {
+            objectName: "tabIcon-" + row.tab.id
+            source: row.iconRevision && !row.tab.loading && !row.tab.sleeping ? "image://tab-icons/" + row.tab.id + "?v=" + row.iconRevision : "icons/" + (shell.dark ? "dark/" : "") + (row.tab.loading ? "rotate-cw" : row.tab.sleeping ? "history" : "globe") + ".svg"
+            sourceSize.width: 32
+            sourceSize.height: 32
+            Layout.preferredWidth: 16
+            Layout.preferredHeight: 16
+            fillMode: Image.PreserveAspectFit
+            Accessible.ignored: true
+        }
+        Text {
+            textFormat: Text.PlainText
+            text: row.tab.title || qsTr("New Tab")
+            color: shell.ink
+            opacity: row.tab.sleeping ? 0.6 : 1
+            font.family: kyoFontFamily
+            font.pixelSize: shell.fontSize
+            elide: Text.ElideRight
+            Layout.fillWidth: true
+        }
+        KyoButton {
+            symbol: row.tab.muted ? "♪" : "×"
+            text: row.tab.muted ? qsTr("Unmute tab") : qsTr("Close tab")
+            dark: shell.dark
+            size: 24
+            visible: row.active || hit.containsMouse
+            onClicked: shell.send({
+                type: row.tab.muted ? "mute" : "request_close",
+                id: row.tab.id
+            })
+        }
+    }
+    KyoMenu {
+        id: menu
+        dark: shell.dark
+        KyoMenuItem {
+            text: row.tab.pinned ? qsTr("Unpin tab") : qsTr("Pin tab")
+            onTriggered: shell.send({
+                type: "pin",
+                id: row.tab.id
+            })
+        }
+        KyoMenuItem {
+            text: qsTr("Duplicate tab")
+            onTriggered: shell.send({
+                type: "duplicate",
+                id: row.tab.id
+            })
+        }
+        KyoMenuItem {
+            text: row.tab.muted ? qsTr("Unmute tab") : qsTr("Mute tab")
+            onTriggered: shell.send({
+                type: "mute",
+                id: row.tab.id
+            })
+        }
+        KyoMenuItem {
+            text: qsTr("Split beside current tab")
+            enabled: !row.active
+            onTriggered: shell.send({
+                type: "split",
+                id: row.tab.id
+            })
+        }
+        KyoMenuItem {
+            text: qsTr("Split below current tab")
+            enabled: !row.active
+            onTriggered: shell.send({
+                type: "split",
+                id: row.tab.id,
+                vertical: true
+            })
+        }
+        KyoMenuSeparator {}
+        KyoMenu {
+            dark: shell.dark
+            title: qsTr("Move to space")
+            Repeater {
+                model: shell.browserState.spaces || []
+                delegate: KyoMenuItem {
+                    required property var modelData
+                    text: modelData.name
+                    onTriggered: shell.send({
+                        type: "move_tab",
+                        id: row.tab.id,
+                        space: modelData.id
+                    })
+                }
+            }
+        }
+        KyoMenu {
+            dark: shell.dark
+            title: qsTr("Move to folder")
+            KyoMenuItem {
+                text: qsTr("No folder")
+                onTriggered: shell.send({
+                    type: "move_tab",
+                    id: row.tab.id,
+                    space: row.tab.space,
+                    folder: null
+                })
+            }
+            Repeater {
+                model: (shell.browserState.folders || []).filter(f => f.space === row.tab.space)
+                delegate: KyoMenuItem {
+                    required property var modelData
+                    text: modelData.name
+                    onTriggered: shell.send({
+                        type: "move_tab",
+                        id: row.tab.id,
+                        space: row.tab.space,
+                        folder: modelData.id
+                    })
+                }
+            }
+        }
+        KyoMenuSeparator {}
+        KyoMenuItem {
+            text: qsTr("Close tab")
+            onTriggered: shell.send({
+                type: "request_close",
+                id: row.tab.id
+            })
+        }
+    }
+    Accessible.role: Accessible.PageTab
+    Accessible.name: tab.title
+    Accessible.selected: active
+    Accessible.onPressAction: shell.send({
+        type: "select_tab",
+        id: row.tab.id
+    })
+    activeFocusOnTab: true
+    Keys.onReturnPressed: shell.send({
+        type: "select_tab",
+        id: row.tab.id
+    })
+    Keys.onSpacePressed: shell.send({
+        type: "select_tab",
+        id: row.tab.id
+    })
+    Keys.onMenuPressed: menu.popup()
+    Keys.onDeletePressed: shell.send({
+        type: "request_close",
+        id: row.tab.id
+    })
+}

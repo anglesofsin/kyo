@@ -312,3 +312,18 @@ qt_deploy_runtime_dependencies(
         COMMAND_EXPAND_LISTS
     )
 endif()
+
+option(KYO_NATIVE_SHELL "Use Kyo's Rust/Qt Quick browser shell" ON)
+if (KYO_NATIVE_SHELL)
+    add_subdirectory("${LADYBIRD_SOURCE_DIR}/Shell" "${CMAKE_CURRENT_BINARY_DIR}/KyoShell")
+    target_sources(ladybird_impl PRIVATE "${LADYBIRD_SOURCE_DIR}/Shell/native/LadybirdAdapter.cpp")
+    target_link_libraries(ladybird_impl PUBLIC kyo-shell)
+    target_compile_definitions(ladybird_impl PUBLIC KYO_NATIVE_SHELL KYO_CORE_BINARY="${KYO_CORE_BINARY}")
+    add_dependencies(ladybird_impl kyo-core-build)
+    if(APPLE)
+        set(kyo_core_install_dir "bundle/Kyo.app/Contents/MacOS")
+    else()
+        set(kyo_core_install_dir "${CMAKE_INSTALL_LIBEXECDIR}")
+    endif()
+    install(PROGRAMS "${KYO_CORE_BINARY}" DESTINATION "${kyo_core_install_dir}" COMPONENT ladybird_Runtime)
+endif()

@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#include "ShellView.h"
+#include "ShellBackend.h"
+#include <QCoreApplication>
+#include <QFontDatabase>
+#include <QFont>
+#include <QHash>
+#include <QIcon>
+#include <QLabel>
+#include <QLibraryInfo>
+#include <QMutex>
+#include <QMutexLocker>
+#include <QQmlContext>
+#include <QQmlEngine>
+#include <QQuickImageProvider>
+#include <QQuickWidget>
+#include <QResizeEvent>
+#include <QWindow>
+#include <cstdio>
+
+// Only raster images already decoded by the engine enter this provider. QML
+// never fetches a site's icon URL or interprets an untrusted SVG on its own.
+class ShellIconProvider final : public QQuickImageProvider {
+public:
+    ShellIconProvider()
+        : QQuickImageProvider(QQuickImageProvider::Image)
+    {
+    }
+    bool update(qulonglong id, QImage const& image)
+    {
+        QMutexLocker lock(&m_mutex);
+        if (image.isNull())
+            return m_images.remove(id) > 0;
+        if (m_images.value(id) == image)
+            return false;
+        m_images.insert(id, image);
+        return true;
+    }
+    QImage requestImage(QString const& key, QSize* size, QSize const& requested) override
+    {
+        bool valid = false;
+        auto id = key.section('?', 0, 0).toULongLong(&valid);
+        if (!valid)
+            return {};
+        QMutexLocker lock(&m_mutex);
+        auto image = m_images.value(id);
+        if (size)
+            *size = image.size();
+        if (!image.isNull() && requested.isValid())
+            return image.scaled(requested.boundedTo(QSize(128, 128)), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        return image;
+    }
+
+private:
+    QMutex m_mutex;
+    QHash<qulonglong, QImage> m_images;
+};
+
+// Explicitly initialize resources when linked into the Ladybird static library.
+static void loadResources()
+{
+    Q_INIT_RESOURCE(kyo_shell);
+#ifdef KYO_QML_COMPILED_CACHE
+    Q_INIT_RESOURCE(qmlcache_kyo_shell);
+#endif
+}
+ShellView::ShellView(QString const& binary, QString const& session, bool privateMode, QWidget* parent)
+    : QWidget(parent)
+    , m_backend(new ShellBackend(binary, session, privateMode, this))
+    , m_quick(new QQuickWidget(this))
+{
+    loadResources();
+    m_icons = new ShellIconProvider;
+    m_quick->engine()->addImageProvider("tab-icons", m_icons);
+    if (!QStringLiteral(KYO_QT_SVG_PLUGIN_PATH).isEmpty())
+        QCoreApplication::addLibraryPath(QStringLiteral(KYO_QT_SVG_PLUGIN_PATH));
+    QFontDatabase::addApplicationFont(QStringLiteral(":" KYO_QML_RESOURCE_ROOT "/fonts/Inter.ttf"));
+#ifdef Q_OS_MACOS
+    auto chromeFont=QFontDatabase::systemFont(QFontDatabase::GeneralFont);
+#else
+    QFont chromeFont("Inter");
+#endif
+    chromeFont.setPixelSize(13);
+    chromeFont.setStyleHint(QFont::SansSerif);
+    chromeFont.setLetterSpacing(QFont::AbsoluteSpacing,-0.15);
+    QGuiApplication::setFont(chromeFont);
+    setFont(chromeFont);
+    m_quick->setFont(chromeFont);
+    setMinimumSize(640, 440);
+    connect(m_backend, &ShellBackend::moveWindowRequested, this, [this] { if(auto* handle=window()->windowHandle())handle->startSystemMove(); });
+    connect(m_backend, &ShellBackend::resizeWindowRequested, this, [this](int edges) { if(auto* handle=window()->windowHandle())handle->startSystemResize(Qt::Edges(edges)); });
+    m_quick->setResizeMode(QQuickWidget::SizeRootObjectToView);
+    m_quick->engine()->addImportPath(KYO_QML_IMPORT_PATH);
+    m_quick->engine()->addImportPath(QCoreApplication::applicationDirPath() + "/../qml");
+    m_quick->engine()->addImportPath(QCoreApplication::applicationDirPath() + "/../Resources/qml");
+    m_quick->rootContext()->setContextProperty("kyoFontFamily", chromeFont.family());
+    m_quick->rootContext()->setContextProperty("backend", m_backend);
+    connect(m_quick, &QQuickWidget::statusChanged, this, [this](QQuickWidget::Status status) {
+        if (status != QQuickWidget::Error)
+            return;
+        QStringList errors;
+        for (auto const& error : m_quick->errors())
+            errors << error.toString();
+        m_backend->fail(errors.join('\n'));
+        if (!m_failure) {
+            m_failure = new QLabel(this);
+            m_failure->setTextFormat(Qt::PlainText);
+            m_failure->setWordWrap(true);
+            m_failure->setAlignment(Qt::AlignCenter);
+            m_failure->setMargin(30);
+        }
+        m_failure->setText(tr("Kyo could not load its interface.\n\n%1").arg(errors.join('\n')));
+        m_failure->setGeometry(rect());
+        m_failure->show();
+        m_failure->raise();
+    });
+    connect(m_quick->engine(), &QQmlEngine::warnings, this, [](QList<QQmlError> const& errors) { for(auto const& error:errors) fprintf(stderr,"QML: %s\n",qPrintable(error.toString())); });
+    auto source = QUrl(QStringLiteral("qrc:" KYO_QML_RESOURCE_ROOT "/Shell.qml"));
+    m_quick->engine()->addImportPath(source.resolved(QUrl("../")).toString());
+    m_quick->setSource(source);
+    connect(m_backend, &ShellBackend::viewportChanged, this, [this](int x, int y, int width, int height, bool visible) {
+        if (!m_content)
+            return;
+        m_content->setGeometry(x, y, width, height);
+        m_content->setVisible(visible);
+        if (visible)
+            m_content->raise();
+    });
+}
+void ShellView::setContent(QWidget* content)
+{
+    m_content = content;
+    content->setParent(this);
+    content->hide();
+}
+void ShellView::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    m_quick->setGeometry(rect());
+    if (m_failure)
+        m_failure->setGeometry(rect());
+}
+
+ShellView::~ShellView()
+{
+    delete m_quick;
+    m_quick = nullptr;
+}
+
+void ShellView::setTabIcon(qulonglong id, QIcon const& icon)
+{
+    auto image = icon.isNull() ? QImage() : icon.pixmap(32, 32).toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    if (m_icons->update(id, image))
+        m_backend->iconUpdated(id, !image.isNull());
+}

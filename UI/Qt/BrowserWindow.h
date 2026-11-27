@@ -38,6 +38,9 @@ class QWindow;
 namespace Ladybird {
 
 class MenuZoomRow;
+#ifdef KYO_NATIVE_SHELL
+class KyoAdapter;
+#endif
 
 class Tab;
 class TabBarButton;
@@ -112,6 +115,10 @@ class BrowserWindow
     : public QMainWindow
     , public WebView::SettingsObserver {
     Q_OBJECT
+#ifdef KYO_NATIVE_SHELL
+    friend class KyoAdapter;
+    KyoAdapter* m_kyo_adapter { nullptr };
+#endif
 
 public:
     AK_ALLOC_WITH_KMALLOC;

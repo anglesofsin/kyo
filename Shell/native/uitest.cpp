@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#include "ShellBackend.h"
+#include "ShellView.h"
+#include <QApplication>
+#include <QIcon>
+#include <QImageReader>
+#include <QPixmap>
+#include <QQmlEngine>
+#include <QQuickImageProvider>
+#include <QQuickItem>
+#include <QQuickWidget>
+#include <QSignalSpy>
+#include <QTest>
+
+static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
+{
+    if (root->objectName() == name)
+        return root;
+    for (auto* child : root->childItems())
+        if (auto* match = findVisualItem(child, name))
+            return match;
+    return nullptr;
+}
+
+class ShellTest : public QObject {
+    Q_OBJECT
+private slots:
+    void commandBarKeyboard()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(shell.quick().status(), QQuickWidget::Ready, 10000);
+        auto* root = shell.quick().rootObject();
+        QVERIFY(root);
+        for (int i = 0; i < 15; ++i)
+            shell.backend().command({ { "type", "new_tab" }, { "input", QString("https://keyboard%1.example/").arg(i) } });
+        QTRY_COMPARE(shell.backend().state().value("tabs").toList().size(), 16);
+        auto first = shell.backend().state().value("tabs").toList().at(1).toMap().value("id");
+        shell.quick().setFocus();
+        QTest::keyClick(&shell.quick(), Qt::Key_L, Qt::ControlModifier);
+        QTRY_COMPARE(root->property("panel").toString(), QString("command"));
+        QQuickItem* input = nullptr;
+        QTRY_VERIFY((input = root->findChild<QQuickItem*>("commandInput")));
+        QTRY_VERIFY(input->hasActiveFocus());
+        QTest::keyClicks(&shell.quick(), "keyboard");
+        QTRY_VERIFY(shell.backend().suggestions().size() >= 12);
+        auto suggestions = shell.backend().suggestions();
+        shell.backend().command({ { "type", "engine_update" }, { "id", first }, { "url", "https://keyboard0.example/" }, { "title", "Background update" }, { "loading", false } });
+        QTRY_COMPARE(shell.backend().state().value("tabs").toList().at(1).toMap().value("title").toString(), QString("Background update"));
+        QCOMPARE(shell.backend().suggestions(), suggestions);
+        auto* bar = root->findChild<QQuickItem*>("commandBar");
+        QVERIFY(bar);
+        QCOMPARE(bar->property("selectedRow").toInt(), -1);
+        for (int i = 0; i < 15; ++i)
+            QTest::keyClick(&shell.quick(), Qt::Key_Down);
+        QCOMPARE(bar->property("selectedRow").toInt(), shell.backend().suggestions().size() - 1);
+        for (int i = 0; i < 15; ++i)
+            QTest::keyClick(&shell.quick(), Qt::Key_Up);
+        QCOMPARE(bar->property("selectedRow").toInt(), -1);
+        QTest::keyClick(&shell.quick(), Qt::Key_Down);
+        QTest::keyClick(&shell.quick(), Qt::Key_Return);
+        QTRY_COMPARE(shell.backend().state().value("active_tab"), first);
+        QTRY_COMPARE(root->property("panel").toString(), QString());
+        // Return without choosing a suggestion navigates using exactly the input.
+        QTest::keyClick(&shell.quick(), Qt::Key_L, Qt::ControlModifier);
+        QTRY_COMPARE(root->property("panel").toString(), QString("command"));
+        QTRY_VERIFY((input = root->findChild<QQuickItem*>("commandInput")));
+        QTRY_VERIFY(input->hasActiveFocus());
+        QTest::keyClicks(&shell.quick(), "https://typed.example/path");
+        QTest::keyClick(&shell.quick(), Qt::Key_Return);
+        QTRY_COMPARE(root->property("activeUrl").toString(), QString("https://typed.example/path"));
+        QVERIFY(shell.backend().error().isEmpty());
+    }
+    void folderRenameDialog()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(shell.quick().status(), QQuickWidget::Ready, 10000);
+        auto* root = shell.quick().rootObject();
+        shell.backend().command({ { "type", "new_folder" }, { "name", "Reading" } });
+        QTRY_COMPARE(shell.backend().state().value("folders").toList().size(), 1);
+        auto id = shell.backend().state().value("folders").toList().first().toMap().value("id");
+        QVERIFY(QMetaObject::invokeMethod(root, "askName", Q_ARG(QVariant, "rename_folder"), Q_ARG(QVariant, id), Q_ARG(QVariant, "Reading")));
+        QQuickItem* input = nullptr;
+        QTRY_VERIFY((input = root->findChild<QQuickItem*>("nameInput")));
+        QTRY_VERIFY(input->hasActiveFocus());
+        QCOMPARE(input->property("text").toString(), QString("Reading"));
+        QTest::keyClicks(&shell.quick(), "Research");
+        QTest::keyClick(&shell.quick(), Qt::Key_Return);
+        QTRY_COMPARE(shell.backend().state().value("folders").toList().first().toMap().value("name").toString(), QString("Research"));
+        QTRY_COMPARE(root->property("panel").toString(), QString());
+        QVERIFY(shell.backend().error().isEmpty());
+    }
+    void tabIconsRemainLocalRasterImages()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(shell.quick().status(), QQuickWidget::Ready, 10000);
+        QImage raster(32, 32, QImage::Format_ARGB32_Premultiplied);
+        raster.fill(Qt::red);
+        auto icon = QIcon(QPixmap::fromImage(raster));
+        shell.setTabIcon(2, icon);
+        QVERIFY(shell.backend().icons().contains("2"));
+        auto revision = shell.backend().icons().value("2");
+        shell.setTabIcon(2, icon);
+        QCOMPARE(shell.backend().icons().value("2"), revision);
+        auto* provider = static_cast<QQuickImageProvider*>(shell.quick().engine()->imageProvider("tab-icons"));
+        QVERIFY(provider);
+        QSize original;
+        auto decoded = provider->requestImage("2?v=1", &original, QSize(4096, 4096));
+        QCOMPARE(original, QSize(32, 32));
+        QCOMPARE(decoded.size(), QSize(128, 128));
+        QCOMPARE(decoded.pixelColor(64, 64), QColor(Qt::red));
+        QVERIFY(provider->requestImage("file:///etc/passwd", nullptr, {}).isNull());
+        QVERIFY(provider->requestImage("https://example.com/icon.svg", nullptr, {}).isNull());
+        shell.setTabIcon(2, {});
+        QVERIFY(!shell.backend().icons().contains("2"));
+        QVERIFY(provider->requestImage("2", nullptr, {}).isNull());
+        QVERIFY(shell.backend().error().isEmpty());
+    }
+    void draggingTabIntoFolder()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(shell.quick().status(), QQuickWidget::Ready, 10000);
+        shell.backend().command({ { "type", "new_folder" }, { "name", "Research" } });
+        QTRY_COMPARE(shell.backend().state().value("folders").toList().size(), 1);
+        auto id = shell.backend().state().value("folders").toList().first().toMap().value("id");
+        auto* root = shell.quick().rootObject();
+        QQuickItem* zone = nullptr;
+        QQuickItem* row = nullptr;
+        QTRY_VERIFY((zone = findVisualItem(root, "folderButton-" + id.toString())));
+        QTRY_VERIFY((row = findVisualItem(root, "tabRow-2")));
+        QTest::qWait(150);
+        auto from = row->mapToItem(root, QPointF(row->width() / 2, row->height() / 2)).toPoint();
+        auto to = zone->mapToItem(root, QPointF(zone->width() / 2, zone->height() / 2)).toPoint();
+        QVERIFY((to - from).manhattanLength() > 12);
+        QTest::mousePress(&shell.quick(), Qt::LeftButton, Qt::NoModifier, from);
+        QTest::mouseMove(&shell.quick(), (from + to) / 2, 30);
+        QTest::mouseMove(&shell.quick(), to, 30);
+        QTest::mouseRelease(&shell.quick(), Qt::LeftButton, Qt::NoModifier, to);
+        QTRY_COMPARE(shell.backend().state().value("tabs").toList().first().toMap().value("folder"), id);
+        QVERIFY(shell.backend().state().value("split").toList().isEmpty());
+        QVERIFY(shell.backend().error().isEmpty());
+    }
+    void controlsAndKeyboard()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(shell.quick().status(), QQuickWidget::Ready, 10000);
+        auto root = shell.quick().rootObject();
+        QVERIFY(root);
+        QImageReader icon(":" + shell.quick().source().resolved(QUrl("icons/search.svg")).path());
+        QVERIFY2(!icon.read().isNull(), qPrintable(icon.errorString()));
+        QCOMPARE(shell.backend().state().value("tabs").toList().size(), 1);
+        auto button = root->findChild<QQuickItem*>("newTabButton");
+        QVERIFY(button);
+        QTRY_VERIFY(button->width() > 0 && button->height() > 0);
+        QTest::qWait(150);
+        auto center = button->mapToItem(root, QPointF(button->width() / 2, button->height() / 2)).toPoint();
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, center);
+        QTRY_COMPARE(shell.backend().state().value("tabs").toList().size(), 2);
+        shell.quick().setFocus();
+        QTest::keyClick(&shell.quick(), Qt::Key_L, Qt::ControlModifier);
+        QTRY_COMPARE(root->property("panel").toString(), QString("command"));
+        QTest::keyClick(&shell.quick(), Qt::Key_Escape);
+        QTRY_COMPARE(root->property("panel").toString(), QString());
+        auto customize = root->findChild<QQuickItem*>("customizeButton");
+        QVERIFY(customize);
+        center = customize->mapToItem(root, QPointF(customize->width() / 2, customize->height() / 2)).toPoint();
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, center);
+        QTRY_COMPARE(root->property("panel").toString(), QString("appearance"));
+        auto appearance = root->findChild<QObject*>("appearancePanel");
+        QVERIFY(appearance);
+        QVERIFY(appearance->property("shell").value<QObject*>() == root);
+        root->setProperty("panel", "");
+        auto preferences = shell.backend().state().value("preferences").toMap();
+        preferences["tab_layout"] = "horizontal";
+        shell.backend().command({ { "type", "preferences" }, { "preferences", preferences } });
+        QTRY_VERIFY(root->property("horizontalTabs").toBool());
+        QCOMPARE(root->property("sidebarWidth").toInt(), 0);
+        preferences["tab_layout"] = "vertical";
+        shell.backend().command({ { "type", "preferences" }, { "preferences", preferences } });
+        QTRY_VERIFY(!root->property("horizontalTabs").toBool());
+        shell.resize(720, 520);
+        QTest::qWait(100);
+        QVERIFY(root->width() <= 720);
+        QVERIFY(shell.backend().error().isEmpty());
+    }
+};
+QTEST_MAIN(ShellTest)
+#include "uitest.moc"

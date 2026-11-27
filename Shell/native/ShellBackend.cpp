@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#include "ShellBackend.h"
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTimer>
+#include <cstdio>
+
+ShellBackend::ShellBackend(QString binary, QString session, bool privateMode, QObject* parent)
+    : QObject(parent)
+    , m_private(privateMode)
+{
+    connect(&m_worker, &QProcess::readyReadStandardOutput, this, [this] {
+        m_buffer += m_worker.readAllStandardOutput();
+        if (m_buffer.size() > 32 * 1024 * 1024) {
+            fail(tr("The browser state exceeded its safety limit."));
+            m_worker.kill();
+            return;
+        }
+        while (true) {
+            auto end = m_buffer.indexOf('\n');
+            if (end < 0)
+                break;
+            QJsonParseError parseError;
+            auto document = QJsonDocument::fromJson(m_buffer.left(end), &parseError);
+            m_buffer.remove(0, end + 1);
+            if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+                fail(tr("The browser state could not be read."));
+                continue;
+            }
+            auto response = document.object().toVariantMap();
+            auto state = response.value("state").toMap();
+            if (m_state != state) {
+                m_state = state;
+                emit stateChanged();
+            }
+            // Page metadata updates must not erase a query while the user types.
+            if (response.value("query").toBool()) {
+                m_suggestions = response.value("suggestions").toList();
+                emit suggestionsChanged();
+            }
+            if (!response.value("error").isNull())
+                fail(response.value("error").toString());
+            if (!m_ready) {
+                m_ready = true;
+                emit readyChanged();
+            }
+            for (auto const& item : response.value("effects").toList())
+                emit effect(item.toMap());
+        }
+    });
+    connect(&m_worker, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) { fail(tr("Kyo's Rust core could not start: %1").arg(m_worker.errorString())); });
+    connect(&m_worker, &QProcess::readyReadStandardError, this, [this] { auto message = QString::fromUtf8(m_worker.readAllStandardError()); if (!message.trimmed().isEmpty()) fail(message.trimmed()); });
+    connect(&m_worker, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) { if (code != 0 || status == QProcess::CrashExit) fail(tr("Kyo's state process stopped. Restart Kyo to continue.")); });
+    m_worker.setProgram(binary);
+    QStringList args;
+    if (privateMode)
+        args << "--private";
+    else if (!session.isEmpty())
+        args << "--session" << session;
+    m_worker.setArguments(args);
+    // The first QML compilation can block the GUI event loop. Start this deadline
+    // only once Qt has actually observed the child starting, rather than counting
+    // interface compilation time against the worker's response time.
+    connect(&m_worker, &QProcess::started, this, [this] {
+        QTimer::singleShot(10000, this, [this] {
+            if (!m_ready && m_worker.state() == QProcess::Running)
+                fail(tr("The browser state process has not responded."));
+        });
+    });
+    m_worker.start();
+}
+ShellBackend::~ShellBackend()
+{
+    m_worker.closeWriteChannel();
+    if (!m_worker.waitForFinished(500)) {
+        m_worker.kill();
+        m_worker.waitForFinished(500);
+    }
+}
+void ShellBackend::command(QVariantMap const& command)
+{
+    if (!m_ready || m_worker.state() != QProcess::Running) {
+        fail(tr("The browser is still starting."));
+        return;
+    }
+    auto bytes = QJsonDocument(QJsonObject::fromVariantMap(command)).toJson(QJsonDocument::Compact);
+    if (bytes.size() > 1024 * 1024) {
+        fail(tr("This command is too large."));
+        return;
+    }
+    m_worker.write(bytes + '\n');
+}
+void ShellBackend::fail(QString const& message)
+{
+    fprintf(stderr, "Kyo: %s\n", qPrintable(message));
+    m_error = message;
+    emit errorChanged();
+}
+void ShellBackend::dismissError()
+{
+    m_error.clear();
+    emit errorChanged();
+}
+
+void ShellBackend::iconUpdated(qulonglong id, bool present)
+{
+    auto key = QString::number(id);
+    if (present) {
+        m_iconRevision = (m_iconRevision % ((1ULL << 53) - 1)) + 1;
+        m_icons.insert(key, QVariant::fromValue(m_iconRevision));
+    } else if (!m_icons.remove(key))
+        return;
+    emit iconsChanged();
+}

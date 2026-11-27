@@ -293,6 +293,11 @@
           ]
         },
         {
+          "name": "qtdeclarative",
+          "platform": "linux",
+          "default-features": false
+        },
+        {
           "name": "qtpositioning",
           "platform": "linux",
           "default-features": false

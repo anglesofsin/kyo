@@ -1,0 +1,65 @@
+# Kyo shell development
+
+A new native shell with Rust state and Qt Quick rendering, under active integration with Ladybird. This directory does not replace the engine's root build instructions.
+
+## Build the isolated shell
+
+Requires Rust 1.90+, CMake 3.30+, a C++20 compiler, and Qt 6.10+ development packages (Core, Gui, Widgets, Quick, QuickWidgets, QuickControls2, Test, SVG plugin).
+
+```sh
+cargo test --manifest-path Shell/core/Cargo.toml --locked
+cmake -S Shell -B Build/kyo-shell -G Ninja
+cmake --build Build/kyo-shell
+Build/kyo-shell/native/kyo-shell-preview
+```
+
+On Nix:
+
+```sh
+nix-shell Shell/shell.nix
+```
+
+The preview has no web renderer. It starts without a persistent session by default. `--session-file /absolute/development/path/session.json` enables isolated persistence. `--private` prevents reading and writing that file.
+
+Capture the actual Qt scene without accessing the user's desktop:
+
+```sh
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+  Build/kyo-shell/native/kyo-shell-preview --capture output/kyo-shell
+```
+
+See [architecture](docs/ARCHITECTURE.md) and the [parity ledger](docs/PARITY.md). A preview is not an end-to-end browser test.
+
+Run the real-process persistence checks and the local IPC timing sample:
+
+```sh
+cargo build --manifest-path Shell/core/Cargo.toml --locked
+python3 Shell/tests/ipc_test.py Shell/core/target/debug/kyo-core
+python3 Shell/tests/benchmark.py Build/kyo-shell/cargo/release/kyo-core
+```
+
+The Kyo shell CI workflow covers Rust format/lint, state transitions and the worker process. Native Qt interaction tests run with `kyo-shell-test` in an offscreen Qt environment. Engine-level validation remains separate.
+
+Exercise the shader-based OpenGL path on a separate Xvfb display (requires Xvfb and Mesa):
+
+```sh
+python3 Shell/tests/render.py Build/kyo-shell/native/kyo-shell-preview output/kyo-opengl
+```
+
+This uses Mesa software rasterization, checks the actual Qt graphics API, and fails on shell errors. It does not access the user's desktop. Choose a fresh capture directory for each verification.
+
+For the full Linux engine build on NixOS, use `nix-shell Shell/engine-shell.nix` and the toolchain pinned in the repository's `rust-toolchain.toml`, then run:
+
+```sh
+python Meta/ladybird.py build --jobs 6 Kyo WebDriver
+```
+
+The full environment includes Qt Positioning, GIO/XCB/Wayland, codec build tools and the pkg-config paths needed by vcpkg. Its library discovery was checked in `Build/engine-shell-validation.log`. The complete browser build and its runtime validation are still in progress.
+
+Once the full build passes, the graphical engine smoke test uses a disposable profile and loopback fixture pages:
+
+```sh
+python3 Shell/tests/browser_smoke.py Build/release/bin/WebDriver output/kyo-browser-check
+```
+
+This test has been prepared and syntax checked; it has not yet run against a completed browser binary.

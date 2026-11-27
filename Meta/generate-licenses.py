@@ -706,6 +706,10 @@ def generate(args: argparse.Namespace) -> str:
 
     metadata = cargo_metadata(args.cargo, args.source_dir, args.rust_target, args.offline)
     crates = linked_third_party_crates(metadata)
+    shell_core = args.source_dir / "Shell" / "core"
+    if (shell_core / "Cargo.toml").is_file():
+        shell_metadata = cargo_metadata(args.cargo, shell_core, args.rust_target, args.offline)
+        crates += linked_third_party_crates(shell_metadata)
     crate_licenses = collect_crate_licenses(crates)
 
     modules = []
@@ -771,6 +775,13 @@ def generate(args: argparse.Namespace) -> str:
 
     output = ["\n".join(introduction) + "\n"]
     output.append(section("Ladybird", read_text(args.source_dir / "LICENSE")))
+    for name, relative_path in (
+        ("Inter font (SIL Open Font License)", "Shell/native/qml/fonts/OFL.txt"),
+        ("Lucide interface icons (ISC)", "Shell/native/qml/icons/LICENSE"),
+    ):
+        license_path = args.source_dir / relative_path
+        if license_path.is_file():
+            output.append(section(name, read_text(license_path)))
 
     for port in ports:
         output.append(section(f"{port.name} {port.version}", port.copyright))

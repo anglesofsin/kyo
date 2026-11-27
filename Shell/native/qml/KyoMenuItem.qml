@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: BSD-2-Clause
+import QtQuick
+import QtQuick.Controls.Basic
+
+MenuItem {
+    id: control
+    property string keyHint: ""
+    implicitWidth: 270
+    implicitHeight: 28
+    leftPadding: 9
+    rightPadding: 9
+    font.family: kyoFontFamily
+    font.pixelSize: 13
+    background: Rectangle {
+        radius: 5
+        color: control.highlighted ? control.palette.highlight : "transparent"
+    }
+    contentItem: Text {
+        textFormat: Text.PlainText
+        text: control.text
+        font: control.font
+        color: control.palette.windowText
+        opacity: control.enabled ? 1 : 0.4
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight
+        rightPadding: control.subMenu ? 16 : control.keyHint ? shortcutLabel.implicitWidth + 18 : 0
+    }
+    Text {
+        id: shortcutLabel
+        anchors.right: parent.right
+        anchors.rightMargin: 9
+        anchors.verticalCenter: parent.verticalCenter
+        text: control.keyHint
+        font.family: kyoFontFamily
+        font.pixelSize: 11
+        color: control.palette.windowText
+        opacity: 0.5
+    }
+    arrow: Image {
+        visible: !!control.subMenu
+        source: "icons/" + (control.palette.window.hslLightness < 0.5 ? "dark/" : "") + "chevron-right.svg"
+        sourceSize.width: 12
+        sourceSize.height: 12
+        width: 12
+        height: 12
+        x: control.width - width - 9
+        y: (control.height - height) / 2
+    }
+}

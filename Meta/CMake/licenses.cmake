@@ -16,6 +16,15 @@ set(licenses_dependencies
     "${LADYBIRD_SOURCE_DIR}/Meta/CMake/lgpl-libraries.txt"
 )
 
+if (EXISTS "${LADYBIRD_SOURCE_DIR}/Shell/core/Cargo.toml")
+    list(APPEND licenses_dependencies
+        "${LADYBIRD_SOURCE_DIR}/Shell/core/Cargo.toml"
+        "${LADYBIRD_SOURCE_DIR}/Shell/core/Cargo.lock"
+        "${LADYBIRD_SOURCE_DIR}/Shell/native/qml/fonts/OFL.txt"
+        "${LADYBIRD_SOURCE_DIR}/Shell/native/qml/icons/LICENSE"
+    )
+endif()
+
 if (NOT "${VCPKG_INSTALLED_DIR}" STREQUAL "" AND NOT "${VCPKG_TARGET_TRIPLET}" STREQUAL "")
     list(APPEND licenses_arguments
         --vcpkg-installed-dir "${VCPKG_INSTALLED_DIR}"

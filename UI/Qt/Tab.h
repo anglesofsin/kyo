@@ -175,6 +175,7 @@ public:
     };
 
 public slots:
+    void show_site_settings_popover();
     void focus_location_editor(FocusRingTransition = FocusRingTransition::FadeIn);
     void park_location_editing();
     LocationEdit* location_edit_with_parked_editing() const { return is_loaded() && m_location_edit->has_parked_editing_session() ? m_location_edit : nullptr; }
@@ -204,7 +205,6 @@ private:
     virtual void tab_settings_changed() override;
     virtual void config_variable_changed(WebView::ConfigVariableID) override;
 
-    void show_site_settings_popover();
     void refresh_site_settings_popover();
     void show_zoom_popover(QAction& zoom_level);
     void show_translation_menu();

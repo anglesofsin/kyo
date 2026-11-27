@@ -1,0 +1,30 @@
+name: Kyo shell
+on:
+  push:
+    paths: ['Shell/**', '.github/workflows/kyo-shell.yml']
+  pull_request:
+    paths: ['Shell/**', '.github/workflows/kyo-shell.yml']
+permissions:
+  contents: read
+concurrency:
+  group: kyo-shell-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust toolchain
+        run: rustup toolchain install 1.98.0 --profile minimal --component rustfmt --component clippy
+      - name: Format and lint
+        run: |
+          cargo +1.98.0 fmt --manifest-path Shell/core/Cargo.toml --check
+          cargo +1.98.0 clippy --manifest-path Shell/core/Cargo.toml --all-targets --locked -- -D warnings
+      - name: Test the reducer and worker
+        run: |
+          cargo +1.98.0 test --manifest-path Shell/core/Cargo.toml --locked
+          cargo +1.98.0 build --manifest-path Shell/core/Cargo.toml --locked
+          python3 Shell/tests/ipc_test.py Shell/core/target/debug/kyo-core

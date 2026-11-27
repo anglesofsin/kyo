@@ -1,0 +1,583 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#include "LadybirdAdapter.h"
+#include "ShellBackend.h"
+#include "ShellView.h"
+#include <AK/String.h>
+#include <LibURL/Parser.h>
+#include <LibWebView/HistoryStore.h>
+#include <LibWebView/Profile.h>
+#include <LibWebView/Settings.h>
+#include <QAction>
+#include <QApplication>
+#include <QClipboard>
+#include <QDir>
+#include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QKeyEvent>
+#include <QLayout>
+#include <QQuickItem>
+#include <QQuickWidget>
+#include <QSaveFile>
+#include <QSplitter>
+#include <QStackedWidget>
+#include <QStandardPaths>
+#include <QTimer>
+#include <QUuid>
+#include <UI/Qt/Application.h>
+#include <UI/Qt/BrowserWindow.h>
+#include <UI/Qt/HubConnection.h>
+#include <UI/Qt/Tab.h>
+#include <UI/Qt/TabBar.h>
+#include <UI/Qt/WebContentView.h>
+#include <utility>
+
+namespace Ladybird {
+
+static URL::URL parsedURL(QString const& text)
+{
+    auto bytes = text.toUtf8();
+    return URL::Parser::basic_parse(StringView(bytes.constData(), static_cast<size_t>(bytes.size()))).value_or(URL::URL {});
+}
+KyoAdapter::KyoAdapter(BrowserWindow& window)
+    : QObject(&window)
+    , m_window(window)
+{
+    m_metadataTimer.setSingleShot(true);
+    m_metadataTimer.setInterval(80);
+    connect(&m_metadataTimer, &QTimer::timeout, this, &KyoAdapter::flushMetadata);
+    bool privateMode = window.is_private() == WebView::IsPrivate::Yes;
+    auto const& profilePath = Application::the().profile_data_directory();
+    auto directory = QString::fromUtf8(profilePath.characters(), static_cast<qsizetype>(profilePath.length())) + "/Shell";
+    if (!privateMode && !QFileInfo::exists(directory)) {
+        QDir().mkpath(directory);
+        QFile::setPermissions(directory, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    }
+    // Private windows neither claim the primary session file nor create directories.
+    static bool primaryAssigned = false;
+    auto name = primaryAssigned ? "window-" + QUuid::createUuid().toString(QUuid::WithoutBraces) : QString("session");
+    if (!privateMode)
+        primaryAssigned = true;
+    auto binary = qEnvironmentVariable("KYO_CORE_BINARY", KYO_CORE_BINARY);
+    if (!QFileInfo::exists(binary)) {
+        auto installed = QCoreApplication::applicationDirPath() + "/kyo-core";
+        if (!QFileInfo::exists(installed))
+            installed = QCoreApplication::applicationDirPath() + "/../libexec/kyo-core";
+        if (QFileInfo::exists(installed))
+            binary = installed;
+    }
+    m_shell = new ShellView(binary, privateMode ? QString() : directory + "/" + name + ".json", privateMode, &window);
+    connect(&m_shell->backend(), &ShellBackend::effect, this, &KyoAdapter::execute);
+    auto updateNavigation = [this] {
+        auto& app = Application::the();
+        m_shell->backend().navigationUpdated(app.navigate_back_action()->isEnabled(), app.navigate_forward_action()->isEnabled());
+    };
+    connect(Application::the().navigate_back_action(), &QAction::changed, this, updateNavigation);
+    connect(Application::the().navigate_forward_action(), &QAction::changed, this, updateNavigation);
+    updateNavigation();
+    connect(&m_shell->backend(), &ShellBackend::stateChanged, this, [this] {
+        auto state = m_shell->backend().state();
+        auto active = state.value("active_tab").toULongLong();
+        for (auto const& item : state.value("spaces").toList()) {
+            auto space = item.toMap();
+            if (space.value("id") != state.value("active_space"))
+                continue;
+            auto mode = space.value("look").toMap().value("mode").toString();
+            auto appearance = Application::settings().appearance();
+            auto desired = mode == "dark" ? WebView::ThemePreference::Dark : mode == "light" ? WebView::ThemePreference::Light
+                                                                                             : WebView::ThemePreference::System;
+            if (appearance.interface_theme != desired) {
+                appearance.interface_theme = desired;
+                Application::settings().set_appearance(appearance);
+            }
+            break;
+        }
+        auto splitIds = state.value("split").toList();
+        for (auto it = m_tabs.begin(); it != m_tabs.end(); ++it) {
+            if (auto* t = it.value().data(); t && t->is_loaded()) {
+                bool visible = it.key() == active || splitIds.contains(QVariant::fromValue(it.key()));
+                t->view().set_system_visibility_state(visible ? Web::HTML::VisibilityState::Visible : Web::HTML::VisibilityState::Hidden);
+            }
+        }
+    });
+    connect(&m_shell->backend(), &ShellBackend::readyChanged, this, [this] { if(m_shell->backend().ready())initialize(); });
+    auto* old = window.takeCentralWidget();
+    window.setCentralWidget(m_shell);
+    old->setParent(&window);
+    old->hide();
+    auto* stack = m_window.m_tabs_container->m_stacked_widget;
+    stack->setProperty("kyoContent", true);
+    m_shell->setContent(stack);
+    m_splitter = new QSplitter(m_shell);
+    m_splitter->hide();
+    connect(&m_shell->backend(), &ShellBackend::viewportChanged, this, [this](int x, int y, int width, int height, bool visible) {
+        if (visible && !m_viewportVisible) {
+            if (auto* t = m_window.current_tab(); t && t->is_loaded())
+                t->view().setFocus(Qt::OtherFocusReason);
+        }
+        m_viewportVisible = visible;
+        if (m_splitViews.isEmpty())
+            return;
+        m_window.m_tabs_container->m_stacked_widget->hide();
+        m_splitter->setGeometry(x, y, width, height);
+        m_splitter->setVisible(visible);
+        if (visible)
+            m_splitter->raise();
+    });
+    window.setWindowFlag(Qt::FramelessWindowHint, true);
+    qApp->installEventFilter(this);
+}
+KyoAdapter::~KyoAdapter()
+{
+    qApp->removeEventFilter(this);
+    restoreSplit();
+}
+bool KyoAdapter::eventFilter(QObject* object, QEvent* event)
+{
+    if (!m_initialized || !m_window.isActiveWindow() || (event->type() != QEvent::ShortcutOverride && event->type() != QEvent::KeyPress))
+        return QObject::eventFilter(object, event);
+    auto* key = static_cast<QKeyEvent*>(event);
+    auto modifiers = key->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier | Qt::MetaModifier);
+    bool control = modifiers == Qt::ControlModifier;
+    bool shifted = modifiers == (Qt::ControlModifier | Qt::ShiftModifier);
+    int code = key->key();
+    bool handles = (control && (code == Qt::Key_L || code == Qt::Key_K || code == Qt::Key_T || code == Qt::Key_W || code == Qt::Key_D || code == Qt::Key_Comma || code == Qt::Key_H || code == Qt::Key_J || code == Qt::Key_F)) || (shifted && (code == Qt::Key_T || code == Qt::Key_C || code == Qt::Key_S || code == Qt::Key_N || code == Qt::Key_O));
+    if (!handles)
+        return QObject::eventFilter(object, event);
+    event->accept();
+    if (event->type() == QEvent::ShortcutOverride)
+        return true;
+    auto& core = m_shell->backend();
+    auto id = core.state().value("active_tab");
+    if (control && (code == Qt::Key_L || code == Qt::Key_K)) {
+        showCommandBar();
+        if (code == Qt::Key_K) {
+            if (auto* root = m_shell->quick().rootObject())
+                root->setProperty("commandText", "");
+            core.command({ { "type", "query" }, { "text", "" } });
+        }
+    } else if (control && code == Qt::Key_T)
+        core.command({ { "type", "new_tab" } });
+    else if (control && code == Qt::Key_W)
+        core.command({ { "type", "request_close" }, { "id", id } });
+    else if (control && code == Qt::Key_D)
+        core.command({ { "type", "bookmark" } });
+    else if (control && code == Qt::Key_Comma) {
+        m_shell->quick().setFocus(Qt::ShortcutFocusReason);
+        if (auto* root = m_shell->quick().rootObject())
+            root->setProperty("panel", "appearance");
+    } else if ((control && code == Qt::Key_H) || (shifted && code == Qt::Key_O)) {
+        m_shell->quick().setFocus(Qt::ShortcutFocusReason);
+        if (auto* root = m_shell->quick().rootObject())
+            root->setProperty("panel", code == Qt::Key_H ? "history" : "bookmarks");
+    } else if ((control && (code == Qt::Key_J || code == Qt::Key_F)) || (shifted && code == Qt::Key_N)) {
+        core.command({ { "type", "native" }, { "action", code == Qt::Key_J ? "downloads" : code == Qt::Key_F ? "find" : "private_window" } });
+    } else if (shifted && code == Qt::Key_T)
+        core.command({ { "type", "reopen" } });
+    else if (shifted && code == Qt::Key_C)
+        core.command({ { "type", "native" }, { "action", "copy_url" } });
+    else if (shifted && code == Qt::Key_S) {
+        auto preferences = core.state().value("preferences").toMap();
+        preferences["tab_layout"] = preferences.value("tab_layout").toString() == QStringLiteral("horizontal") ? "vertical" : "horizontal";
+        core.command({ { "type", "preferences" }, { "preferences", preferences } });
+    }
+    return true;
+}
+Tab* KyoAdapter::tab(qulonglong id) const { return m_tabs.value(id).data(); }
+Tab* KyoAdapter::materialize(qulonglong id)
+{
+    if (auto* existing = tab(id))
+        return existing;
+    auto records = m_shell->backend().state().value("tabs").toList();
+    for (auto const& record : records) {
+        auto info = record.toMap();
+        if (info.value("id").toULongLong() != id)
+            continue;
+        auto applying = m_applying;
+        m_applying = true;
+        auto& t = m_window.new_tab_from_url(parsedURL(info.value("url").toString()), Web::HTML::ActivateTab::No, BrowserWindow::TabLocation::end());
+        attach(id, t);
+        if (info.value("pinned").toBool())
+            m_window.pin_tab(t);
+        if (info.value("muted").toBool())
+            t.view().toggle_page_mute_state();
+        m_applying = applying;
+        return &t;
+    }
+    return nullptr;
+}
+void KyoAdapter::attach(qulonglong id, Tab& t)
+{
+    t.setProperty("kyoId", QVariant::fromValue(id));
+    m_tabs.insert(id, &t);
+    m_shell->setTabIcon(id, t.tab_icon());
+    connect(&t, &Tab::favicon_changed, this, [this, &t, id] {if(tab(id)==&t)m_shell->setTabIcon(id,t.tab_icon()); });
+    connect(&t, &Tab::title_changed, this, [this, &t] { metadataChanged(t); });
+    connect(&t, &Tab::loading_changed, this, [this, &t] { metadataChanged(t, true); });
+    connect(&t, &QObject::destroyed, this, [this, id, pointer = &t] {if(!m_tabs.value(id)||m_tabs.value(id).data()==pointer){m_tabs.remove(id);m_shell->setTabIcon(id,{});} });
+}
+void KyoAdapter::initialize()
+{
+    if (m_initialized)
+        return;
+    m_applying = true;
+    auto state = m_shell->backend().state();
+    // Start with fresh engine tabs. The Rust session is authoritative for Kyo's shell.
+    // Closing old bootstrap tabs goes through the native session store after replacements exist.
+    QList<QPointer<Tab>> old;
+    for (int i = 0; i < m_window.m_tabs_container->count(); ++i)
+        old.append(m_window.m_tabs_container->tab(i));
+    // Keep the initial native browsing context: WebDriver, external navigation
+    // and permission requests may already hold its identity during startup.
+    auto activeId=state.value("active_tab").toULongLong();
+    if(!old.isEmpty() && old.first()) {
+        auto initial=old.takeFirst();
+        attach(activeId,*initial);
+        for(auto const& record:state.value("tabs").toList()) {
+            auto info=record.toMap();
+            auto url=info.value("url").toString();
+            if(info.value("id").toULongLong()==activeId && url!="about:newtab" && url!="about:blank")
+                initial->navigate(parsedURL(url));
+        }
+    } else {
+        // Background records remain in Rust until selected or split.
+        materialize(activeId);
+    }
+    QList<QPair<QPointer<Tab>, QString>> incoming;
+    for (auto const& t : old) {
+        if (!t)
+            continue;
+        auto bytes = t->url().serialize().to_byte_string();
+        auto url = QString::fromUtf8(bytes.characters(), static_cast<qsizetype>(bytes.length()));
+        auto defaultBytes = Application::settings().new_tab_page_url().serialize().to_byte_string();
+        auto defaultUrl = QString::fromUtf8(defaultBytes.characters(), static_cast<qsizetype>(defaultBytes.length()));
+        if (!url.isEmpty() && url != "about:blank" && url != "about:newtab" && url != defaultUrl) {
+            // Preserve URLs opened from the command line, external links, and
+            // bootstrap restore instead of silently replacing them with home.
+            t->setProperty("kyoPending", true);
+            incoming.append({ t, url });
+        } else {
+            m_window.close_tab_without_keeping_it(m_window.tab_index(t));
+        }
+    }
+    m_initialized = true;
+    activate(state.value("active_tab").toULongLong());
+    m_applying = false;
+    for (auto const& entry : incoming)
+        if (entry.first)
+            m_shell->backend().command({ { "type", "new_tab" }, { "input", entry.second } });
+}
+void KyoAdapter::metadataChanged(Tab& t, bool immediate)
+{
+    if (!m_initialized || m_applying)
+        return;
+    // Hub discarding swaps the Qt tab object while retaining the native session ID.
+    // Reassociate the Rust ID before dereferencing an old QPointer.
+    if (!t.property("kyoId").toULongLong()) {
+        for (auto it = m_tabs.begin(); it != m_tabs.end(); ++it) {
+            auto* previous = it.value().data();
+            if (previous && previous != &t && previous->session_tab_id() == t.session_tab_id() && t.session_tab_id().has_value()) {
+                auto id = it.key();
+                attach(id, t);
+                break;
+            }
+        }
+    }
+    auto id = t.property("kyoId").toULongLong();
+    if (!id)
+        return;
+    auto bytes = t.url().serialize().to_byte_string();
+    // Scripts can update a document title repeatedly. Coalesce updates per tab
+    // before crossing IPC and syncing the session, keeping only the latest value.
+    auto displayUrl=QString::fromUtf8(bytes.characters(), static_cast<qsizetype>(bytes.length()));
+    if(displayUrl.startsWith("about:newtab"))displayUrl="about:newtab";
+    if(displayUrl=="about:blank" && t.title()=="New Tab")displayUrl="about:newtab";
+    m_metadataUpdates.insert(id, { { "type", "engine_update" }, { "id", QVariant::fromValue(id) }, { "url", displayUrl }, { "title", t.title().left(512) }, { "loading", t.is_loading() } });
+    if (immediate) {
+        // Preserve load start/completion even for a navigation faster than the
+        // debounce interval; history depends on observing this transition.
+        m_shell->backend().command(m_metadataUpdates.take(id));
+    } else if (!m_metadataTimer.isActive()) {
+        m_metadataTimer.start();
+    }
+}
+void KyoAdapter::flushMetadata()
+{
+    auto updates = std::exchange(m_metadataUpdates, {});
+    for (auto it = updates.constBegin(); it != updates.constEnd(); ++it)
+        if (tab(it.key()))
+            m_shell->backend().command(it.value());
+}
+void KyoAdapter::tabAdded(Tab& t)
+{
+    if (!m_initialized || m_applying)
+        return;
+    // Native links, shortcuts and popup requests must enter the same Rust model.
+    auto bytes = t.url().serialize().to_byte_string();
+    auto url = QString::fromUtf8(bytes.characters(), static_cast<qsizetype>(bytes.length()));
+    t.setProperty("kyoPending", true);
+    m_shell->backend().command({ { "type", "new_tab" }, { "input", url.isEmpty() ? QString("about:newtab") : url } });
+}
+void KyoAdapter::tabRemoved(Tab& t)
+{
+    // Restore a split page before its owning tab is detached/deleted.
+    // Waiting for the worker's close acknowledgement can outlive deleteLater.
+    if (!m_splitViews.isEmpty())
+        restoreSplit();
+    if (m_window.m_tabs_container->count() == 1) {
+        auto applying = m_applying;
+        m_applying = true;
+        m_window.create_new_tab(Web::HTML::ActivateTab::No, BrowserWindow::TabLocation::end()).setProperty("kyoPending", true);
+        m_applying = applying;
+    }
+    auto id = t.property("kyoId").toULongLong();
+    m_tabs.remove(id);
+    m_metadataUpdates.remove(id);
+    m_shell->setTabIcon(id, {});
+    if (m_initialized && !m_applying && id)
+        m_shell->backend().command({ { "type", "close_tab" }, { "id", QVariant::fromValue(id) } });
+}
+void KyoAdapter::tabSelected(Tab& t)
+{
+    if (m_initialized && !m_applying) {
+        auto id = t.property("kyoId").toULongLong();
+        if (id && m_shell->backend().state().value("active_tab").toULongLong() != id)
+            m_shell->backend().command({ { "type", "select_tab" }, { "id", QVariant::fromValue(id) } });
+    }
+}
+void KyoAdapter::showCommandBar()
+{
+    m_shell->quick().setFocus(Qt::ShortcutFocusReason);
+    if (auto* root = m_shell->quick().rootObject())
+        QMetaObject::invokeMethod(root, "openCommand");
+}
+void KyoAdapter::activate(qulonglong id)
+{
+    if (auto* t = materialize(id)) {
+        m_window.m_tabs_container->set_current_tab(t);
+        t->ensure_loaded();
+        metadataChanged(*t);
+        if (auto* root = m_shell->quick().rootObject(); root && root->property("panel").toString().isEmpty())
+            t->view().setFocus(Qt::OtherFocusReason);
+    }
+}
+void KyoAdapter::restoreSplit()
+{
+    for (auto const& entry : m_splitViews)
+        if (entry.view && entry.parent) {
+            entry.view->setParent(entry.parent);
+            if (entry.parent->layout())
+                entry.parent->layout()->addWidget(entry.view);
+            entry.view->show();
+        }
+    m_splitViews.clear();
+    if (m_splitter)
+        m_splitter->hide();
+}
+void KyoAdapter::split(QVariantList const& ids, bool vertical)
+{
+    restoreSplit();
+    m_splitter->setOrientation(vertical ? Qt::Vertical : Qt::Horizontal);
+    for (auto const& id : ids)
+        if (auto* t = materialize(id.toULongLong())) {
+            t->ensure_loaded();
+            auto* view = &t->view();
+            m_splitViews.append({ view, view->parentWidget() });
+            m_splitter->addWidget(view);
+            view->show();
+        }
+    if (m_splitViews.size() < 2) {
+        restoreSplit();
+        return;
+    }
+    for (auto const& id : ids)
+        if (auto* t = tab(id.toULongLong()))
+            t->view().set_system_visibility_state(Web::HTML::VisibilityState::Visible);
+    auto* stack = m_window.m_tabs_container->m_stacked_widget;
+    m_splitter->setGeometry(stack->geometry());
+    stack->hide();
+    m_splitter->show();
+    m_splitter->raise();
+}
+void KyoAdapter::execute(QVariantMap const& effect)
+{
+    m_applying = true;
+    auto type = effect.value("type").toString();
+    auto id = effect.value("id").toULongLong();
+    if (type == "open_profile") {
+        if (!QProcess::startDetached(QCoreApplication::applicationFilePath(), { "--profile=" + effect.value("name").toString() }))
+            m_shell->backend().fail(tr("The profile could not be opened."));
+    } else if (type == "copy_text")
+        QApplication::clipboard()->setText(effect.value("value").toString());
+    else if (type == "open") {
+        restoreSplit();
+        Tab* pending = nullptr;
+        for (int i = 0; i < m_window.m_tabs_container->count(); ++i)
+            if (m_window.m_tabs_container->tab(i)->property("kyoPending").toBool()) {
+                pending = m_window.m_tabs_container->tab(i);
+                break;
+            }
+        auto& t = pending ? *pending : m_window.new_tab_from_url(parsedURL(effect.value("url").toString()), Web::HTML::ActivateTab::Yes, BrowserWindow::TabLocation::end());
+        t.setProperty("kyoPending", false);
+        attach(id, t);
+        activate(id);
+    } else if (type == "navigate") {
+        restoreSplit();
+        m_metadataUpdates.remove(id);
+        if (auto* t = tab(id))
+            t->navigate(parsedURL(effect.value("url").toString()));
+    } else if (type == "activate") {
+        auto ids = m_shell->backend().state().value("split").toList();
+        if (ids.isEmpty())
+            restoreSplit();
+        activate(id);
+    } else if (type == "request_close") {
+        m_applying = false;
+        if (auto* t = tab(id))
+            m_window.request_to_close_tab(m_window.tab_index(t));
+        else
+            m_shell->backend().command({ { "type", "close_tab" }, { "id", QVariant::fromValue(id) } });
+    } else if (type == "close") {
+        restoreSplit();
+        if (auto* t = tab(id)) { // Ensure closing the final tab does not close its window before Rust's replacement arrives.
+            if (m_window.m_tabs_container->count() == 1)
+                m_window.create_new_tab(Web::HTML::ActivateTab::No, BrowserWindow::TabLocation::end()).setProperty("kyoPending", true);
+            m_window.request_to_close_tab(m_window.tab_index(t));
+        }
+    } else if (type == "pin") {
+        if (auto* t = tab(id)) {
+            if (effect.value("value").toBool())
+                m_window.pin_tab(*t);
+            else
+                m_window.unpin_tab(*t);
+        }
+    } else if (type == "mute") {
+        if (auto* t = tab(id)) {
+            t->ensure_loaded();
+            t->view().toggle_page_mute_state();
+        }
+    } else if (type == "split")
+        split(effect.value("ids").toList(), effect.value("vertical").toBool());
+    else if (type == "unsplit") {
+        restoreSplit();
+        activate(m_shell->backend().state().value("active_tab").toULongLong());
+    } else if (type == "preferences") {
+        auto settings = Application::settings().tab_settings();
+        settings.discard_hidden_tabs_after_minutes = effect.value("sleep_minutes").toUInt();
+        Application::settings().set_tab_settings(settings);
+    } else if (type == "native") {
+        auto action = effect.value("action").toString();
+        auto& app = Application::the();
+        QAction* native = nullptr;
+        if (action == "back")
+            native = app.navigate_back_action();
+        else if (action == "forward")
+            native = app.navigate_forward_action();
+        else if (action == "reload")
+            native = app.reload_action();
+        else if (action == "stop")
+            native = app.stop_action();
+        else if (action == "find")
+            native = app.find_in_page_action();
+        else if (action == "downloads")
+            native = app.open_downloads_action();
+        else if (action == "engine_settings")
+            native = app.open_settings_action();
+        else if (action == "private_window")
+            native = app.new_private_window_action();
+        else if (action == "new_window")
+            native = app.new_window_action();
+        else if (action == "zoom_in")
+            native = app.zoom_in_action();
+        else if (action == "zoom_out")
+            native = app.zoom_out_action();
+        else if (action == "zoom_reset")
+            native = app.reset_zoom_action();
+        else if (action == "import_bookmarks") {
+            auto path = QFileDialog::getOpenFileName(&m_window, tr("Import bookmarks"), {}, tr("Bookmarks (*.html *.htm *.json)"));
+            if (!path.isEmpty()) {
+                QFile file(path);
+                if (!file.open(QIODevice::ReadOnly) || file.size() > 16 * 1024 * 1024)
+                    m_shell->backend().fail(tr("The bookmark file could not be read or is too large."));
+                else if (QFileInfo(path).suffix().compare("json", Qt::CaseInsensitive) != 0) {
+                    if (file.size() > 512 * 1024)
+                        m_shell->backend().fail(tr("Bookmark HTML files must be smaller than 512 KiB."));
+                    else
+                        m_shell->backend().command({ { "type", "import_bookmark_html" }, { "html", QString::fromUtf8(file.readAll()) } });
+                } else {
+                    QJsonParseError error;
+                    auto document = QJsonDocument::fromJson(file.readAll(), &error);
+                    auto entries = document.isArray() ? document.array() : document.object().value("bookmarks").toArray();
+                    if (error.error != QJsonParseError::NoError || entries.isEmpty())
+                        m_shell->backend().fail(tr("Choose a valid Kyo bookmark JSON file."));
+                    else
+                        m_shell->backend().command({ { "type", "import_bookmarks" }, { "entries", entries.toVariantList() } });
+                }
+            }
+        } else if (action == "export_bookmarks") {
+            auto path = QFileDialog::getSaveFileName(&m_window, tr("Export bookmarks"), "kyo-bookmarks.html", tr("Bookmarks HTML (*.html);;Bookmarks JSON (*.json)"));
+            if (!path.isEmpty()) {
+                QSaveFile file(path);
+                auto bookmarks = m_shell->backend().state().value("bookmarks").toList();
+                QByteArray bytes;
+                if (QFileInfo(path).suffix().compare("json", Qt::CaseInsensitive) == 0)
+                    bytes = QJsonDocument(QJsonArray::fromVariantList(bookmarks)).toJson();
+                else {
+                    QString html = "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<meta charset=\"UTF-8\">\n<title>Kyo bookmarks</title>\n<h1>Kyo bookmarks</h1>\n<DL><p>\n";
+                    for (auto const& entry : bookmarks) {
+                        auto item = entry.toMap();
+                        html += "<DT><A HREF=\"" + item.value("url").toString().toHtmlEscaped() + "\">" + item.value("title").toString().toHtmlEscaped() + "</A>\n";
+                    }
+                    html += "</DL><p>\n";
+                    bytes = html.toUtf8();
+                }
+                if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
+                    m_shell->backend().fail(tr("The bookmarks could not be exported."));
+            }
+        } else if (action == "clear_history" && m_window.is_private() == WebView::IsPrivate::No)
+            Application::history_store().remove_entries_accessed_since(UnixDateTime::from_seconds_since_epoch(0));
+        else if (action == "copy_url")
+            QApplication::clipboard()->setText(effect.value("url").toString());
+        else if (action == "minimize")
+            m_window.showMinimized();
+        else if (action == "maximize") {
+            if (m_window.isMaximized())
+                m_window.showNormal();
+            else
+                m_window.showMaximized();
+        } else if (action == "close_window")
+            m_window.close();
+        else if (action == "picture_in_picture") {
+            if (auto* t = m_window.current_tab())
+                t->view().enable_picture_in_picture_controls();
+        } else if (action == "screenshot") {
+            if (auto* t = m_window.current_tab())
+                t->view().take_and_save_screenshot(RemoteView::ScreenshotType::Visible);
+        } else if (action == "screenshot_full") {
+            if (auto* t = m_window.current_tab())
+                t->view().take_and_save_screenshot(RemoteView::ScreenshotType::Full);
+        } else if (action == "fullscreen") {
+            if (m_window.isFullScreen())
+                m_window.exit_fullscreen();
+            else
+                m_window.enter_fullscreen();
+        } else if (action == "devtools")
+            HubConnection::the().async_launch_devtools_client();
+        else if (action == "site_settings") {
+            if (auto* t = m_window.current_tab())
+                t->show_site_settings_popover();
+        } else
+            m_shell->backend().fail(tr("This engine action is not connected yet: %1").arg(action));
+        if (native) {
+            m_applying = false;
+            native->trigger();
+        }
+    }
+    m_applying = false;
+    QTimer::singleShot(0, this, [this] {if(auto* t=m_window.current_tab())metadataChanged(*t); });
+}
+
+}

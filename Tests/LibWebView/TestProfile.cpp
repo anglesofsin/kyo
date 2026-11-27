@@ -81,13 +81,13 @@ TEST_CASE(named_and_default_layouts)
 
     auto named = MUST(WebView::Profile::create({ .name = "work" }, profile_roots));
     EXPECT_EQ(named.identifier(), "work"sv);
-    EXPECT_EQ(named.paths().config, LexicalPath::join(profile_roots.config, "Ladybird/Profiles/work"sv).string());
-    EXPECT_EQ(named.paths().data, LexicalPath::join(profile_roots.data, "Ladybird/Profiles/work"sv).string());
-    EXPECT_EQ(named.paths().cache, LexicalPath::join(profile_roots.cache, "Ladybird/Profiles/work"sv).string());
-    EXPECT_EQ(named.paths().runtime, LexicalPath::join(profile_roots.runtime, "Ladybird/Profiles/work"sv).string());
+    EXPECT_EQ(named.paths().config, LexicalPath::join(profile_roots.config, "Kyo/Profiles/work"sv).string());
+    EXPECT_EQ(named.paths().data, LexicalPath::join(profile_roots.data, "Kyo/Profiles/work"sv).string());
+    EXPECT_EQ(named.paths().cache, LexicalPath::join(profile_roots.cache, "Kyo/Profiles/work"sv).string());
+    EXPECT_EQ(named.paths().runtime, LexicalPath::join(profile_roots.runtime, "Kyo/Profiles/work"sv).string());
 
     auto default_profile = MUST(WebView::Profile::create({}, profile_roots));
-    auto default_profile_path = LexicalPath::join("Ladybird/Profiles"sv, WebView::DEFAULT_PROFILE_NAME).string();
+    auto default_profile_path = LexicalPath::join("Kyo/Profiles"sv, WebView::DEFAULT_PROFILE_NAME).string();
     EXPECT_EQ(default_profile.identifier(), WebView::DEFAULT_PROFILE_NAME);
     EXPECT_EQ(default_profile.paths().config, LexicalPath::join(profile_roots.config, default_profile_path).string());
     EXPECT_EQ(default_profile.paths().data, LexicalPath::join(profile_roots.data, default_profile_path).string());
@@ -124,9 +124,9 @@ TEST_CASE(legacy_layout)
     auto profile_roots = roots();
     auto profile = MUST(WebView::Profile::create_legacy(profile_roots));
     EXPECT_EQ(profile.identifier(), "legacy"sv);
-    EXPECT_EQ(profile.paths().config, LexicalPath::join(profile_roots.config, "Ladybird"sv).string());
-    EXPECT_EQ(profile.paths().data, LexicalPath::join(profile_roots.data, "Ladybird"sv).string());
-    EXPECT_EQ(profile.paths().cache, LexicalPath::join(profile_roots.cache, "Ladybird"sv).string());
+    EXPECT_EQ(profile.paths().config, LexicalPath::join(profile_roots.config, "Kyo"sv).string());
+    EXPECT_EQ(profile.paths().data, LexicalPath::join(profile_roots.data, "Kyo"sv).string());
+    EXPECT_EQ(profile.paths().cache, LexicalPath::join(profile_roots.cache, "Kyo"sv).string());
     EXPECT_EQ(profile.paths().runtime, profile_roots.runtime);
     remove_test_root();
 }
@@ -187,7 +187,7 @@ TEST_CASE(profile_databases_are_isolated)
     auto url = parse_url("https://profile-isolation.example/"sv);
 
     {
-        auto database = TRY_OR_FAIL(Database::Database::create(first_profile.paths().data, "Ladybird"sv));
+        auto database = TRY_OR_FAIL(Database::Database::create(first_profile.paths().data, "Kyo"sv));
         EXPECT_EQ(TRY_OR_FAIL(WebView::CookieJar::migrate_schema(*database)), Database::MigrationOutcome::Success);
         EXPECT_EQ(TRY_OR_FAIL(WebView::HSTSStore::migrate_schema(*database)), Database::MigrationOutcome::Success);
         EXPECT_EQ(TRY_OR_FAIL(WebView::StorageJar::migrate_schema(*database)), Database::MigrationOutcome::Success);
@@ -208,7 +208,7 @@ TEST_CASE(profile_databases_are_isolated)
     }
 
     {
-        auto database = TRY_OR_FAIL(Database::Database::create(second_profile.paths().data, "Ladybird"sv));
+        auto database = TRY_OR_FAIL(Database::Database::create(second_profile.paths().data, "Kyo"sv));
         EXPECT_EQ(TRY_OR_FAIL(WebView::CookieJar::migrate_schema(*database)), Database::MigrationOutcome::Success);
         EXPECT_EQ(TRY_OR_FAIL(WebView::HSTSStore::migrate_schema(*database)), Database::MigrationOutcome::Success);
         EXPECT_EQ(TRY_OR_FAIL(WebView::StorageJar::migrate_schema(*database)), Database::MigrationOutcome::Success);
@@ -222,7 +222,7 @@ TEST_CASE(profile_databases_are_isolated)
     }
 
     {
-        auto database = TRY_OR_FAIL(Database::Database::create(first_profile.paths().data, "Ladybird"sv));
+        auto database = TRY_OR_FAIL(Database::Database::create(first_profile.paths().data, "Kyo"sv));
         auto cookie_jar = TRY_OR_FAIL(WebView::CookieJar::create(*database));
         EXPECT_EQ(cookie_jar->get_all_cookies().size(), 1uz);
         auto hsts_store = TRY_OR_FAIL(WebView::HSTSStore::create(*database));

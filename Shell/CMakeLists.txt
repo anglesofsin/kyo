@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.30)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    project(KyoShell LANGUAGES CXX)
+    set(KYO_STANDALONE ON)
+else()
+    set(KYO_STANDALONE OFF)
+endif()
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_AUTOMOC ON)
+find_package(Qt6 6.10 REQUIRED GLOBAL COMPONENTS Core Gui Widgets Quick QuickWidgets QuickControls2 Svg)
+find_program(CARGO_EXECUTABLE cargo REQUIRED)
+find_program(RUSTC_EXECUTABLE rustc REQUIRED)
+set(KYO_CORE_BINARY "${CMAKE_CURRENT_BINARY_DIR}/cargo/release/kyo-core${CMAKE_EXECUTABLE_SUFFIX}")
+file(GLOB_RECURSE KYO_RUST_SOURCES CONFIGURE_DEPENDS "core/src/*.rs")
+add_custom_command(OUTPUT "${KYO_CORE_BINARY}"
+    COMMAND ${CMAKE_COMMAND} -E env "RUSTC=${RUSTC_EXECUTABLE}" "CARGO_TARGET_DIR=${CMAKE_CURRENT_BINARY_DIR}/cargo" "${CARGO_EXECUTABLE}" build --release --locked --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/core/Cargo.toml"
+    DEPENDS ${KYO_RUST_SOURCES} core/Cargo.toml core/Cargo.lock
+    VERBATIM)
+add_custom_target(kyo-core-build DEPENDS "${KYO_CORE_BINARY}")
+if (NOT KYO_STANDALONE)
+    set(KYO_CORE_BINARY "${KYO_CORE_BINARY}" PARENT_SCOPE)
+endif()
+add_subdirectory(native)

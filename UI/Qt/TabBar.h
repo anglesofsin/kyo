@@ -311,6 +311,9 @@ class TabWidget final : public QWidget {
 public:
     AK_ALLOC_WITH_KMALLOC;
 
+#ifdef KYO_NATIVE_SHELL
+    friend class KyoAdapter;
+#endif
     TabWidget(WebView::IsPrivate, QWidget* parent);
 
     LadybirdButton& ladybird_button() const { return *m_ladybird_button; }

@@ -80,6 +80,7 @@ public:
 
     static ErrorOr<NonnullOwnPtr<Application>> create(Main::Arguments const&);
     static Application& the() { return *s_the; }
+    ByteString const& profile_data_directory() const { return m_profile_data_directory; }
 #ifdef LADYBIRD_HUB_IN_OWN_PROCESS
     static ErrorOr<ByteString> hub_executable_path();
     static WebView::BrowserOptions const& browser_options() { return s_the->m_browser_options; }
@@ -417,6 +418,7 @@ private:
     Restart m_restart { Restart::None };
     bool m_installation_replaced { false };
     bool m_profile_is_temporary { false };
+    ByteString m_profile_data_directory;
     RestartCommand m_restart_command;
 
     struct OpenSSLMismatch {

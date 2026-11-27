@@ -1,0 +1,845 @@
+// SPDX-License-Identifier: BSD-2-Clause
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import QtQuick.Effects
+
+Item {
+    id: appShell
+    width: 1200
+    height: 800
+    readonly property var browserState: backend.state
+    readonly property var defaultLook: ({
+            mode: "light",
+            material: "frosted",
+            colors: ["#e9d6dc", "#e9dde0", "#eee5e7"],
+            opacity: 78,
+            blur: 28,
+            grain: 3,
+            sidebar_width: 200,
+            density: "default",
+            radius: 12,
+            reduced_motion: false,
+            reduced_transparency: false,
+            toolbar_in_sidebar: false
+        })
+    readonly property var space: (browserState.spaces || []).find(s => s.id === browserState.active_space)
+    readonly property var look: space ? space.look : defaultLook
+    readonly property bool dark: look.mode === "dark" || (look.mode === "system" && Application.styleHints.colorScheme === Qt.Dark) || privateMode
+    readonly property bool privateMode: backend.privateMode
+    readonly property color ink: dark ? "#f1f1f3" : "#303635"
+    readonly property color muted: dark ? "#a9adb1" : "#737b78"
+    readonly property int fontSize: look.density === "comfortable" ? 14 : look.density === "compact" ? 12 : 13
+    readonly property int rowHeight: look.density === "comfortable" ? 38 : look.density === "compact" ? 28 : 34
+    readonly property bool horizontalTabs: !!browserState.preferences && browserState.preferences.tab_layout === "horizontal"
+    property int resizingSidebarWidth: -1
+    readonly property int sidebarWidth: !horizontalTabs && browserState.preferences && browserState.preferences.sidebar_visible ? (resizingSidebarWidth >= 0 ? resizingSidebarWidth : look.sidebar_width) : 0
+    readonly property var visibleTabs: (browserState.tabs || []).filter(t => t.space === browserState.active_space)
+    readonly property var activeTab: (browserState.tabs || []).find(t => t.id === browserState.active_tab)
+    readonly property string activeUrl: activeTab ? activeTab.url : "about:newtab"
+    readonly property bool newTab: activeUrl === "about:newtab" || activeUrl === "about:blank"
+    readonly property string displayAddress: /^https?:/.test(activeUrl) ? activeUrl.replace(/^https?:\/\//, "").split(/[/?#]/)[0] : activeUrl
+    property string panel: ""
+    property string commandText: ""
+    property string namePurpose: ""
+    property var nameTarget: 0
+    property string nameInitial: ""
+    property var dragRows: []
+    property var folderDropZones: []
+    function registerRow(row) {
+        dragRows.push(row);
+    }
+    function unregisterRow(row) {
+        dragRows = dragRows.filter(item => item !== row);
+    }
+    function registerFolderDropZone(zone) {
+        folderDropZones.push(zone);
+    }
+    function unregisterFolderDropZone(zone) {
+        folderDropZones = folderDropZones.filter(item => item !== zone);
+    }
+    function send(command) {
+        backend.command(command);
+    }
+    function openBrowserMenu() {
+        browserMenu.x = appShell.width - browserMenu.width - 8;
+        browserMenu.y = 42;
+        browserMenu.open();
+        return browserMenu.visible;
+    }
+    function nativeAction(action) {
+        if (action === "history" || action === "bookmarks")
+            panel = action;
+        else
+            send({
+                type: "native",
+                action: action
+            });
+    }
+    function openCommand() {
+        commandText = newTab ? "" : activeUrl;
+        panel = "command";
+    }
+    function askName(purpose, target = 0, initial = "") {
+        namePurpose = purpose;
+        nameTarget = target;
+        nameInitial = purpose === "rename" ? space.name : initial;
+        panel = "name";
+    }
+    function submitName(text) {
+        send(namePurpose === "rename_folder" ? {
+            type: "rename_folder",
+            id: nameTarget,
+            name: text
+        } : namePurpose === "rename" ? {
+            type: "rename_space",
+            id: browserState.active_space,
+            name: text
+        } : {
+            type: namePurpose === "profile" ? "open_profile" : namePurpose === "folder" ? "new_folder" : "new_space",
+            name: text
+        });
+        panel = "";
+    }
+    function dropTab(id, x, y) {
+        if ((horizontalTabs ? y > 90 : x > sidebarWidth) && id !== browserState.active_tab)
+            send({
+                type: "split",
+                id: id
+            });
+        else {
+            for (let zone of folderDropZones) {
+                if (!zone.visible)
+                    continue;
+                let point = zone.mapFromItem(appShell, x, y);
+                if (point.x >= 0 && point.x < zone.width && point.y >= 0 && point.y < zone.height) {
+                    send({
+                        type: "move_tab",
+                        id: id,
+                        space: zone.folderInfo.space,
+                        folder: zone.folderInfo.id
+                    });
+                    return;
+                }
+            }
+            for (let row of dragRows) {
+                if (!row.visible || row.tab.id === id)
+                    continue;
+                let point = row.mapFromItem(appShell, x, y);
+                if (point.x >= 0 && point.x < row.width && point.y >= 0 && point.y < row.height) {
+                    send({
+                        type: "reorder",
+                        id: id,
+                        before: row.tab.id
+                    });
+                    break;
+                }
+            }
+        }
+    }
+    function publishViewport() {
+        backend.viewport(page.x, page.y, page.width, page.height, !newTab && panel === "");
+    }
+    onPanelChanged: publishViewport()
+    onNewTabChanged: publishViewport()
+    onWidthChanged: publishViewport()
+    onHeightChanged: publishViewport()
+    onSidebarWidthChanged: publishViewport()
+    onLookChanged: Qt.callLater(publishViewport)
+    Rectangle {
+        id: backdrop
+        anchors.fill: parent
+        color: privateMode ? "#292337" : dark ? "#27292c" : look.colors[0]
+        gradient: Gradient {
+            orientation: Gradient.Vertical
+            GradientStop {
+                position: 0
+                color: privateMode ? "#343047" : dark ? Qt.darker(look.colors[0], 4) : look.colors[0]
+            }
+            GradientStop {
+                position: 0.55
+                color: privateMode ? "#2b263a" : dark ? Qt.darker(look.colors[1] || look.colors[0], 4.5) : (look.colors[1] || look.colors[0])
+            }
+            GradientStop {
+                position: 1
+                color: privateMode ? "#252131" : dark ? Qt.darker(look.colors[2] || look.colors[0], 4) : (look.colors[2] || look.colors[0])
+            }
+        }
+    }
+    // Material surfaces are composited within this window. Desktop backdrop blur is platform-dependent.
+    Rectangle {
+        width: sidebarWidth
+        height: parent.height
+        color: look.material === "solid" || look.reduced_transparency ? (dark ? "#292b2d" : look.colors[0]) : (dark ? "#15ffffff" : "#30ffffff")
+        opacity: look.material === "solid" || look.reduced_transparency ? 1 : look.opacity / 100
+        border.width: look.material === "liquid" ? 1 : 0
+        border.color: dark ? "#25ffffff" : "#95ffffff"
+    }
+    ShaderEffectSource {
+        id: materialSource
+        width: sidebarWidth
+        height: parent.height
+        sourceItem: backdrop
+        sourceRect: Qt.rect(0, 0, sidebarWidth, height)
+        visible: false
+        live: true
+        hideSource: false
+    }
+    MultiEffect {
+        width: sidebarWidth
+        height: parent.height
+        source: materialSource
+        visible: sidebarWidth > 0 && look.material !== "solid" && !look.reduced_transparency && GraphicsInfo.api !== GraphicsInfo.Software
+        blurEnabled: visible
+        blurMax: 64
+        blur: look.blur / 64
+        saturation: look.material === "liquid" ? 0.35 : look.material === "glass" ? 0.15 : 0
+        autoPaddingEnabled: false
+    }
+    Image {
+        width: sidebarWidth
+        height: parent.height
+        source: "grain.png"
+        sourceSize.width: 96
+        sourceSize.height: 96
+        fillMode: Image.Tile
+        opacity: look.reduced_transparency ? 0 : look.grain / 20
+        visible: opacity > 0
+        Accessible.ignored: true
+    }
+    Rectangle {
+        width: sidebarWidth
+        height: parent.height
+        color: "transparent"
+        border.width: look.material === "glass" || look.material === "liquid" ? 1 : 0
+        border.color: dark ? "#28ffffff" : "#90ffffff"
+        visible: !look.reduced_transparency
+        Rectangle {
+            visible: look.material === "liquid"
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 2
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop {
+                    position: 0
+                    color: "#10ffffff"
+                }
+                GradientStop {
+                    position: 0.5
+                    color: "#c0ffffff"
+                }
+                GradientStop {
+                    position: 1
+                    color: "#10ffffff"
+                }
+            }
+        }
+    }
+    Item {
+        width: parent.width
+        height: 46
+        DragHandler {
+            target: null
+            acceptedButtons: Qt.LeftButton
+            onActiveChanged: if (active)
+                backend.moveWindow()
+        }
+        TapHandler {
+            onDoubleTapped: appShell.nativeAction("maximize")
+        }
+    }
+    Rectangle {
+        x: appShell.sidebarWidth > 0 ? appShell.sidebarWidth : 6
+        y: 6
+        width: appShell.width - x - 6
+        height: appShell.height - 12
+        radius: appShell.look.radius
+        color: appShell.dark ? "#202224" : "#f9faf9"
+        visible: !appShell.look.toolbar_in_sidebar && !appShell.horizontalTabs
+    }
+    Sidebar {
+        id: sidebar
+        shell: appShell
+        width: sidebarWidth
+        height: parent.height
+        visible: sidebarWidth > 0
+        clip: true
+    }
+    MouseArea {
+        objectName: "sidebarResizeHandle"
+        x: appShell.sidebarWidth - 3
+        y: 47
+        width: 6
+        height: parent.height - 47
+        visible: appShell.sidebarWidth > 0
+        cursorShape: Qt.SizeHorCursor
+        hoverEnabled: true
+        onPressed: appShell.resizingSidebarWidth = appShell.look.sidebar_width
+        onPositionChanged: mouse => {
+            if (pressed)
+                appShell.resizingSidebarWidth = Math.max(200, Math.min(400, mapToItem(appShell, mouse.x, mouse.y).x));
+        }
+        onReleased: {
+            let look = JSON.parse(JSON.stringify(appShell.look));
+            look.sidebar_width = appShell.resizingSidebarWidth;
+            appShell.send({
+                type: "appearance",
+                look: look
+            });
+            appShell.resizingSidebarWidth = -1;
+        }
+        onCanceled: appShell.resizingSidebarWidth = -1
+        Rectangle {
+            anchors.centerIn: parent
+            width: 1
+            height: parent.height - 24
+            color: appShell.dark ? "#50ffffff" : "#30000000"
+            opacity: parent.containsMouse || parent.pressed ? 1 : 0
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: appShell.look.reduced_motion ? 0 : 120
+                }
+            }
+        }
+    }
+    RowLayout {
+        id: toolbar
+        x: sidebarWidth + 6
+        y: 6
+        width: parent.width - sidebarWidth - 12
+        height: 41
+        spacing: 2
+        visible: !look.toolbar_in_sidebar || sidebarWidth === 0
+        WindowControls {
+            shell: appShell
+            visible: sidebarWidth === 0
+            Layout.rightMargin: 12
+        }
+        KyoButton {
+            symbol: "◧"
+            text: qsTr("Toggle sidebar")
+            dark: appShell.dark
+            visible: !look.toolbar_in_sidebar || sidebarWidth === 0
+            onClicked: send({
+                type: "toggle_sidebar"
+            })
+        }
+        KyoButton {
+            symbol: "‹"
+            text: qsTr("Back")
+            enabled: backend.canGoBack
+            dark: appShell.dark
+            onClicked: nativeAction("back")
+        }
+        KyoButton {
+            symbol: "›"
+            text: qsTr("Forward")
+            enabled: backend.canGoForward
+            dark: appShell.dark
+            onClicked: nativeAction("forward")
+        }
+        KyoButton {
+            symbol: activeTab && activeTab.loading ? "×" : "↻"
+            text: activeTab && activeTab.loading ? qsTr("Stop") : qsTr("Reload")
+            dark: appShell.dark
+            onClicked: nativeAction(activeTab && activeTab.loading ? "stop" : "reload")
+        }
+        Button {
+            objectName: "addressField"
+            Layout.fillWidth: true
+            Layout.leftMargin: 2
+            Layout.rightMargin: 4
+            implicitHeight: 30
+            leftPadding: 10
+            rightPadding: 10
+            contentItem: Text {
+                textFormat: Text.PlainText
+                text: newTab ? qsTr("Search or enter address") : appShell.displayAddress
+                color: newTab ? muted : ink
+                font.family: kyoFontFamily
+                font.pixelSize: 13
+                horizontalAlignment: Text.AlignLeft
+                verticalAlignment: Text.AlignVCenter
+                font.weight: Font.Medium
+                elide: Text.ElideMiddle
+            }
+            background: Rectangle {
+                radius: 8
+                color: appShell.dark ? "#15ffffff" : "#0c000000"
+                border.width: 1
+                border.color: appShell.dark ? "#0affffff" : "#20ffffff"
+            }
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 1
+                height: 1.5
+                radius: 1
+                color: appShell.dark ? "#a6b3ce" : "#7b87a4"
+                opacity: appShell.activeTab && appShell.activeTab.loading ? 0.65 : 0
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: appShell.look.reduced_motion ? 0 : 160
+                    }
+                }
+            }
+            Accessible.name: qsTr("Address bar")
+            onClicked: openCommand()
+        }
+        KyoButton {
+            symbol: "☆"
+            text: qsTr("Bookmark this page")
+            dark: appShell.dark
+            onClicked: send({
+                type: "bookmark"
+            })
+        }
+        KyoButton {
+            symbol: "▥"
+            text: qsTr("Exit split view")
+            dark: appShell.dark
+            visible: (browserState.split || []).length > 0
+            onClicked: send({
+                type: "unsplit"
+            })
+        }
+        KyoButton {
+            symbol: "···"
+            text: qsTr("Browser menu")
+            dark: appShell.dark
+            onClicked: appShell.openBrowserMenu()
+        }
+    }
+    Flickable {
+        visible: horizontalTabs
+        x: 8
+        y: 47
+        width: parent.width - 16
+        height: 38
+        contentWidth: horizontalRow.width
+        contentHeight: 38
+        clip: true
+        Row {
+            id: horizontalRow
+            spacing: 3
+            Repeater {
+                model: appShell.visibleTabs
+                delegate: TabRow {
+                    required property var modelData
+                    tab: modelData
+                    shell: appShell
+                    width: 180
+                    height: 36
+                }
+            }
+            KyoButton {
+                symbol: "+"
+                text: qsTr("New tab")
+                dark: appShell.dark
+                onClicked: send({
+                    type: "new_tab"
+                })
+            }
+        }
+    }
+    Rectangle {
+        id: page
+        x: sidebarWidth > 0 ? sidebarWidth : 6
+        y: horizontalTabs ? 86 : look.toolbar_in_sidebar && sidebarWidth > 0 ? 6 : 47
+        width: Math.max(0, appShell.width - x - 6)
+        height: Math.max(0, appShell.height - y - 6)
+        radius: look.radius
+        color: dark ? "#202224" : "#f9faf9"
+        border.width: 1
+        border.color: dark ? "#12000000" : "#60ffffff"
+        clip: true
+        onXChanged: appShell.publishViewport()
+        onYChanged: appShell.publishViewport()
+        onWidthChanged: appShell.publishViewport()
+        onHeightChanged: appShell.publishViewport()
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            opacity: appShell.dark ? 0.05 : 0.22
+            gradient: Gradient {
+                GradientStop {
+                    position: 0
+                    color: appShell.look.colors[0]
+                }
+                GradientStop {
+                    position: 1
+                    color: appShell.look.colors[2] || appShell.look.colors[0]
+                }
+            }
+        }
+        NewTabPage {
+            anchors.fill: parent
+            shell: appShell
+            visible: appShell.newTab
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        active: appShell.panel !== ""
+        sourceComponent: overlay
+    }
+    Component {
+        id: overlay
+        Item {
+            Rectangle {
+                anchors.fill: parent
+                color: appShell.dark ? "#70000000" : "#18000000"
+                TapHandler {
+                    onTapped: appShell.panel = ""
+                }
+            }
+            Loader {
+                id: panelLoader
+                anchors.centerIn: parent
+                width: appShell.panel === "appearance" ? Math.min(760, appShell.width - 30) : Math.min(640, appShell.width - 36)
+                height: appShell.panel === "appearance" ? Math.min(680, appShell.height - 36) : appShell.panel === "command" ? Math.min(480, 116 + (backend.suggestions.length * 49)) : appShell.panel === "name" ? 200 : Math.min(620, appShell.height - 40)
+                sourceComponent: appShell.panel === "appearance" ? appearance : appShell.panel === "command" ? command : appShell.panel === "name" ? nameDialog : collection
+            }
+        }
+    }
+    Component {
+        id: appearance
+        SettingsPanel {
+            shell: appShell
+        }
+    }
+    Component {
+        id: command
+        CommandBar {
+            shell: appShell
+        }
+    }
+    Component {
+        id: collection
+        CollectionPanel {
+            shell: appShell
+            kind: appShell.panel
+        }
+    }
+    Component {
+        id: nameDialog
+        Rectangle {
+            radius: 14
+            color: appShell.dark ? "#292b2d" : "#fafafa"
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 24
+                spacing: 16
+                Text {
+                    textFormat: Text.PlainText
+                    text: appShell.namePurpose === "rename_folder" ? qsTr("Rename folder") : appShell.namePurpose === "profile" ? qsTr("Open a separate profile") : appShell.namePurpose === "folder" ? qsTr("New folder") : appShell.namePurpose === "rename" ? qsTr("Rename space") : qsTr("A space for something new")
+                    color: appShell.ink
+                    font.family: kyoFontFamily
+                    font.pixelSize: 18
+                    font.weight: Font.DemiBold
+                }
+                TextField {
+                    id: nameField
+                    Layout.fillWidth: true
+                    objectName: "nameInput"
+                    placeholderText: qsTr("Name")
+                    text: appShell.nameInitial
+                    color: appShell.ink
+                    placeholderTextColor: appShell.muted
+                    selectByMouse: true
+                    maximumLength: 80
+                    background: Rectangle {
+                        radius: 8
+                        color: appShell.dark ? "#343639" : "#ffffff"
+                        border.color: nameField.activeFocus ? "#809f99" : (appShell.dark ? "#505256" : "#d9dedd")
+                    }
+                    onAccepted: {
+                        if (text.trim().length)
+                            appShell.submitName(text);
+                    }
+                    Component.onCompleted: {
+                        forceActiveFocus();
+                        selectAll();
+                    }
+                }
+                RowLayout {
+                    Layout.alignment: Qt.AlignRight
+                    Button {
+                        text: qsTr("Cancel")
+                        onClicked: appShell.panel = ""
+                    }
+                    Button {
+                        text: qsTr("Save")
+                        enabled: nameField.text.trim().length > 0
+                        onClicked: appShell.submitName(nameField.text)
+                    }
+                }
+            }
+        }
+    }
+    Rectangle {
+        visible: backend.error.length > 0
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottomMargin: 20
+        width: Math.min(620, parent.width - 40)
+        height: errorText.implicitHeight + 30
+        radius: 10
+        color: dark ? "#452e2e" : "#fff2ee"
+        border.width: 1
+        border.color: "#b97c6d"
+        Text {
+            id: errorText
+            textFormat: Text.PlainText
+            anchors.left: parent.left
+            anchors.right: dismiss.left
+            anchors.margins: 14
+            anchors.verticalCenter: parent.verticalCenter
+            text: backend.error
+            color: dark ? "#ffdbd1" : "#773c2e"
+            wrapMode: Text.WordWrap
+            font.family: kyoFontFamily
+            font.pixelSize: 12
+        }
+        KyoButton {
+            id: dismiss
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            symbol: "×"
+            text: qsTr("Dismiss")
+            dark: appShell.dark
+            onClicked: backend.dismissError()
+        }
+    }
+    KyoMenu {
+        id: browserMenu
+        objectName: "browserMenu"
+        parent: appShell
+        dark: appShell.dark
+        KyoMenuItem {
+            text: qsTr("New tab")
+            keyHint: Qt.platform.os === "osx" ? "⌘T" : "Ctrl+T"
+            onTriggered: send({
+                type: "new_tab"
+            })
+        }
+        KyoMenuItem {
+            text: qsTr("Open profile…")
+            onTriggered: askName("profile")
+        }
+        KyoMenuItem {
+            text: qsTr("New private window")
+            keyHint: Qt.platform.os === "osx" ? "⌘⇧N" : "Ctrl+Shift+N"
+            onTriggered: nativeAction("private_window")
+        }
+        KyoMenuItem {
+            text: qsTr("Reopen closed tab")
+            keyHint: Qt.platform.os === "osx" ? "⌘⇧T" : "Ctrl+Shift+T"
+            onTriggered: send({
+                type: "reopen"
+            })
+        }
+        KyoMenuSeparator {}
+        KyoMenuItem {
+            text: qsTr("Copy clean link")
+            onTriggered: nativeAction("copy_url")
+        }
+        KyoMenuItem {
+            text: qsTr("Find in page")
+            keyHint: Qt.platform.os === "osx" ? "⌘F" : "Ctrl+F"
+            onTriggered: nativeAction("find")
+        }
+        KyoMenuItem {
+            text: qsTr("Downloads")
+            keyHint: Qt.platform.os === "osx" ? "⌘J" : "Ctrl+J"
+            onTriggered: nativeAction("downloads")
+        }
+        KyoMenuItem {
+            text: qsTr("History")
+            keyHint: Qt.platform.os === "osx" ? "⌘H" : "Ctrl+H"
+            onTriggered: nativeAction("history")
+        }
+        KyoMenuItem {
+            text: qsTr("Bookmarks")
+            keyHint: Qt.platform.os === "osx" ? "⌘⇧O" : "Ctrl+Shift+O"
+            onTriggered: nativeAction("bookmarks")
+        }
+        KyoMenuSeparator {}
+        KyoMenuItem {
+            text: qsTr("Zoom in")
+            onTriggered: nativeAction("zoom_in")
+        }
+        KyoMenuItem {
+            text: qsTr("Zoom out")
+            onTriggered: nativeAction("zoom_out")
+        }
+        KyoMenuItem {
+            text: qsTr("Actual size")
+            onTriggered: nativeAction("zoom_reset")
+        }
+        KyoMenuItem {
+            text: qsTr("Print…")
+            enabled: false
+            onTriggered: nativeAction("print")
+        }
+        KyoMenuItem {
+            text: qsTr("Picture in picture")
+            onTriggered: nativeAction("picture_in_picture")
+        }
+        KyoMenuItem {
+            text: qsTr("Capture visible page…")
+            onTriggered: nativeAction("screenshot")
+        }
+        KyoMenuItem {
+            text: qsTr("Capture full page…")
+            onTriggered: nativeAction("screenshot_full")
+        }
+        KyoMenuItem {
+            text: qsTr("Developer tools")
+            onTriggered: nativeAction("devtools")
+        }
+        KyoMenuSeparator {}
+        KyoMenuItem {
+            text: qsTr("Customize Kyo…")
+            keyHint: Qt.platform.os === "osx" ? "⌘," : "Ctrl+,"
+            onTriggered: appShell.panel = "appearance"
+        }
+        KyoMenuItem {
+            text: qsTr("Advanced settings…")
+            onTriggered: nativeAction("engine_settings")
+        }
+    }
+    Repeater {
+        model: [
+            {
+                edges: Qt.LeftEdge,
+                x: 0,
+                y: 6,
+                w: 5,
+                h: appShell.height - 12,
+                cursor: Qt.SizeHorCursor
+            },
+            {
+                edges: Qt.RightEdge,
+                x: appShell.width - 5,
+                y: 6,
+                w: 5,
+                h: appShell.height - 12,
+                cursor: Qt.SizeHorCursor
+            },
+            {
+                edges: Qt.TopEdge,
+                x: 6,
+                y: 0,
+                w: appShell.width - 12,
+                h: 5,
+                cursor: Qt.SizeVerCursor
+            },
+            {
+                edges: Qt.BottomEdge,
+                x: 6,
+                y: appShell.height - 5,
+                w: appShell.width - 12,
+                h: 5,
+                cursor: Qt.SizeVerCursor
+            }
+        ]
+        delegate: MouseArea {
+            required property var modelData
+            x: modelData.x
+            y: modelData.y
+            width: modelData.w
+            height: modelData.h
+            cursorShape: modelData.cursor
+            onPressed: backend.resizeWindow(modelData.edges)
+        }
+    }
+    Shortcut {
+        sequence: "Ctrl+H"
+        onActivated: appShell.nativeAction("history")
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+O"
+        onActivated: appShell.nativeAction("bookmarks")
+    }
+    Shortcut {
+        sequence: "Ctrl+J"
+        onActivated: appShell.nativeAction("downloads")
+    }
+    Shortcut {
+        sequence: "Ctrl+F"
+        onActivated: appShell.nativeAction("find")
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+N"
+        onActivated: appShell.nativeAction("private_window")
+    }
+    Shortcut {
+        sequences: [StandardKey.Open]
+        onActivated: openCommand()
+    }
+    Shortcut {
+        sequence: "Ctrl+L"
+        onActivated: openCommand()
+    }
+    Shortcut {
+        sequence: "Ctrl+K"
+        onActivated: {
+            commandText = "";
+            panel = "command";
+        }
+    }
+    Shortcut {
+        sequence: "Ctrl+T"
+        onActivated: send({
+            type: "new_tab"
+        })
+    }
+    Shortcut {
+        sequence: "Ctrl+W"
+        onActivated: send({
+            type: "request_close",
+            id: browserState.active_tab
+        })
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+T"
+        onActivated: send({
+            type: "reopen"
+        })
+    }
+    Shortcut {
+        sequence: "Ctrl+D"
+        onActivated: send({
+            type: "bookmark"
+        })
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+S"
+        onActivated: {
+            let preferences = JSON.parse(JSON.stringify(browserState.preferences));
+            preferences.tab_layout = horizontalTabs ? "vertical" : "horizontal";
+            send({
+                type: "preferences",
+                preferences: preferences
+            });
+        }
+    }
+    Shortcut {
+        sequence: "Ctrl+,"
+        onActivated: panel = "appearance"
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+C"
+        onActivated: nativeAction("copy_url")
+    }
+    Shortcut {
+        sequence: "Escape"
+        enabled: panel !== ""
+        onActivated: panel = ""
+    }
+    Component.onCompleted: Qt.callLater(publishViewport)
+}

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.kyo.Kyo</id>
+  <name>Kyo</name>
+  <summary>A customizable browser built on Ladybird's independent engine</summary>
+  <developer id="dev.kyo"><name>Kyo contributors</name></developer>
+  <url type="homepage">https://github.com/anglesofsin/kyo</url>
+  <url type="bugtracker">https://github.com/anglesofsin/kyo/issues</url>
+  <url type="vcs-browser">https://github.com/anglesofsin/kyo</url>
+  <metadata_license>0BSD</metadata_license>
+  <project_license>BSD-2-Clause</project_license>
+  <content_rating type="oars-1.1" />
+  <description>
+    <p>Kyo is an experimental desktop browser with a Rust interface core and the independent Ladybird web engine.</p>
+    <p>Organize tabs into spaces and folders, switch between sidebar and horizontal tabs, and customize each space's colors and materials.</p>
+  </description>
+  <provides>
+    <mediatype>text/html</mediatype>
+    <mediatype>application/xhtml+xml</mediatype>
+    <mediatype>x-scheme-handler/http</mediatype>
+    <mediatype>x-scheme-handler/https</mediatype>
+  </provides>
+  <launchable type="desktop-id">dev.kyo.Kyo.desktop</launchable>
+  <releases>
+    <release version="@METAINFO_RELEASE_VERSION@" type="@METAINFO_RELEASE_TYPE@" date="@DATE@">
+      <description><p>@METAINFO_RELEASE_DESCRIPTION@</p></description>
+    </release>
+  </releases>
+  <branding>
+    <color type="primary" scheme_preference="light">#879b95</color>
+    <color type="primary" scheme_preference="dark">#a0b5ad</color>
+  </branding>
+</component>

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+kyo_shell_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+kyo_binary="$kyo_shell_dir/../Build/release/bin/Kyo"
+if [[ ! -x "$kyo_binary" ]]; then
+    printf 'Kyo has not been built: %s\n' "$kyo_binary" >&2
+    exit 1
+fi
+if [[ -d /nix/store && -z ${FONTCONFIG_FILE:-} ]]; then
+    export FONTCONFIG_FILE="$kyo_shell_dir/fonts.conf"
+fi
+# Opt into GPU painting once the local Vulkan driver has been verified.
+if [[ ${KYO_ENABLE_GPU:-0} != 1 ]]; then
+    export QT_QUICK_BACKEND=software
+    exec "$kyo_binary" --force-cpu-painting "$@"
+fi
+exec "$kyo_binary" "$@"

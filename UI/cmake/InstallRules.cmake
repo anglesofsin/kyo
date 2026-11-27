@@ -5,7 +5,7 @@ include(GNUInstallDirs)
 set(package Ladybird)
 
 if (APPLE)
-    set(ladybird_executable_install_dir bundle/Ladybird.app/Contents/MacOS)
+    set(ladybird_executable_install_dir bundle/Kyo.app/Contents/MacOS)
     set(ladybird_helper_install_dir ${ladybird_executable_install_dir})
 else()
     set(ladybird_executable_install_dir ${CMAKE_INSTALL_BINDIR})
@@ -77,7 +77,7 @@ if (APPLE)
     # CMake strips every executable it installs except the one inside an application bundle, so strip that one here.
     # Remove the symlink we created at build time for the lib directory first
     install(CODE "
-    set(contents_dir \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bundle/Ladybird.app/Contents)
+    set(contents_dir \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bundle/Kyo.app/Contents)
     file(REMOVE \${contents_dir}/lib)
     set(lib_dir \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR})
     if (IS_ABSOLUTE ${CMAKE_INSTALL_LIBDIR})
@@ -118,9 +118,9 @@ if (vcpkg_runtime_dependencies)
     set(vcpkg_library_install_dir ${CMAKE_INSTALL_LIBDIR})
     set(qt_plugins "")
     if (APPLE)
-        set(vcpkg_library_install_dir bundle/Ladybird.app/Contents/lib)
-        set(qt_plugins_dir bundle/Ladybird.app/Contents/PlugIns)
-        set(qt_conf_dir bundle/Ladybird.app/Contents/Resources)
+        set(vcpkg_library_install_dir bundle/Kyo.app/Contents/lib)
+        set(qt_plugins_dir bundle/Kyo.app/Contents/PlugIns)
+        set(qt_conf_dir bundle/Kyo.app/Contents/Resources)
         set(qt_conf_plugins PlugIns)
 
         get_target_property(qt_core_type Qt6::Core TYPE)
@@ -170,6 +170,23 @@ if (vcpkg_runtime_dependencies)
             COMPONENT ladybird_Runtime
             FILES_MATCHING PATTERN "qt*.spdx"
         )
+    endif()
+
+    # The Rust-driven shell loads Qt Quick modules dynamically, outside the C++ linker graph.
+    if(KYO_NATIVE_SHELL)
+        get_target_property(kyo_qt_quick_library Qt6::Quick IMPORTED_LOCATION_RELEASE)
+        get_filename_component(kyo_qt_library_dir "${kyo_qt_quick_library}" DIRECTORY)
+        find_path(kyo_qml_source QtQuick/qmldir HINTS "${kyo_qt_library_dir}/../qml" "${kyo_qt_library_dir}/qt-6/qml" NO_DEFAULT_PATH)
+        if(APPLE)
+            set(kyo_qml_destination bundle/Kyo.app/Contents/Resources/qml)
+        else()
+            set(kyo_qml_destination qml)
+        endif()
+        foreach(module IN ITEMS QtQuick QtQml QML QtQuick3D)
+            if(EXISTS "${kyo_qml_source}/${module}")
+                install(DIRECTORY "${kyo_qml_source}/${module}" DESTINATION "${kyo_qml_destination}" COMPONENT ladybird_Runtime)
+            endif()
+        endforeach()
     endif()
 
     # Qt loads these at runtime. Add them to the dependency set to collect their shared libraries as well.
@@ -329,29 +346,29 @@ if (ENABLE_INSTALL_FREEDESKTOP_FILES OR LINUX)
         set(METAINFO_RELEASE_TYPE "development")
         set(METAINFO_RELEASE_DESCRIPTION "${LADYBIRD_RELEASE_STAGE} release.")
     endif()
-    configure_file("${FREEDESKTOP_RESOURCE_DIR}/org.ladybird.Ladybird.metainfo.xml.in" "${CMAKE_CURRENT_BINARY_DIR}/org.ladybird.Ladybird.metainfo.xml" @ONLY)
+    configure_file("${FREEDESKTOP_RESOURCE_DIR}/dev.kyo.Kyo.metainfo.xml.in" "${CMAKE_CURRENT_BINARY_DIR}/dev.kyo.Kyo.metainfo.xml" @ONLY)
 endif()
 
 # The archives and Linux packages leave these out: an archive can be unpacked anywhere, and the Linux packages carry
 # copies in /usr that point at the installed command.
 if (ENABLE_INSTALL_FREEDESKTOP_FILES)
     install(FILES
-        "${FREEDESKTOP_RESOURCE_DIR}/org.ladybird.Ladybird.svg"
+        "${FREEDESKTOP_RESOURCE_DIR}/dev.kyo.Kyo.svg"
         DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
         COMPONENT ladybird_Freedesktop
     )
     install(FILES
-        "${FREEDESKTOP_RESOURCE_DIR}/org.ladybird.Ladybird.desktop"
+        "${FREEDESKTOP_RESOURCE_DIR}/dev.kyo.Kyo.desktop"
         DESTINATION "${CMAKE_INSTALL_DATADIR}/applications"
         COMPONENT ladybird_Freedesktop
     )
     install(FILES
-        "${FREEDESKTOP_RESOURCE_DIR}/org.ladybird.Ladybird.service"
+        "${FREEDESKTOP_RESOURCE_DIR}/dev.kyo.Kyo.service"
         DESTINATION "${CMAKE_INSTALL_DATADIR}/dbus-1/services"
         COMPONENT ladybird_Freedesktop
     )
     install(FILES
-        "${CMAKE_CURRENT_BINARY_DIR}/org.ladybird.Ladybird.metainfo.xml"
+        "${CMAKE_CURRENT_BINARY_DIR}/dev.kyo.Kyo.metainfo.xml"
         DESTINATION "${CMAKE_INSTALL_DATADIR}/metainfo"
         COMPONENT ladybird_Freedesktop
     )
@@ -361,36 +378,36 @@ endif()
 # and the debug symbols to the rest of the system.
 if (LINUX)
     set(system_integration_dir "${CMAKE_CURRENT_BINARY_DIR}/system_integration")
-    set(packaged_ladybird "${LADYBIRD_PACKAGE_INSTALL_PREFIX}/bin/Ladybird")
-    foreach (file IN ITEMS org.ladybird.Ladybird.desktop org.ladybird.Ladybird.service)
+    set(packaged_ladybird "${LADYBIRD_PACKAGE_INSTALL_PREFIX}/bin/Kyo")
+    foreach (file IN ITEMS dev.kyo.Kyo.desktop dev.kyo.Kyo.service)
         file(READ "${FREEDESKTOP_RESOURCE_DIR}/${file}" contents)
-        string(REGEX REPLACE "Exec=Ladybird( |\n|$)" "Exec=${packaged_ladybird}\\1" contents "${contents}")
+        string(REGEX REPLACE "Exec=Kyo( |\n|$)" "Exec=${packaged_ladybird}\\1" contents "${contents}")
         file(WRITE "${system_integration_dir}/${file}" "${contents}")
     endforeach()
     file(MAKE_DIRECTORY "${system_integration_dir}/bin")
-    file(CREATE_LINK "${packaged_ladybird}" "${system_integration_dir}/bin/ladybird" SYMBOLIC)
+    file(CREATE_LINK "${packaged_ladybird}" "${system_integration_dir}/bin/kyo" SYMBOLIC)
 
-    install(FILES "${system_integration_dir}/bin/ladybird"
+    install(FILES "${system_integration_dir}/bin/kyo"
         DESTINATION /usr/bin
         COMPONENT ladybird_SystemIntegration
         EXCLUDE_FROM_ALL
     )
-    install(FILES "${system_integration_dir}/org.ladybird.Ladybird.desktop"
+    install(FILES "${system_integration_dir}/dev.kyo.Kyo.desktop"
         DESTINATION /usr/share/applications
         COMPONENT ladybird_SystemIntegration
         EXCLUDE_FROM_ALL
     )
-    install(FILES "${system_integration_dir}/org.ladybird.Ladybird.service"
+    install(FILES "${system_integration_dir}/dev.kyo.Kyo.service"
         DESTINATION /usr/share/dbus-1/services
         COMPONENT ladybird_SystemIntegration
         EXCLUDE_FROM_ALL
     )
-    install(FILES "${FREEDESKTOP_RESOURCE_DIR}/org.ladybird.Ladybird.svg"
+    install(FILES "${FREEDESKTOP_RESOURCE_DIR}/dev.kyo.Kyo.svg"
         DESTINATION /usr/share/icons/hicolor/scalable/apps
         COMPONENT ladybird_SystemIntegration
         EXCLUDE_FROM_ALL
     )
-    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/org.ladybird.Ladybird.metainfo.xml"
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/dev.kyo.Kyo.metainfo.xml"
         DESTINATION /usr/share/metainfo
         COMPONENT ladybird_SystemIntegration
         EXCLUDE_FROM_ALL

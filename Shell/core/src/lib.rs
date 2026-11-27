@@ -1,0 +1,1409 @@
+// SPDX-License-Identifier: BSD-2-Clause
+//! Kyo's engine-independent shell state. Only the native adapter may execute effects.
+//! Page scripts never have access to this command channel.
+#![forbid(unsafe_code)]
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use url::Url;
+
+mod calculator;
+pub type Id = u64;
+const NEW_TAB: &str = "about:newtab";
+const MAX_TABS: usize = 4096;
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Look {
+    pub mode: String,
+    pub material: String,
+    pub colors: Vec<String>,
+    pub opacity: u8,
+    pub blur: u8,
+    pub grain: u8,
+    pub sidebar_width: u16,
+    pub density: String,
+    pub radius: u8,
+    pub reduced_motion: bool,
+    pub reduced_transparency: bool,
+    pub toolbar_in_sidebar: bool,
+}
+impl Default for Look {
+    fn default() -> Self {
+        Self {
+            mode: "light".into(),
+            material: "frosted".into(),
+            colors: vec!["#e9d6dc".into(), "#e9dde0".into(), "#eee5e7".into()],
+            opacity: 78,
+            blur: 28,
+            grain: 3,
+            sidebar_width: 200,
+            density: "default".into(),
+            radius: 12,
+            reduced_motion: false,
+            reduced_transparency: false,
+            toolbar_in_sidebar: false,
+        }
+    }
+}
+impl Look {
+    pub fn validate(&self) -> Result<(), String> {
+        if !["light", "dark", "system"].contains(&self.mode.as_str())
+            || !["solid", "frosted", "glass", "liquid"].contains(&self.material.as_str())
+            || !["compact", "default", "comfortable"].contains(&self.density.as_str())
+        {
+            return Err("Unknown appearance option".into());
+        }
+        if self.colors.is_empty()
+            || self.colors.len() > 3
+            || self
+                .colors
+                .iter()
+                .any(|c| c.len() != 7 || !c.starts_with('#') || !c[1..].bytes().all(|b| b.is_ascii_hexdigit()))
+        {
+            return Err("Choose one to three hex colors".into());
+        }
+        if !(35..=100).contains(&self.opacity)
+            || self.blur > 64
+            || self.grain > 20
+            || !(200..=400).contains(&self.sidebar_width)
+            || self.radius > 24
+        {
+            return Err("Appearance value outside its supported range".into());
+        }
+        Ok(())
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Space {
+    pub id: Id,
+    pub name: String,
+    pub symbol: String,
+    pub look: Look,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Folder {
+    pub id: Id,
+    pub space: Id,
+    pub name: String,
+    pub collapsed: bool,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Tab {
+    pub id: Id,
+    pub space: Id,
+    pub folder: Option<Id>,
+    pub title: String,
+    pub url: String,
+    pub pinned: bool,
+    pub muted: bool,
+    pub loading: bool,
+    pub sleeping: bool,
+    pub last_used: u64,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Bookmark {
+    pub id: Id,
+    pub title: String,
+    pub url: String,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Visit {
+    pub title: String,
+    pub url: String,
+    pub at: u64,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Preferences {
+    pub search: String,
+    pub restore_session: bool,
+    pub sleep_minutes: u32,
+    pub clean_copied_links: bool,
+    pub sidebar_visible: bool,
+    pub tab_layout: String,
+}
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            search: "duckduckgo".into(),
+            restore_session: true,
+            sleep_minutes: 30,
+            clean_copied_links: true,
+            sidebar_visible: true,
+            tab_layout: "vertical".into(),
+        }
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct State {
+    pub version: u32,
+    pub next_id: Id,
+    pub spaces: Vec<Space>,
+    pub active_space: Id,
+    pub tabs: Vec<Tab>,
+    pub active_tab: Id,
+    pub folders: Vec<Folder>,
+    pub closed: Vec<Tab>,
+    pub bookmarks: Vec<Bookmark>,
+    pub history: Vec<Visit>,
+    pub preferences: Preferences,
+    pub split: Vec<Id>,
+    pub split_vertical: bool,
+    #[serde(skip)]
+    pub private: bool,
+}
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            next_id: 3,
+            spaces: vec![Space {
+                id: 1,
+                name: "Personal".into(),
+                symbol: "home".into(),
+                look: Look::default(),
+            }],
+            active_space: 1,
+            tabs: vec![Tab {
+                id: 2,
+                space: 1,
+                folder: None,
+                title: "New Tab".into(),
+                url: NEW_TAB.into(),
+                pinned: false,
+                muted: false,
+                loading: false,
+                sleeping: false,
+                last_used: 0,
+            }],
+            active_tab: 2,
+            folders: vec![],
+            closed: vec![],
+            bookmarks: vec![],
+            history: vec![],
+            preferences: Preferences::default(),
+            split: vec![],
+            split_vertical: false,
+            private: false,
+        }
+    }
+}
+#[derive(Clone, Debug, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Command {
+    NewTab {
+        #[serde(default)]
+        input: String,
+    },
+    Navigate {
+        input: String,
+    },
+    SelectTab {
+        id: Id,
+    },
+    RequestClose {
+        id: Id,
+    },
+    CloseTab {
+        id: Id,
+    },
+    Reopen,
+    Pin {
+        id: Id,
+    },
+    Mute {
+        id: Id,
+    },
+    Duplicate {
+        id: Id,
+    },
+    MoveTab {
+        id: Id,
+        space: Id,
+        #[serde(default)]
+        folder: Option<Id>,
+    },
+    Reorder {
+        id: Id,
+        before: Id,
+    },
+    OpenProfile {
+        name: String,
+    },
+    NewSpace {
+        name: String,
+    },
+    SelectSpace {
+        id: Id,
+    },
+    RenameSpace {
+        id: Id,
+        name: String,
+    },
+    DeleteSpace {
+        id: Id,
+    },
+    NewFolder {
+        name: String,
+    },
+    RenameFolder {
+        id: Id,
+        name: String,
+    },
+    ToggleFolder {
+        id: Id,
+    },
+    DeleteFolder {
+        id: Id,
+    },
+    Appearance {
+        look: Look,
+    },
+    Preferences {
+        preferences: Preferences,
+    },
+    Bookmark,
+    ImportBookmarkHtml {
+        html: String,
+    },
+    ImportBookmarks {
+        entries: Vec<Bookmark>,
+    },
+    RemoveBookmark {
+        id: Id,
+    },
+    ClearHistory,
+    Split {
+        id: Id,
+        #[serde(default)]
+        vertical: bool,
+    },
+    Unsplit,
+    CleanTabs {
+        before: u64,
+    },
+    EngineUpdate {
+        id: Id,
+        url: String,
+        title: String,
+        loading: bool,
+    },
+    Query {
+        text: String,
+    },
+    Native {
+        action: String,
+    },
+    ToggleSidebar,
+    CopyValue {
+        text: String,
+    },
+}
+#[derive(Debug, Serialize)]
+pub struct Response {
+    pub state: State,
+    pub effects: Vec<Value>,
+    pub suggestions: Vec<Value>,
+    pub query: bool,
+    pub error: Option<String>,
+}
+
+fn label(value: &str) -> Result<String, String> {
+    let result = value.trim();
+    if result.is_empty() || result.chars().count() > 80 || result.chars().any(char::is_control) {
+        return Err("Use a name between 1 and 80 characters".into());
+    }
+    Ok(result.into())
+}
+/// Resolve user input locally. Search text is never transmitted until navigation.
+pub fn resolve(input: &str, search: &str) -> Result<String, String> {
+    let input = input.trim();
+    if input.len() > 16384 || input.chars().any(char::is_control) {
+        return Err("Invalid address".into());
+    }
+    if input.is_empty() {
+        return Ok(NEW_TAB.into());
+    }
+    if input.starts_with("about:") {
+        return if [
+            "about:newtab",
+            "about:blank",
+            "about:settings",
+            "about:history",
+            "about:downloads",
+            "about:bookmarks",
+        ]
+        .contains(&input.split('#').next().unwrap_or(input))
+        {
+            Ok(input.into())
+        } else {
+            Err("Unknown browser page".into())
+        };
+    }
+    let first = input.split('/').next().unwrap_or(input);
+    let has_scheme = input.contains("://")
+        || input.starts_with("javascript:")
+        || input.starts_with("data:")
+        || input.starts_with("file:")
+        || input.starts_with("vbscript:");
+    let looks_like_host = !input.contains(char::is_whitespace)
+        && (first.contains('.') || first == "localhost" || first.starts_with("localhost:") || first.starts_with('['));
+    if has_scheme || looks_like_host {
+        let candidate = if has_scheme {
+            input.to_string()
+        } else if first.starts_with("localhost") || first.starts_with("127.") || first.starts_with("[::1]") {
+            format!("http://{input}")
+        } else {
+            format!("https://{input}")
+        };
+        let url = Url::parse(&candidate).map_err(|_| "Invalid address")?;
+        if !["http", "https"].contains(&url.scheme())
+            || url.host_str().is_none()
+            || !url.username().is_empty()
+            || url.password().is_some()
+        {
+            return Err("This address cannot be opened from the command bar".into());
+        }
+        return Ok(url.into());
+    }
+    // A colon-prefixed scheme is never silently treated as a search.
+    if input.split_whitespace().count() == 1 && input.contains(':') {
+        return Err("Unsupported address scheme".into());
+    }
+    let mut url = Url::parse(match search {
+        "google" => "https://www.google.com/search",
+        "brave" => "https://search.brave.com/search",
+        _ => "https://duckduckgo.com/",
+    })
+    .map_err(|e| e.to_string())?;
+    url.query_pairs_mut().append_pair("q", input);
+    Ok(url.into())
+}
+/// Remove known marketing parameters only when explicitly copying a link.
+pub fn clean_link(input: &str) -> String {
+    let Ok(mut url) = Url::parse(input) else {
+        return input.into();
+    };
+    if !["https", "http"].contains(&url.scheme()) {
+        return input.into();
+    }
+    let pairs: Vec<(String, String)> = url
+        .query_pairs()
+        .filter(|(key, _)| {
+            let k = key.to_ascii_lowercase();
+            !k.starts_with("utm_")
+                && !["fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid", "igshid"].contains(&k.as_str())
+        })
+        .map(|(a, b)| (a.into_owned(), b.into_owned()))
+        .collect();
+    if pairs.len() == url.query_pairs().count() {
+        return input.into();
+    }
+    url.set_query(None);
+    if !pairs.is_empty() {
+        url.query_pairs_mut().extend_pairs(pairs);
+    }
+    url.into()
+}
+impl State {
+    fn allocate(&mut self) -> Result<Id, String> {
+        let id = self.next_id;
+        if id >= (1u64 << 53) - 1 {
+            return Err("Session identifier limit reached".into());
+        }
+        self.next_id += 1;
+        Ok(id)
+    }
+    fn tab_index(&self, id: Id) -> Result<usize, String> {
+        self.tabs
+            .iter()
+            .position(|t| t.id == id)
+            .ok_or_else(|| "Tab no longer exists".into())
+    }
+    fn space_index(&self, id: Id) -> Result<usize, String> {
+        self.spaces
+            .iter()
+            .position(|s| s.id == id)
+            .ok_or_else(|| "Space no longer exists".into())
+    }
+    fn open(&mut self, url: String, now: u64, effects: &mut Vec<Value>) -> Result<(), String> {
+        if self.tabs.len() >= MAX_TABS {
+            return Err("Tab limit reached".into());
+        }
+        let id = self.allocate()?;
+        self.tabs.push(Tab {
+            id,
+            space: self.active_space,
+            folder: None,
+            title: if url == NEW_TAB { "New Tab".into() } else { url.clone() },
+            url: url.clone(),
+            pinned: false,
+            muted: false,
+            loading: false,
+            sleeping: false,
+            last_used: now,
+        });
+        self.active_tab = id;
+        effects.push(json!({"type":"open", "id":id, "url":url}));
+        Ok(())
+    }
+    fn select(&mut self, id: Id, now: u64, effects: &mut Vec<Value>) -> Result<(), String> {
+        let i = self.tab_index(id)?;
+        self.active_tab = id;
+        self.active_space = self.tabs[i].space;
+        self.tabs[i].last_used = now;
+        self.tabs[i].sleeping = false;
+        if !self.split.contains(&id) {
+            self.split.clear();
+        }
+        effects.push(json!({"type":"activate", "id":id}));
+        Ok(())
+    }
+    fn close(&mut self, id: Id, now: u64, effects: &mut Vec<Value>) -> Result<(), String> {
+        let i = self.tab_index(id)?;
+        let mut tab = self.tabs.remove(i);
+        tab.loading = false;
+        if !self.private {
+            self.closed.push(tab);
+            if self.closed.len() > 100 {
+                self.closed.remove(0);
+            }
+        }
+        self.split.retain(|t| *t != id);
+        if self.split.len() < 2 {
+            self.split.clear();
+        }
+        effects.push(json!({"type":"close", "id":id}));
+        if self.active_tab == id {
+            if let Some(next) = self
+                .tabs
+                .iter()
+                .filter(|t| t.space == self.active_space)
+                .max_by_key(|t| t.last_used)
+            {
+                self.select(next.id, now, effects)?;
+            } else {
+                self.open(NEW_TAB.into(), now, effects)?;
+            }
+        }
+        Ok(())
+    }
+    /// Commands are transactional: malformed or stale actions never partially mutate state.
+    pub fn dispatch(&mut self, command: Command, now: u64) -> Response {
+        let query = matches!(command, Command::Query { .. });
+        let mut candidate = self.clone();
+        let mut effects = vec![];
+        let mut suggestions = vec![];
+        let result = candidate.apply(command, now, &mut effects, &mut suggestions);
+        if result.is_ok() {
+            *self = candidate;
+        }
+        Response {
+            state: self.clone(),
+            effects: if result.is_ok() { effects } else { vec![] },
+            suggestions,
+            query,
+            error: result.err(),
+        }
+    }
+    fn apply(
+        &mut self,
+        command: Command,
+        now: u64,
+        effects: &mut Vec<Value>,
+        suggestions: &mut Vec<Value>,
+    ) -> Result<(), String> {
+        match command {
+            Command::NewTab { input } => self.open(resolve(&input, &self.preferences.search)?, now, effects)?,
+            Command::Navigate { input } => {
+                let url = resolve(&input, &self.preferences.search)?;
+                let i = self.tab_index(self.active_tab)?;
+                self.tabs[i].url = url.clone();
+                self.tabs[i].sleeping = false;
+                effects.push(json!({"type":"navigate", "id":self.active_tab, "url":url}));
+            }
+            Command::SelectTab { id } => self.select(id, now, effects)?,
+            Command::RequestClose { id } => {
+                self.tab_index(id)?;
+                effects.push(json!({"type":"request_close", "id":id}));
+            }
+            Command::CloseTab { id } => self.close(id, now, effects)?,
+            Command::Reopen => {
+                if let Some(mut tab) = self.closed.pop() {
+                    if self.space_index(tab.space).is_err() {
+                        tab.space = self.active_space;
+                    }
+                    if tab.folder.is_some_and(|id| !self.folders.iter().any(|f| f.id == id)) {
+                        tab.folder = None;
+                    }
+                    self.active_space = tab.space;
+                    tab.last_used = now;
+                    tab.sleeping = false;
+                    self.active_tab = tab.id;
+                    effects.push(json!({"type":"open", "id":tab.id, "url":tab.url}));
+                    self.tabs.push(tab);
+                }
+            }
+            Command::Pin { id } => {
+                let i = self.tab_index(id)?;
+                self.tabs[i].pinned = !self.tabs[i].pinned;
+                effects.push(json!({"type":"pin", "id":id, "value":self.tabs[i].pinned}));
+            }
+            Command::Mute { id } => {
+                let i = self.tab_index(id)?;
+                self.tabs[i].muted = !self.tabs[i].muted;
+                effects.push(json!({"type":"mute", "id":id, "value":self.tabs[i].muted}));
+            }
+            Command::Duplicate { id } => {
+                let i = self.tab_index(id)?;
+                self.open(self.tabs[i].url.clone(), now, effects)?;
+            }
+            Command::MoveTab { id, space, folder } => {
+                self.space_index(space)?;
+                if let Some(folder) = folder
+                    && !self.folders.iter().any(|f| f.id == folder && f.space == space)
+                {
+                    return Err("Folder does not belong to this space".into());
+                }
+                let i = self.tab_index(id)?;
+                self.tabs[i].space = space;
+                self.tabs[i].folder = folder;
+                if self.active_tab == id {
+                    self.active_space = space;
+                }
+                self.split.clear();
+            }
+            Command::Reorder { id, before } => {
+                if id == before {
+                    return Ok(());
+                }
+                let from = self.tab_index(id)?;
+                let to = self.tab_index(before)?;
+                if self.tabs[from].space != self.tabs[to].space {
+                    return Err("Move the tab to this space first".into());
+                }
+                let tab = self.tabs.remove(from);
+                let to = self.tab_index(before).unwrap_or(self.tabs.len());
+                self.tabs.insert(to, tab);
+            }
+            Command::OpenProfile { name } => {
+                if name.is_empty()
+                    || !name.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
+                    || name.len() > 64
+                    || !name
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+                {
+                    return Err("Profile names use 1–64 letters, digits, hyphens or underscores".into());
+                }
+                effects.push(json!({"type":"open_profile", "name":name}));
+            }
+            Command::NewSpace { name } => {
+                if self.spaces.len() >= 32 {
+                    return Err("Space limit reached".into());
+                }
+                let name = label(&name)?;
+                let look = self.spaces[self.space_index(self.active_space)?].look.clone();
+                let id = self.allocate()?;
+                self.spaces.push(Space {
+                    id,
+                    name,
+                    symbol: "circle".into(),
+                    look,
+                });
+                self.active_space = id;
+                self.split.clear();
+                self.open(NEW_TAB.into(), now, effects)?;
+            }
+            Command::SelectSpace { id } => {
+                self.space_index(id)?;
+                self.active_space = id;
+                self.split.clear();
+                if let Some(tab) = self.tabs.iter().filter(|t| t.space == id).max_by_key(|t| t.last_used) {
+                    self.select(tab.id, now, effects)?;
+                } else {
+                    self.open(NEW_TAB.into(), now, effects)?;
+                }
+            }
+            Command::RenameSpace { id, name } => {
+                let i = self.space_index(id)?;
+                self.spaces[i].name = label(&name)?;
+            }
+            Command::DeleteSpace { id } => {
+                self.space_index(id)?;
+                if self.spaces.len() == 1 {
+                    return Err("Keep at least one space".into());
+                }
+                self.spaces.retain(|s| s.id != id);
+                let target = self.spaces[0].id;
+                for tab in &mut self.tabs {
+                    if tab.space == id {
+                        tab.space = target;
+                        tab.folder = None;
+                    }
+                }
+                self.folders.retain(|f| f.space != id);
+                if self.active_space == id {
+                    self.active_space = target;
+                }
+                self.split.clear();
+            }
+            Command::NewFolder { name } => {
+                let name = label(&name)?;
+                if self.folders.len() >= 256 {
+                    return Err("Folder limit reached".into());
+                }
+                let id = self.allocate()?;
+                self.folders.push(Folder {
+                    id,
+                    space: self.active_space,
+                    name,
+                    collapsed: false,
+                });
+            }
+            Command::RenameFolder { id, name } => {
+                let name = label(&name)?;
+                let folder = self
+                    .folders
+                    .iter_mut()
+                    .find(|f| f.id == id)
+                    .ok_or("Folder no longer exists")?;
+                folder.name = name;
+            }
+            Command::ToggleFolder { id } => {
+                let folder = self
+                    .folders
+                    .iter_mut()
+                    .find(|f| f.id == id)
+                    .ok_or("Folder no longer exists")?;
+                folder.collapsed = !folder.collapsed;
+            }
+            Command::DeleteFolder { id } => {
+                if !self.folders.iter().any(|f| f.id == id) {
+                    return Err("Folder no longer exists".into());
+                }
+                self.folders.retain(|f| f.id != id);
+                for tab in &mut self.tabs {
+                    if tab.folder == Some(id) {
+                        tab.folder = None;
+                    }
+                }
+            }
+            Command::Appearance { look } => {
+                look.validate()?;
+                let i = self.space_index(self.active_space)?;
+                self.spaces[i].look = look;
+            }
+            Command::Preferences { preferences } => {
+                if !["vertical", "horizontal"].contains(&preferences.tab_layout.as_str())
+                    || !["duckduckgo", "google", "brave"].contains(&preferences.search.as_str())
+                    || preferences.sleep_minutes > 1440
+                {
+                    return Err("Invalid preference".into());
+                }
+                self.preferences = preferences;
+                effects.push(json!({"type":"preferences", "sleep_minutes":self.preferences.sleep_minutes}));
+            }
+            Command::Bookmark => {
+                let t = &self.tabs[self.tab_index(self.active_tab)?];
+                if t.url.starts_with("about:") {
+                    return Err("Browser pages cannot be bookmarked".into());
+                }
+                if !self.bookmarks.iter().any(|b| b.url == t.url) {
+                    let url = t.url.clone();
+                    let title = t.title.clone();
+                    let id = self.allocate()?;
+                    self.bookmarks.push(Bookmark { id, title, url });
+                }
+            }
+            Command::ImportBookmarkHtml { html } => {
+                if html.len() > 512 * 1024 {
+                    return Err("Bookmark HTML exceeds 512 KiB".into());
+                }
+                let document = scraper::Html::parse_document(&html);
+                let selector = scraper::Selector::parse("a[href]").map_err(|_| "Invalid bookmark selector")?;
+                let mut entries = Vec::new();
+                for element in document.select(&selector).take(10001) {
+                    let Some(href) = element.value().attr("href") else {
+                        continue;
+                    };
+                    // Browser exports can contain bookmarklets. Import web pages only.
+                    if !href.to_ascii_lowercase().starts_with("https://")
+                        && !href.to_ascii_lowercase().starts_with("http://")
+                    {
+                        continue;
+                    }
+                    entries.push(Bookmark {
+                        id: 0,
+                        title: element.text().collect::<String>(),
+                        url: href.into(),
+                    });
+                }
+                if entries.is_empty() {
+                    return Err("No web bookmarks were found in this HTML file".into());
+                }
+                self.apply(Command::ImportBookmarks { entries }, now, effects, suggestions)?;
+            }
+            Command::ImportBookmarks { entries } => {
+                if entries.len() > 10000 || entries.len() + self.bookmarks.len() > 10000 {
+                    return Err("Bookmark import exceeds 10,000 entries".into());
+                }
+                for entry in entries {
+                    let url = resolve(&entry.url, &self.preferences.search)?;
+                    if !url.starts_with("https://") && !url.starts_with("http://") {
+                        return Err("Only web addresses may be imported as bookmarks".into());
+                    }
+                    if !self.bookmarks.iter().any(|b| b.url == url) {
+                        let id = self.allocate()?;
+                        let title = entry.title.chars().filter(|c| !c.is_control()).take(512).collect();
+                        self.bookmarks.push(Bookmark { id, title, url });
+                    }
+                }
+            }
+            Command::RemoveBookmark { id } => self.bookmarks.retain(|b| b.id != id),
+            Command::ClearHistory => {
+                self.history.clear();
+                self.closed.clear();
+                if !self.private {
+                    effects.push(json!({"type":"native", "action":"clear_history"}));
+                }
+            }
+            Command::Split { id, vertical } => {
+                let i = self.tab_index(id)?;
+                if id == self.active_tab || self.tabs[i].space != self.active_space {
+                    return Err("Choose another tab in the same space".into());
+                }
+                if self.split.is_empty() {
+                    self.split.push(self.active_tab);
+                }
+                if !self.split.contains(&id) && self.split.len() < 3 {
+                    self.split.push(id);
+                }
+                self.split_vertical = vertical;
+                effects.push(json!({"type":"split", "ids":self.split, "vertical":vertical}));
+            }
+            Command::Unsplit => {
+                self.split.clear();
+                effects.push(json!({"type":"unsplit"}));
+            }
+            Command::CleanTabs { before } => {
+                let ids: Vec<Id> = self
+                    .tabs
+                    .iter()
+                    .filter(|t| {
+                        !t.pinned
+                            && !t.loading
+                            && !self.split.contains(&t.id)
+                            && t.id != self.active_tab
+                            && t.last_used < before
+                    })
+                    .map(|t| t.id)
+                    .collect();
+                for id in ids {
+                    effects.push(json!({"type":"request_close", "id":id}));
+                }
+            }
+            Command::EngineUpdate {
+                id,
+                url,
+                title,
+                loading,
+            } => {
+                let i = self.tab_index(id)?;
+                if url.len() > 16384 || title.len() > 65536 {
+                    return Err("Page metadata too long".into());
+                }
+                // Engine metadata must satisfy the same restore policy as saved tabs.
+                // Otherwise a redirect could save a session that cannot be reopened.
+                let url = resolve(&url, &self.preferences.search)?;
+                let completed_navigation = self.tabs[i].url != url || self.tabs[i].loading;
+                self.tabs[i].url = url.clone();
+                self.tabs[i].title = title.chars().filter(|c| !c.is_control()).take(512).collect();
+                self.tabs[i].loading = loading;
+                if !completed_navigation && let Some(visit) = self.history.iter_mut().find(|h| h.url == url) {
+                    visit.title.clone_from(&self.tabs[i].title);
+                }
+                if !loading
+                    && !self.private
+                    && (completed_navigation || !self.history.iter().any(|h| h.url == url))
+                    && (url.starts_with("https://") || url.starts_with("http://"))
+                {
+                    self.history.retain(|h| h.url != url);
+                    self.history.insert(
+                        0,
+                        Visit {
+                            title: self.tabs[i].title.clone(),
+                            url,
+                            at: now,
+                        },
+                    );
+                    self.history.truncate(10000);
+                }
+            }
+            Command::Query { text } => {
+                if let Some(value) = calculator::calculate(&text) {
+                    suggestions.push(json!({"kind":"calculation", "title":format!("{text} = {value}"), "url":"Copy result", "value":value}));
+                }
+                let q = text.to_lowercase();
+                for t in &self.tabs {
+                    if t.title.to_lowercase().contains(&q) || t.url.to_lowercase().contains(&q) {
+                        suggestions.push(json!({"kind":"tab", "id":t.id, "title":t.title, "url":t.url}));
+                    }
+                }
+                for b in &self.bookmarks {
+                    if b.title.to_lowercase().contains(&q) || b.url.to_lowercase().contains(&q) {
+                        suggestions.push(json!({"kind":"bookmark", "title":b.title, "url":b.url}));
+                    }
+                }
+                for h in &self.history {
+                    if suggestions.len() >= 12 {
+                        break;
+                    }
+                    if h.title.to_lowercase().contains(&q) || h.url.to_lowercase().contains(&q) {
+                        suggestions.push(json!({"kind":"history", "title":h.title, "url":h.url}));
+                    }
+                }
+                suggestions.truncate(12);
+            }
+            Command::CopyValue { text } => {
+                if text.len() > 128 || text.chars().any(char::is_control) {
+                    return Err("Invalid clipboard value".into());
+                }
+                effects.push(json!({"type":"copy_text", "value":text}));
+            }
+            Command::ToggleSidebar => self.preferences.sidebar_visible = !self.preferences.sidebar_visible,
+            Command::Native { action } => {
+                if ![
+                    "back",
+                    "forward",
+                    "reload",
+                    "stop",
+                    "find",
+                    "downloads",
+                    "history",
+                    "bookmarks",
+                    "engine_settings",
+                    "private_window",
+                    "new_window",
+                    "devtools",
+                    "print",
+                    "zoom_in",
+                    "zoom_out",
+                    "zoom_reset",
+                    "fullscreen",
+                    "copy_url",
+                    "minimize",
+                    "maximize",
+                    "close_window",
+                    "site_settings",
+                    "import_bookmarks",
+                    "export_bookmarks",
+                    "picture_in_picture",
+                    "screenshot",
+                    "screenshot_full",
+                ]
+                .contains(&action.as_str())
+                {
+                    return Err("Unknown browser action".into());
+                }
+                let url = &self.tabs[self.tab_index(self.active_tab)?].url;
+                effects.push(json!({"type":"native", "action":action, "url":if action == "copy_url" && self.preferences.clean_copied_links { clean_link(url) } else { url.clone() }}));
+            }
+        }
+        Ok(())
+    }
+    /// Validate persisted state before exposing it to the shell or native engine.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.next_id >= (1u64 << 53)
+            || self.version != 1
+            || self.spaces.is_empty()
+            || self.spaces.len() > 32
+            || self.tabs.is_empty()
+            || self.tabs.len() > MAX_TABS
+            || self.folders.len() > 256
+            || self.bookmarks.len() > 10000
+            || self.history.len() > 10000
+            || self.closed.len() > 100
+        {
+            return Err("Invalid session dimensions or version".into());
+        }
+        if !["vertical", "horizontal"].contains(&self.preferences.tab_layout.as_str())
+            || !["duckduckgo", "brave", "google"].contains(&self.preferences.search.as_str())
+            || self.preferences.sleep_minutes > 1440
+        {
+            return Err("Invalid persisted preferences".into());
+        }
+        for entry in self
+            .bookmarks
+            .iter()
+            .map(|b| (&b.url, &b.title))
+            .chain(self.history.iter().map(|h| (&h.url, &h.title)))
+            .chain(self.closed.iter().map(|t| (&t.url, &t.title)))
+        {
+            if entry.0.len() > 16384 || entry.1.len() > 65536 {
+                return Err("Persisted page metadata too long".into());
+            }
+            resolve(entry.0, &self.preferences.search)?;
+        }
+        let mut ids = std::collections::HashSet::new();
+        for id in self
+            .spaces
+            .iter()
+            .map(|s| s.id)
+            .chain(self.tabs.iter().map(|t| t.id))
+            .chain(self.folders.iter().map(|f| f.id))
+            .chain(self.bookmarks.iter().map(|b| b.id))
+            .chain(self.closed.iter().map(|t| t.id))
+        {
+            if id == 0 || id >= self.next_id || !ids.insert(id) {
+                return Err("Invalid session identifiers".into());
+            }
+        }
+        self.space_index(self.active_space)?;
+        let i = self.tab_index(self.active_tab)?;
+        if self.tabs[i].space != self.active_space {
+            return Err("Active tab belongs to a different space".into());
+        }
+        for s in &self.spaces {
+            label(&s.name)?;
+            s.look.validate()?;
+        }
+        for f in &self.folders {
+            self.space_index(f.space)?;
+            label(&f.name)?;
+        }
+        for t in &self.tabs {
+            if t.url.len() > 16384 || t.title.len() > 65536 {
+                return Err("Persisted page metadata too long".into());
+            }
+            self.space_index(t.space)?;
+            if t.folder
+                .is_some_and(|id| !self.folders.iter().any(|f| f.id == id && f.space == t.space))
+            {
+                return Err("Invalid folder".into());
+            }
+            resolve(&t.url, &self.preferences.search)?;
+        }
+        if self.split.len() > 3
+            || self
+                .split
+                .iter()
+                .any(|id| !self.tabs.iter().any(|t| t.id == *id && t.space == self.active_space))
+        {
+            return Err("Invalid split".into());
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn send(s: &mut State, command: Command) -> Response {
+        let r = s.dispatch(command, 100);
+        assert!(r.error.is_none(), "{:?}", r.error);
+        s.validate().unwrap();
+        r
+    }
+    #[test]
+    fn resolve_https_by_default() {
+        assert_eq!(
+            resolve("example.com/path", "duckduckgo").unwrap(),
+            "https://example.com/path"
+        );
+    }
+    #[test]
+    fn resolve_encodes_search() {
+        assert_eq!(
+            resolve("a & b", "duckduckgo").unwrap(),
+            "https://duckduckgo.com/?q=a+%26+b"
+        );
+    }
+    #[test]
+    fn resolve_localhost_port() {
+        assert_eq!(
+            resolve("localhost:8000", "duckduckgo").unwrap(),
+            "http://localhost:8000/"
+        );
+    }
+    #[test]
+    fn active_schemes_are_blocked() {
+        for input in [
+            "javascript:alert(1)",
+            "data:text/html,hi",
+            "file:///etc/passwd",
+            "https://user:secret@example.org",
+            "vbscript:hello",
+            "ftp://example.org",
+        ] {
+            assert!(resolve(input, "duckduckgo").is_err(), "{input}");
+        }
+    }
+    #[test]
+    fn tracking_is_removed_without_losing_fragment() {
+        assert_eq!(
+            clean_link("https://example.com/?a=1&utm_source=hi&fbclid=x#section"),
+            "https://example.com/?a=1#section"
+        );
+    }
+    #[test]
+    fn signed_link_is_byte_identical_without_tracking() {
+        let u = "https://example.com/?token=a%20b&sig=ABC%2fD#foo";
+        assert_eq!(clean_link(u), u);
+    }
+    #[test]
+    fn closing_last_tab_creates_a_replacement() {
+        let mut s = State::default();
+        send(&mut s, Command::CloseTab { id: 2 });
+        assert_ne!(s.active_tab, 2);
+        assert_eq!(s.tabs.len(), 1);
+    }
+    #[test]
+    fn undo_restores_closed_page() {
+        let mut s = State::default();
+        send(
+            &mut s,
+            Command::NewTab {
+                input: "example.com".into(),
+            },
+        );
+        let id = s.active_tab;
+        send(&mut s, Command::CloseTab { id });
+        send(&mut s, Command::Reopen);
+        assert_eq!(s.active_tab, id);
+    }
+    #[test]
+    fn stale_commands_leave_state_unchanged() {
+        let mut s = State::default();
+        let before = serde_json::to_value(&s).unwrap();
+        let r = s.dispatch(
+            Command::MoveTab {
+                id: 2,
+                space: 777,
+                folder: None,
+            },
+            100,
+        );
+        assert!(r.error.is_some());
+        assert_eq!(serde_json::to_value(&s).unwrap(), before);
+    }
+    #[test]
+    fn spaces_keep_distinct_tabs_and_appearance() {
+        let mut s = State::default();
+        send(&mut s, Command::NewSpace { name: "Work".into() });
+        let look = Look {
+            mode: "dark".into(),
+            ..Look::default()
+        };
+        send(&mut s, Command::Appearance { look });
+        send(&mut s, Command::SelectSpace { id: 1 });
+        assert_eq!(s.spaces[0].look.mode, "light");
+        assert_eq!(s.active_tab, 2);
+    }
+    #[test]
+    fn delete_space_migrates_tabs() {
+        let mut s = State::default();
+        send(&mut s, Command::NewSpace { name: "Work".into() });
+        let id = s.active_space;
+        send(&mut s, Command::DeleteSpace { id });
+        assert!(s.tabs.iter().all(|t| t.space == 1));
+    }
+    #[test]
+    fn renaming_and_removing_folder_retains_its_tabs() {
+        let mut s = State::default();
+        send(&mut s, Command::NewFolder { name: "Reading".into() });
+        let id = s.folders[0].id;
+        send(
+            &mut s,
+            Command::MoveTab {
+                id: 2,
+                space: 1,
+                folder: Some(id),
+            },
+        );
+        send(
+            &mut s,
+            Command::RenameFolder {
+                id,
+                name: "Research".into(),
+            },
+        );
+        assert_eq!(s.folders[0].name, "Research");
+        assert_eq!(s.tabs[0].folder, Some(id));
+        assert!(
+            s.dispatch(Command::RenameFolder { id, name: "   ".into() }, 100)
+                .error
+                .is_some()
+        );
+        assert_eq!(s.folders[0].name, "Research");
+        send(&mut s, Command::DeleteFolder { id });
+        assert!(s.folders.is_empty());
+        assert_eq!(s.tabs.len(), 1);
+        assert_eq!(s.tabs[0].folder, None);
+        assert!(
+            s.dispatch(
+                Command::RenameFolder {
+                    id,
+                    name: "Missing".into()
+                },
+                100
+            )
+            .error
+            .is_some()
+        );
+    }
+    #[test]
+    fn folders_reject_cross_space_assignment() {
+        let mut s = State::default();
+        send(&mut s, Command::NewFolder { name: "Reading".into() });
+        let folder = s.folders[0].id;
+        send(&mut s, Command::NewSpace { name: "Work".into() });
+        let r = s.dispatch(
+            Command::MoveTab {
+                id: s.active_tab,
+                space: s.active_space,
+                folder: Some(folder),
+            },
+            100,
+        );
+        assert!(r.error.is_some());
+    }
+    #[test]
+    fn engine_metadata_cannot_poison_persistent_session() {
+        let mut s = State::default();
+        for url in [
+            "javascript:alert(1)",
+            "data:text/html,hello",
+            "https://user:pass@example.com/",
+            "about:unknown",
+        ] {
+            let before = serde_json::to_value(&s).unwrap();
+            let result = s.dispatch(
+                Command::EngineUpdate {
+                    id: 2,
+                    url: url.into(),
+                    title: "Unsafe metadata".into(),
+                    loading: false,
+                },
+                100,
+            );
+            assert!(result.error.is_some(), "{url}");
+            assert_eq!(serde_json::to_value(&s).unwrap(), before);
+            assert!(s.validate().is_ok());
+        }
+        s.tabs[0].title = "x".repeat(65537);
+        assert!(s.validate().is_err());
+    }
+    #[test]
+    fn private_history_and_undo_remain_empty() {
+        let mut s = State {
+            private: true,
+            ..State::default()
+        };
+        send(
+            &mut s,
+            Command::EngineUpdate {
+                id: 2,
+                url: "https://example.com/".into(),
+                title: "Secret".into(),
+                loading: false,
+            },
+        );
+        send(&mut s, Command::CloseTab { id: 2 });
+        assert!(s.history.is_empty() && s.closed.is_empty());
+    }
+    #[test]
+    fn split_rejects_other_spaces() {
+        let mut s = State::default();
+        send(&mut s, Command::NewSpace { name: "Work".into() });
+        assert!(
+            s.dispatch(Command::Split { id: 2, vertical: false }, 100)
+                .error
+                .is_some()
+        );
+    }
+    #[test]
+    fn closing_split_tab_returns_to_single_pane() {
+        let mut s = State::default();
+        send(&mut s, Command::NewTab { input: String::new() });
+        send(&mut s, Command::Split { id: 2, vertical: false });
+        send(&mut s, Command::CloseTab { id: 2 });
+        assert!(s.split.is_empty());
+    }
+    #[test]
+    fn clean_tabs_protects_pins_and_active_page() {
+        let mut s = State::default();
+        send(&mut s, Command::Pin { id: 2 });
+        send(&mut s, Command::NewTab { input: String::new() });
+        send(&mut s, Command::CleanTabs { before: 200 });
+        assert_eq!(s.tabs.len(), 2);
+    }
+    #[test]
+    fn invalid_look_is_transactional() {
+        let mut s = State::default();
+        let look = Look {
+            opacity: 0,
+            ..Look::default()
+        };
+        assert!(s.dispatch(Command::Appearance { look }, 100).error.is_some());
+        assert_eq!(s.spaces[0].look.opacity, 78);
+    }
+    #[test]
+    fn duplicate_ids_in_session_are_rejected() {
+        let mut s = State::default();
+        s.tabs[0].id = 1;
+        assert!(s.validate().is_err());
+    }
+    #[test]
+    fn suggestions_are_local_and_include_other_spaces() {
+        let mut s = State::default();
+        send(
+            &mut s,
+            Command::Navigate {
+                input: "example.com".into(),
+            },
+        );
+        send(&mut s, Command::NewSpace { name: "Work".into() });
+        let r = send(&mut s, Command::Query { text: "example".into() });
+        assert_eq!(r.suggestions.len(), 1);
+        assert!(r.effects.is_empty());
+    }
+    #[test]
+    fn native_action_is_allowlisted() {
+        let mut s = State::default();
+        assert!(
+            s.dispatch(Command::Native { action: "exec".into() }, 100)
+                .error
+                .is_some()
+        );
+    }
+}
+
+#[cfg(test)]
+mod import_tests {
+    use super::*;
+    #[test]
+    fn import_deduplicates_and_allocates_fresh_ids() {
+        let mut state = State::default();
+        let entry = Bookmark {
+            id: 999,
+            title: "Example".into(),
+            url: "https://example.com/".into(),
+        };
+        let response = state.dispatch(
+            Command::ImportBookmarks {
+                entries: vec![entry.clone(), entry],
+            },
+            0,
+        );
+        assert!(response.error.is_none());
+        assert_eq!(state.bookmarks.len(), 1);
+        assert_eq!(state.bookmarks[0].id, 3);
+        state.validate().unwrap();
+    }
+    #[test]
+    fn unsafe_import_rolls_back_the_entire_batch() {
+        let mut state = State::default();
+        let entries = vec![
+            Bookmark {
+                id: 1,
+                title: "Good".into(),
+                url: "https://example.com/".into(),
+            },
+            Bookmark {
+                id: 2,
+                title: "Bad".into(),
+                url: "javascript:alert(1)".into(),
+            },
+        ];
+        assert!(state.dispatch(Command::ImportBookmarks { entries }, 0).error.is_some());
+        assert!(state.bookmarks.is_empty());
+    }
+    #[test]
+    fn reordering_onto_itself_preserves_order() {
+        let mut state = State::default();
+        state.dispatch(Command::NewTab { input: String::new() }, 0);
+        state.dispatch(Command::Reorder { id: 2, before: 2 }, 0);
+        assert_eq!(state.tabs[0].id, 2);
+    }
+}
+
+#[cfg(test)]
+mod privacy_regressions {
+    use super::*;
+    #[test]
+    fn private_history_clear_never_requests_global_engine_deletion() {
+        let mut state = State {
+            private: true,
+            ..State::default()
+        };
+        let response = state.dispatch(Command::ClearHistory, 0);
+        assert!(response.effects.is_empty());
+    }
+    #[test]
+    fn background_title_update_does_not_move_a_visit_to_now() {
+        let mut state = State::default();
+        state.dispatch(
+            Command::EngineUpdate {
+                id: 2,
+                url: "https://example.com/".into(),
+                title: "Initial".into(),
+                loading: false,
+            },
+            100,
+        );
+        state.dispatch(
+            Command::EngineUpdate {
+                id: 2,
+                url: "https://example.com/".into(),
+                title: "Updated".into(),
+                loading: false,
+            },
+            200,
+        );
+        assert_eq!(state.history[0].at, 100);
+        assert_eq!(state.history[0].title, "Updated");
+    }
+    #[test]
+    fn profile_names_cannot_supply_command_line_arguments() {
+        let mut state = State::default();
+        for name in [
+            "../escape",
+            "work --disable-sandbox",
+            "",
+            "-bad/path",
+            "--disable-sandbox",
+        ] {
+            assert!(
+                state
+                    .dispatch(Command::OpenProfile { name: name.into() }, 0)
+                    .error
+                    .is_some()
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod html_bookmark_tests {
+    use super::*;
+    #[test]
+    fn browser_export_decodes_entities_and_skips_bookmarklets() {
+        let mut state = State::default();
+        let html="<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><DT><A HREF=\"https://example.com/?a=1&amp;b=2\">News &amp; tools</A><DT><A HREF=\"javascript:alert(1)\">Script</A></DL>".into();
+        let response = state.dispatch(Command::ImportBookmarkHtml { html }, 0);
+        assert!(response.error.is_none(), "{:?}", response.error);
+        assert_eq!(state.bookmarks.len(), 1);
+        assert_eq!(state.bookmarks[0].title, "News & tools");
+        assert_eq!(state.bookmarks[0].url, "https://example.com/?a=1&b=2");
+    }
+    #[test]
+    fn import_does_not_execute_scripts_or_load_images() {
+        let mut state = State::default();
+        let html="<script>fetch('https://example.com/')</script><img src='file:///etc/passwd'><a href='https://example.org/'>Safe</a>".into();
+        assert!(state.dispatch(Command::ImportBookmarkHtml { html }, 0).error.is_none());
+        assert_eq!(state.bookmarks.len(), 1);
+    }
+}

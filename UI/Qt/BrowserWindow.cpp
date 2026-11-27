@@ -1,3 +1,6 @@
+#ifdef KYO_NATIVE_SHELL
+#    include <Shell/native/LadybirdAdapter.h>
+#endif
 /*
  * Copyright (c) 2022-2023, Andreas Kling <andreas@ladybird.org>
  * Copyright (c) 2022, Matthew Costa <ucosty@gmail.com>
@@ -416,6 +419,9 @@ BrowserWindow::BrowserWindow(Vector<URL::URL> const& initial_urls, IsPopupWindow
 
         auto focus_was_in_location_edit = focus_is_in_location_edit_of(*this);
         set_current_tab(tab);
+#ifdef KYO_NATIVE_SHELL
+        if (tab && m_kyo_adapter) m_kyo_adapter->tabSelected(*tab);
+#endif
         if (tab) {
             auto& focus_widget = focus_widget_for_tab(*tab);
 #if defined(AK_OS_MACOS)
@@ -468,10 +474,19 @@ BrowserWindow::BrowserWindow(Vector<URL::URL> const& initial_urls, IsPopupWindow
 
     if (Application::the().devtools_port().has_value())
         on_devtools_enabled();
+#ifdef KYO_NATIVE_SHELL
+    if (m_is_popup_window == IsPopupWindow::No)
+        m_kyo_adapter = new KyoAdapter(*this);
+#endif
 }
 
 BrowserWindow::~BrowserWindow()
 {
+#ifdef KYO_NATIVE_SHELL
+    // Restore reparented split views while their native tab widgets still exist.
+    delete m_kyo_adapter;
+    m_kyo_adapter = nullptr;
+#endif
     qApp->removeEventFilter(this);
 
     // NB: A window that goes away while a caller waits on its close check stands in the way of no close.
@@ -926,6 +941,9 @@ void BrowserWindow::initialize_tab(Tab* tab)
         QObject::connect(tab, &Tab::loaded, this, [this, tab] { initialize_tab_view(tab); }, Qt::SingleShotConnection);
 
     initialize_tab_buttons(tab);
+#ifdef KYO_NATIVE_SHELL
+    if (m_kyo_adapter) m_kyo_adapter->tabAdded(*tab);
+#endif
 }
 
 void BrowserWindow::initialize_tab_view(Tab* tab)
@@ -1191,6 +1209,9 @@ bool BrowserWindow::close_tab(int index, SessionStore::KeepForReopening keep_for
     }
 
     auto* tab = m_tabs_container->tab(index);
+#ifdef KYO_NATIVE_SHELL
+    if (m_kyo_adapter) m_kyo_adapter->tabRemoved(*tab);
+#endif
     m_tabs_container->remove_tab(index);
     if (auto session_tab_id = tab->session_tab_id(); session_tab_id.has_value()) {
         SessionStore::TabClosed closed {
