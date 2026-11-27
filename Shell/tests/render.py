@@ -50,8 +50,8 @@ with (args.output / "xvfb.log").open("wb") as log:
         if "Kyo:" in diagnostics or "QML:" in diagnostics:
             raise RuntimeError("Qt reported an application error; inspect render.log")
         images = sorted(args.output.glob("[0-9][0-9]-*.png"))
-        if len(images) != 14 or any(image.stat().st_size < 1024 for image in images):
-            raise RuntimeError("Expected fourteen nonempty Qt captures")
+        if len(images) != 16 or any(image.stat().st_size < 1024 for image in images):
+            raise RuntimeError("Expected sixteen nonempty Qt captures")
         print(f"Captured {len(images)} scenes through the OpenGL renderer in {args.output}")
     finally:
         os.close(read_fd)

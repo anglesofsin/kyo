@@ -326,7 +326,7 @@ Item {
                 model: shell.browserState.spaces || []
                 delegate: KyoButton {
                     required property var modelData
-                    symbol: "●"
+                    symbol: modelData.symbol
                     text: modelData.name
                     size: 24
                     dark: shell.dark

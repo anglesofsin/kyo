@@ -29,6 +29,7 @@ protected:
 
 private:
     void initialize();
+    void restoreCachedIcons(QVariantList const&, qsizetype offset = 0);
     void execute(QVariantMap const&);
     void attach(qulonglong, Tab&);
     void flushMetadata();

@@ -32,3 +32,9 @@ The local Nix runtime needed GCC libatomic and FFmpeg libdrm RUNPATH repairs. `S
 Seven Qt test cases passed after the typography, settings, navigation, menu and layout changes (`Build/design-ui-final.log`). Fourteen scenes rendered through Mesa OpenGL on an isolated Xvfb display (`output/kyo-ardia-final`). The menu width was increased after review to avoid truncating text beside keyboard hints. A richer shell session independently demonstrates pins and several tabs (`output/kyo-ardia-review2-rich`).
 
 The runtime was subsequently merged through upstream `b91e4727095`. Its rebuild and fresh real-window capture are tracked separately; the older smoke run is not evidence for this newer runtime.
+
+## Current design acceptance checkpoint
+
+Sixteen isolated OpenGL captures passed (`output/kyo-ardia-acceptance`). The current new-tab card, space icon settings and integrated color popup were inspected visually, including compact settings. Eight Qt test cases passed (`Build/design-acceptance-interactions.log`), including actual keyboard hex entry, mouse confirmation, cancel preserving the previous color and mouse selection of a space icon. The new allowlisted icon command and first-run browser URLs each passed a targeted Rust regression test (`Build/space-icons-test.log`, `Build/design-internal-pages-test.log`). These checks do not validate the newer full engine runtime.
+
+Cached favicon restoration for sleeping tabs now reads bounded PNG data from native history in small UI batches, without page loads or network requests; private windows skip the persisted cache. Its engine compilation and runtime verification remain pending.

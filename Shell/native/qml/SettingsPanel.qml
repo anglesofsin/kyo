@@ -229,6 +229,30 @@ Rectangle {
                             visible: settings.category === "Tabs & spaces"
                             Layout.fillWidth: true
                             Text {
+                                text: qsTr("Space icon")
+                                color: shell.ink
+                                font.family: kyoFontFamily
+                                font.pixelSize: 13
+                                Layout.fillWidth: true
+                            }
+                            Repeater {
+                                model: ["home", "briefcase", "book", "coffee", "globe", "circle"]
+                                delegate: KyoButton {
+                                    required property string modelData
+                                    objectName: "spaceIcon-" + modelData
+                                    symbol: modelData
+                                    text: qsTr("Space icon: %1").arg(modelData)
+                                    dark: shell.dark
+                                    selected: shell.space && shell.space.symbol === modelData
+                                    size: 30
+                                    onClicked: shell.send({type: "space_symbol", id: shell.browserState.active_space, symbol: modelData})
+                                }
+                            }
+                        }
+                        RowLayout {
+                            visible: settings.category === "Tabs & spaces"
+                            Layout.fillWidth: true
+                            Text {
                                 text: qsTr("Tab layout")
                                 color: shell.ink
                                 font.family: kyoFontFamily
@@ -280,7 +304,7 @@ Rectangle {
                                     Text {
                                         id: shortcut
                                         anchors.centerIn: parent
-                                        text: Qt.platform.os === "osx" ? modelData[1].replace("Ctrl", "⌘").replace("Shift", "⇧") : modelData[1]
+                                        text: Qt.platform.os === "osx" ? modelData[1].replace("Ctrl Shift", "⇧⌘").replace("Ctrl", "⌘").replace(/ /g, "") : modelData[1]
                                         color: shell.muted
                                         font.family: kyoFontFamily
                                         font.pixelSize: 11

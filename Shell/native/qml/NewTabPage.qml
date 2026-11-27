@@ -7,11 +7,12 @@ Item {
     id: page
     required property var shell
     ColumnLayout {
-        anchors.centerIn: parent
-        anchors.verticalCenterOffset: -90
-        width: Math.min(540, parent.width - 90)
+        x: (parent.width - width) / 2
+        y: Math.max(100, parent.height / 2 - 119)
+        width: Math.min(parent.width < 708 ? parent.width - 28 : 652, parent.width - 28)
         spacing: 18
         Text {
+            visible: shell.privateMode
             textFormat: Text.PlainText
             text: shell.privateMode ? qsTr("A moment to yourself.") : qsTr("Where would you like to go?")
             font.family: kyoFontFamily
@@ -24,14 +25,17 @@ Item {
         }
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 48
-            radius: 12
+            implicitHeight: 112
+            radius: 20
             color: shell.dark ? "#38ffffff" : "#dfffffff"
             border.width: 1
             border.color: shell.dark ? "#1affffff" : "#c0ffffff"
             RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 16
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 60
+                anchors.leftMargin: 18
                 anchors.rightMargin: 10
                 spacing: 13
                 Image {
@@ -52,7 +56,7 @@ Item {
                     color: shell.ink
                     placeholderTextColor: shell.muted
                     font.family: kyoFontFamily
-                    font.pixelSize: 14
+                    font.pixelSize: 16
                     background: Item {}
                     selectByMouse: true
                     Accessible.name: qsTr("Search or enter address")
@@ -75,6 +79,46 @@ Item {
                         });
                         search.text = "";
                     }
+                }
+            }
+            RowLayout {
+                x: 14
+                y: 60
+                width: parent.width - 28
+                height: 43
+                spacing: 8
+                Text {
+                    text: qsTr("Search with")
+                    font.family: kyoFontFamily
+                    font.pixelSize: 11
+                    color: shell.muted
+                }
+                KyoCombo {
+                    dark: shell.dark
+                    implicitHeight: 28
+                    implicitWidth: 130
+                    model: ["DuckDuckGo", "Brave", "Google"]
+                    currentIndex: ["duckduckgo", "brave", "google"].indexOf(shell.browserState.preferences ? shell.browserState.preferences.search : "duckduckgo")
+                    onActivated: {
+                        let preferences = JSON.parse(JSON.stringify(shell.browserState.preferences));
+                        preferences.search = ["duckduckgo", "brave", "google"][currentIndex];
+                        shell.send({type: "preferences", preferences: preferences});
+                    }
+                }
+                Item { Layout.fillWidth: true }
+                KyoButton {
+                    visible: !shell.privateMode
+                    symbol: "◷"
+                    text: qsTr("History")
+                    dark: shell.dark
+                    onClicked: shell.nativeAction("history")
+                }
+                KyoButton {
+                    visible: !shell.privateMode
+                    symbol: "☆"
+                    text: qsTr("Bookmarks")
+                    dark: shell.dark
+                    onClicked: shell.nativeAction("bookmarks")
                 }
             }
         }

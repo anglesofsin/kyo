@@ -12,17 +12,32 @@ Rectangle {
     radius: 16
     border.width: 1
     border.color: shell.dark ? "#25ffffff" : "#15000000"
+    readonly property bool colorPickerVisible: colorPicker.visible || nativeColorPicker.visible
     property int editingColor: 0
-    ColorDialog {
-        id: colorPicker
-        title: qsTr("Choose space color")
-        options: ColorDialog.DontUseNativeDialog
-        selectedColor: panel.shell.look.colors[panel.editingColor] || "#e9d6dc"
-        onAccepted: {
-            let colors = panel.shell.look.colors.slice();
-            colors[panel.editingColor] = selectedColor.toString().slice(0, 7);
-            panel.patch("colors", colors);
+    function chooseColor(index) {
+        editingColor = index;
+        if (Qt.platform.os === "osx") {
+            nativeColorPicker.open();
+        } else {
+            colorPicker.setColor(shell.look.colors[index]);
+            colorPicker.open();
         }
+    }
+    function applyColor(value) {
+        let colors = shell.look.colors.slice();
+        colors[editingColor] = value.toString().slice(0, 7);
+        patch("colors", colors);
+    }
+    ColorPicker {
+        id: colorPicker
+        dark: panel.shell.dark
+        onSelected: value => panel.applyColor(value)
+    }
+    ColorDialog {
+        id: nativeColorPicker
+        title: qsTr("Choose space color")
+        selectedColor: panel.shell.look.colors[panel.editingColor] || "#e9d6dc"
+        onAccepted: panel.applyColor(selectedColor)
     }
     function patch(key, value) {
         let look = JSON.parse(JSON.stringify(shell.look));
@@ -190,8 +205,7 @@ Rectangle {
                                     border.color: "#30000000"
                                 }
                                 onClicked: {
-                                    panel.editingColor = colorEntry.index;
-                                    colorPicker.open();
+                                    panel.chooseColor(colorEntry.index);
                                 }
                             }
                             TextField {

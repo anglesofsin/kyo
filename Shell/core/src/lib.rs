@@ -242,6 +242,10 @@ pub enum Command {
         id: Id,
         name: String,
     },
+    SpaceSymbol {
+        id: Id,
+        symbol: String,
+    },
     DeleteSpace {
         id: Id,
     },
@@ -633,6 +637,13 @@ impl State {
                 let i = self.space_index(id)?;
                 self.spaces[i].name = label(&name)?;
             }
+            Command::SpaceSymbol { id, symbol } => {
+                let i = self.space_index(id)?;
+                if !["home", "briefcase", "book", "coffee", "globe", "circle"].contains(&symbol.as_str()) {
+                    return Err("Choose a supported space icon".into());
+                }
+                self.spaces[i].symbol = symbol;
+            }
             Command::DeleteSpace { id } => {
                 self.space_index(id)?;
                 if self.spaces.len() == 1 {
@@ -970,6 +981,9 @@ impl State {
         }
         for s in &self.spaces {
             label(&s.name)?;
+            if !["home", "briefcase", "book", "coffee", "globe", "circle"].contains(&s.symbol.as_str()) {
+                return Err("Unknown space icon".into());
+            }
             s.look.validate()?;
         }
         for f in &self.folders {
@@ -1029,6 +1043,28 @@ mod tests {
             resolve("localhost:8000", "duckduckgo").unwrap(),
             "http://localhost:8000/"
         );
+    }
+    #[test]
+    fn space_icons_are_allowlisted_and_transactional() {
+        let mut state = State::default();
+        send(
+            &mut state,
+            Command::SpaceSymbol {
+                id: 1,
+                symbol: "briefcase".into(),
+            },
+        );
+        let rejected = state.dispatch(
+            Command::SpaceSymbol {
+                id: 1,
+                symbol: "../../other.svg".into(),
+            },
+            0,
+        );
+        assert!(rejected.error.is_some());
+        assert_eq!(state.spaces[0].symbol, "briefcase");
+        assert!(rejected.effects.is_empty());
+        state.validate().unwrap();
     }
     #[test]
     fn native_first_run_and_version_pages_are_recognized() {

@@ -19,3 +19,5 @@ All measures below are logical pixels, not raw Retina screenshot pixels.
 | Materials | Per-profile soft gradient,subtle grain,clear selected surfaces |Per-space muted gradient,blur/grain/reduced-transparency; no claim of OS backdrop blur |
 
 Visual acceptance uses current native Qt captures, not website mockups. Compare light/dark, sidebar/top tabs, sidebar toolbar, pins/folders and popup states. Backend tests are outside this visual iteration unless needed to render the UI.
+
+The new-tab search card uses the reference's 652px regular width, 112px height and 20px corner radius, with a 60px input row and search-engine selector below. Narrow windows shrink the card to the available page width. Space icons come from the same Lucide family as navigation. Linux uses a theme-aware HSV/hex color popup; macOS opens its native color panel.

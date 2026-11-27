@@ -9,6 +9,7 @@
 #include <QQuickImageProvider>
 #include <QQuickItem>
 #include <QQuickWidget>
+#include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -25,6 +26,51 @@ static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 class ShellTest : public QObject {
     Q_OBJECT
 private slots:
+    void colorPickerAndSpaceIcons()
+    {
+#ifdef Q_OS_MACOS
+        QSKIP("The native macOS color panel requires a platform interaction test.");
+#endif
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(shell.quick().status(), QQuickWidget::Ready, 10000);
+        auto* root = shell.quick().rootObject();
+        root->setProperty("panel", "appearance");
+        QObject* appearance = nullptr;
+        QTRY_VERIFY((appearance = root->findChild<QObject*>("appearancePanel")));
+        QVERIFY(QMetaObject::invokeMethod(appearance, "chooseColor", Q_ARG(QVariant, 0)));
+        QObject* picker = nullptr;
+        QTRY_VERIFY((picker = root->findChild<QObject*>("colorPicker")));
+        QTRY_VERIFY(picker->property("visible").toBool());
+        auto* scene = shell.quick().quickWindow()->contentItem();
+        QQuickItem* hex = nullptr;
+        QTRY_VERIFY((hex = findVisualItem(scene, "colorHex")));
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, hex->mapToScene(QPointF(20, 16)).toPoint());
+        QTRY_VERIFY(hex->hasActiveFocus());
+        QTest::keyClick(&shell.quick(), Qt::Key_A, Qt::ControlModifier);
+        QTest::keyClicks(&shell.quick(), "#aabbcc");
+        auto* done = findVisualItem(scene, "colorDone");
+        QVERIFY(done);
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, done->mapToScene(QPointF(30, 15)).toPoint());
+        QTRY_VERIFY(!picker->property("visible").toBool());
+        auto colors = [&shell] { return shell.backend().state().value("spaces").toList().first().toMap().value("look").toMap().value("colors").toList(); };
+        QTRY_COMPARE(colors().first().toString(), QString("#aabbcc"));
+        QVERIFY(QMetaObject::invokeMethod(appearance, "chooseColor", Q_ARG(QVariant, 0)));
+        QTRY_VERIFY(picker->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(picker, "setColor", Q_ARG(QVariant, "#112233")));
+        QVERIFY(QMetaObject::invokeMethod(picker, "close"));
+        QCOMPARE(colors().first().toString(), QString("#aabbcc"));
+        auto* settings = root->findChild<QObject*>("settingsPanel");
+        QVERIFY(settings);
+        settings->setProperty("category", "Tabs & spaces");
+        QQuickItem* workIcon = nullptr;
+        QTRY_VERIFY((workIcon = findVisualItem(scene, "spaceIcon-briefcase")));
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, workIcon->mapToScene(QPointF(15, 15)).toPoint());
+        QTRY_COMPARE(shell.backend().state().value("spaces").toList().first().toMap().value("symbol").toString(), QString("briefcase"));
+        QVERIFY(shell.backend().error().isEmpty());
+    }
     void commandBarKeyboard()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);

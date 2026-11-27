@@ -13,9 +13,15 @@ if [[ -d /nix/store && -r "$kyo_shell_dir/../Build/release/kyo-runtime-library-p
     IFS= read -r kyo_runtime_paths < "$kyo_shell_dir/../Build/release/kyo-runtime-library-path"
     export LD_LIBRARY_PATH="$kyo_runtime_paths${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
-# Opt into GPU painting once the local Vulkan driver has been verified.
-if [[ ${KYO_ENABLE_GPU:-0} != 1 ]]; then
+# Qt chrome uses OpenGL independently of Ladybird's Vulkan page painter.
+# Keep the software scene graph available for machines without OpenGL.
+if [[ ${KYO_SAFE_RENDERING:-0} == 1 ]]; then
     export QT_QUICK_BACKEND=software
+elif [[ -d /nix/store && -z ${QT_QUICK_BACKEND:-} ]]; then
+    export QSG_RHI_BACKEND="${QSG_RHI_BACKEND:-opengl}"
+fi
+# Opt into Vulkan page painting once the local driver has been verified.
+if [[ ${KYO_ENABLE_GPU:-0} != 1 ]]; then
     exec "$kyo_binary" --force-cpu-painting "$@"
 fi
 exec "$kyo_binary" "$@"

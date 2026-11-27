@@ -9,6 +9,7 @@
 #include <LibWebView/Settings.h>
 #include <QAction>
 #include <QApplication>
+#include <QBuffer>
 #include <QClipboard>
 #include <QDir>
 #include <QFile>
@@ -17,10 +18,13 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QIcon>
+#include <QImageReader>
 #include <QKeyEvent>
 #include <QLayout>
 #include <QQuickItem>
 #include <QQuickWidget>
+#include <QPixmap>
 #include <QSaveFile>
 #include <QSplitter>
 #include <QStackedWidget>
@@ -213,7 +217,8 @@ void KyoAdapter::attach(qulonglong id, Tab& t)
 {
     t.setProperty("kyoId", QVariant::fromValue(id));
     m_tabs.insert(id, &t);
-    m_shell->setTabIcon(id, t.tab_icon());
+    if (!t.tab_icon().isNull())
+        m_shell->setTabIcon(id, t.tab_icon());
     connect(&t, &Tab::favicon_changed, this, [this, &t, id] {if(tab(id)==&t)m_shell->setTabIcon(id,t.tab_icon()); });
     connect(&t, &Tab::title_changed, this, [this, &t] { metadataChanged(t); });
     connect(&t, &Tab::loading_changed, this, [this, &t] { metadataChanged(t, true); });
@@ -269,6 +274,49 @@ void KyoAdapter::initialize()
     for (auto const& entry : incoming)
         if (entry.first)
             m_shell->backend().command({ { "type", "new_tab" }, { "input", entry.second } });
+    if (m_window.is_private() == WebView::IsPrivate::No)
+        QTimer::singleShot(0, this, [this, records = state.value("tabs").toList()] { restoreCachedIcons(records); });
+}
+void KyoAdapter::restoreCachedIcons(QVariantList const& records, qsizetype offset)
+{
+    // Restore the appearance of sleeping tabs without loading their pages or
+    // making favicon requests. Private windows never consult persisted history.
+    if (m_window.is_private() != WebView::IsPrivate::No)
+        return;
+    QHash<qulonglong, QString> currentUrls;
+    for (auto const& record : m_shell->backend().state().value("tabs").toList()) {
+        auto info = record.toMap();
+        currentUrls.insert(info.value("id").toULongLong(), info.value("url").toString());
+    }
+    auto end = qMin(offset + 16, records.size());
+    for (auto i = offset; i < end; ++i) {
+        auto info = records[i].toMap();
+        auto id = info.value("id").toULongLong();
+        auto url = info.value("url").toString();
+        if (m_tabs.contains(id) || currentUrls.value(id) != url || (!url.startsWith("https://") && !url.startsWith("http://")))
+            continue;
+        auto entry = Application::history_store().entry_for_url(parsedURL(url));
+        if (!entry.has_value() || !entry->favicon_png.has_value())
+            continue;
+        auto const& png = *entry->favicon_png;
+        if (png.is_empty() || png.size() > WebView::FaviconStore::MAXIMUM_FAVICON_BYTE_COUNT)
+            continue;
+        auto bytes = QByteArray::fromRawData(reinterpret_cast<char const*>(png.data()), static_cast<qsizetype>(png.size()));
+        QBuffer buffer(&bytes);
+        if (!buffer.open(QIODevice::ReadOnly))
+            continue;
+        QImageReader reader(&buffer, "png");
+        auto size = reader.size();
+        if (size.width() <= 0 || size.height() <= 0 || size.width() > 1024 || size.height() > 1024)
+            continue;
+        reader.setScaledSize(QSize(32, 32));
+        auto image = reader.read();
+        if (!image.isNull())
+            m_shell->setTabIcon(id, QIcon(QPixmap::fromImage(image)));
+    }
+    // Small batches leave the UI responsive when restoring a large session.
+    if (end < records.size())
+        QTimer::singleShot(1, this, [this, records, end] { restoreCachedIcons(records, end); });
 }
 void KyoAdapter::metadataChanged(Tab& t, bool immediate)
 {
@@ -436,6 +484,7 @@ void KyoAdapter::execute(QVariantMap const& effect)
     } else if (type == "navigate") {
         restoreSplit();
         m_metadataUpdates.remove(id);
+        m_shell->setTabIcon(id, {});
         if (auto* t = tab(id))
             t->navigate(parsedURL(effect.value("url").toString()));
     } else if (type == "activate") {
@@ -451,6 +500,7 @@ void KyoAdapter::execute(QVariantMap const& effect)
             m_shell->backend().command({ { "type", "close_tab" }, { "id", QVariant::fromValue(id) } });
     } else if (type == "close") {
         restoreSplit();
+        m_shell->setTabIcon(id, {});
         if (auto* t = tab(id)) { // Ensure closing the final tab does not close its window before Rust's replacement arrives.
             if (m_window.m_tabs_container->count() == 1)
                 m_window.create_new_tab(Web::HTML::ActivateTab::No, BrowserWindow::TabLocation::end()).setProperty("kyoPending", true);

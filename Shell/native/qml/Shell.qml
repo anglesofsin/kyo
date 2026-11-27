@@ -632,12 +632,12 @@ Item {
         }
         KyoMenuItem {
             text: qsTr("New private window")
-            keyHint: Qt.platform.os === "osx" ? "⌘⇧N" : "Ctrl+Shift+N"
+            keyHint: Qt.platform.os === "osx" ? "⇧⌘N" : "Ctrl+Shift+N"
             onTriggered: nativeAction("private_window")
         }
         KyoMenuItem {
             text: qsTr("Reopen closed tab")
-            keyHint: Qt.platform.os === "osx" ? "⌘⇧T" : "Ctrl+Shift+T"
+            keyHint: Qt.platform.os === "osx" ? "⇧⌘T" : "Ctrl+Shift+T"
             onTriggered: send({
                 type: "reopen"
             })
@@ -664,7 +664,7 @@ Item {
         }
         KyoMenuItem {
             text: qsTr("Bookmarks")
-            keyHint: Qt.platform.os === "osx" ? "⌘⇧O" : "Ctrl+Shift+O"
+            keyHint: Qt.platform.os === "osx" ? "⇧⌘O" : "Ctrl+Shift+O"
             onTriggered: nativeAction("bookmarks")
         }
         KyoMenuSeparator {}

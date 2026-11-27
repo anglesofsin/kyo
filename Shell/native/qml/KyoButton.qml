@@ -11,6 +11,12 @@ Button {
     property int size: 30
     property int glyphSize: 15
     readonly property var icons: ({
+            "home": "home",
+            "briefcase": "briefcase",
+            "book": "book",
+            "coffee": "coffee",
+            "globe": "globe",
+            "circle": "circle",
             "‹": "chevron-left",
             "›": "chevron-right",
             "↻": "rotate-cw",

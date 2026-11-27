@@ -17,6 +17,8 @@
 #include <QKeyEvent>
 #include <cstdio>
 #include <memory>
+#include <functional>
+#include <vector>
 
 int main(int argc, char** argv)
 {
@@ -80,50 +82,87 @@ int main(int argc, char** argv)
                     app.exit(3);
                 }
             };
-            QTimer::singleShot(800, &view, [capture] { capture("01-new-tab"); });
-            QTimer::singleShot(1000, &view, [root] { root->setProperty("panel", "appearance"); });
-            QTimer::singleShot(1400, &view, [capture] { capture("02-customization"); });
-            QTimer::singleShot(1600, &view, [&view] { auto state=view.backend().state(); auto space=state["spaces"].toList().first().toMap(); auto look=space["look"].toMap(); look["mode"]="dark"; view.backend().command({{"type","appearance"},{"look",look}}); });
-            QTimer::singleShot(2000, &view, [capture] { capture("03-customization-dark"); });
-            QTimer::singleShot(2200, &view, [root] { root->setProperty("panel", ""); });
-            QTimer::singleShot(2500, &view, [capture] { capture("04-dark"); });
-            QTimer::singleShot(2700, &view, [root] {root->setProperty("commandText","");root->setProperty("panel","command"); });
-            QTimer::singleShot(3100, &view, [capture] { capture("05-command-bar"); });
-            QTimer::singleShot(3300, &view, [root, &view] {root->setProperty("panel","");view.backend().command({{"type","new_space"},{"name","Work"}});view.backend().command({{"type","new_folder"},{"name","Research"}}); });
-            QTimer::singleShot(3700, &view, [capture] { capture("06-spaces"); });
-            QTimer::singleShot(3900, &view, [&view] {auto preferences=view.backend().state().value("preferences").toMap();preferences["tab_layout"]="horizontal";view.backend().command({{"type","preferences"},{"preferences",preferences}}); });
-            QTimer::singleShot(4300, &view, [capture] { capture("07-horizontal-tabs"); });
-            QTimer::singleShot(4500, &view, [&view] {auto preferences=view.backend().state().value("preferences").toMap();preferences["tab_layout"]="vertical";view.backend().command({{"type","preferences"},{"preferences",preferences}});view.resize(720,520); });
-            QTimer::singleShot(4900, &view, [capture] { capture("08-compact-window"); });
-            QTimer::singleShot(5200,&view,[&view,root]{
+            struct CaptureStep { int time; std::function<void()> action; };
+            auto steps = std::make_shared<std::vector<CaptureStep>>();
+            auto enqueue = [steps](int time, QObject*, std::function<void()> action) {
+                steps->push_back({time, std::move(action)});
+            };
+            enqueue(800, &view, [capture] { capture("01-new-tab"); });
+            enqueue(1000, &view, [root] { root->setProperty("panel", "appearance"); });
+            enqueue(1400, &view, [capture] { capture("02-customization"); });
+            enqueue(1600, &view, [&view] { auto state=view.backend().state(); auto space=state["spaces"].toList().first().toMap(); auto look=space["look"].toMap(); look["mode"]="dark"; view.backend().command({{"type","appearance"},{"look",look}}); });
+            enqueue(2000, &view, [capture] { capture("03-customization-dark"); });
+            enqueue(2200, &view, [root] { root->setProperty("panel", ""); });
+            enqueue(2500, &view, [capture] { capture("04-dark"); });
+            enqueue(2700, &view, [root] {root->setProperty("commandText","");root->setProperty("panel","command"); });
+            enqueue(3100, &view, [capture] { capture("05-command-bar"); });
+            enqueue(3300, &view, [root, &view] {root->setProperty("panel","");view.backend().command({{"type","new_space"},{"name","Work"}});view.backend().command({{"type","new_folder"},{"name","Research"}}); });
+            enqueue(3500, &view, [&view] {
+                view.backend().command({{"type", "space_symbol"}, {"id", view.backend().state().value("active_space")}, {"symbol", "briefcase"}});
+            });
+            enqueue(3700, &view, [capture] { capture("06-spaces"); });
+            enqueue(3900, &view, [&view] {auto preferences=view.backend().state().value("preferences").toMap();preferences["tab_layout"]="horizontal";view.backend().command({{"type","preferences"},{"preferences",preferences}}); });
+            enqueue(4300, &view, [capture] { capture("07-horizontal-tabs"); });
+            enqueue(4500, &view, [&view] {auto preferences=view.backend().state().value("preferences").toMap();preferences["tab_layout"]="vertical";view.backend().command({{"type","preferences"},{"preferences",preferences}});view.resize(720,520); });
+            enqueue(4900, &view, [capture] { capture("08-compact-window"); });
+            enqueue(5200,&view,[&view,root]{
                 view.resize(1200,800);
                 auto look=view.backend().state().value("spaces").toList().last().toMap().value("look").toMap();
                 look["mode"]="light";look["toolbar_in_sidebar"]=true;
                 view.backend().command({{"type","appearance"},{"look",look}});
                 root->setProperty("panel","");
             });
-            QTimer::singleShot(5600,&view,[capture]{capture("09-sidebar-toolbar");});
-            QTimer::singleShot(5800, &view, [root] {
+            enqueue(5600,&view,[capture]{capture("09-sidebar-toolbar");});
+            enqueue(5800, &view, [root] {
                 QVariant result;
                 bool invoked = QMetaObject::invokeMethod(root, "openBrowserMenu", Q_RETURN_ARG(QVariant, result));
                 fprintf(stderr, "Menu invocation %d, visible %d\n", invoked, result.toBool());
             });
-            QTimer::singleShot(6200,&view,[capture]{capture("10-browser-menu");});
-            QTimer::singleShot(6400,&view,[&view,root]{
+            enqueue(6200,&view,[capture]{capture("10-browser-menu");});
+            enqueue(6400,&view,[&view,root]{
                 QKeyEvent escape(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);
                 QCoreApplication::sendEvent(&view.quick(),&escape);
                 root->setProperty("panel","appearance");
             });
             auto category=[root](QString name){if(auto* panel=root->findChild<QObject*>("settingsPanel"))panel->setProperty("category",name);};
-            QTimer::singleShot(6750,&view,[category]{category("Tabs & spaces");});
-            QTimer::singleShot(7100,&view,[capture]{capture("11-tab-settings");});
-            QTimer::singleShot(7300,&view,[category]{category("Privacy");});
-            QTimer::singleShot(7700,&view,[capture]{capture("12-privacy-settings");});
-            QTimer::singleShot(7900,&view,[category]{category("Shortcuts");});
-            QTimer::singleShot(8300,&view,[capture]{capture("13-shortcuts");});
-            QTimer::singleShot(8500,&view,[category]{category("About Kyo");});
-            QTimer::singleShot(8900,&view,[capture]{capture("14-about");});
-            QTimer::singleShot(9200, &app, &QApplication::quit);
+            enqueue(6750,&view,[category]{category("Tabs & spaces");});
+            enqueue(7100,&view,[capture]{capture("11-tab-settings");});
+            enqueue(7300,&view,[category]{category("Privacy");});
+            enqueue(7700,&view,[capture]{capture("12-privacy-settings");});
+            enqueue(7900,&view,[category]{category("Shortcuts");});
+            enqueue(8300,&view,[capture]{capture("13-shortcuts");});
+            enqueue(8500,&view,[category]{category("About Kyo");});
+            enqueue(8900,&view,[capture]{capture("14-about");});
+            enqueue(9200, &view, [&view, root, category] {
+                view.resize(720, 520);
+                category("Appearance");
+            });
+            enqueue(9600, &view, [capture] { capture("15-compact-settings"); });
+            enqueue(9800, &view, [&view, root] {
+                view.resize(1200, 800);
+                if (auto* panel = root->findChild<QObject*>("appearancePanel"))
+                    QMetaObject::invokeMethod(panel, "chooseColor", Q_ARG(QVariant, 0));
+            });
+            enqueue(10300, &view, [root, capture] {
+                auto* panel = root->findChild<QObject*>("appearancePanel");
+                if (!panel || !panel->property("colorPickerVisible").toBool())
+                    fprintf(stderr, "Kyo: Color picker did not open.\n");
+                capture("16-color-picker");
+            });
+            enqueue(10600, &app, &QApplication::quit);
+            // Delays begin after each action completes, so lazy QML compilation
+            // cannot collapse several different scenes into one event-loop turn.
+            auto* timer = new QTimer(&view);
+            timer->setSingleShot(true);
+            QObject::connect(timer, &QTimer::timeout, &view, [steps, timer, index = size_t(0)]() mutable {
+                auto current = steps->at(index++);
+                current.action();
+                if (index < steps->size())
+                    timer->start(steps->at(index).time - current.time);
+                else
+                    timer->deleteLater();
+            });
+            timer->start(steps->front().time);
         };
         QObject::connect(&view.backend(), &ShellBackend::readyChanged, &view, launch);
         QObject::connect(&view.quick(), &QQuickWidget::statusChanged, &view, launch);

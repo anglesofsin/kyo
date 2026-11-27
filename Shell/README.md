@@ -62,7 +62,7 @@ Once the full build passes, the graphical engine smoke test uses a disposable pr
 python3 Shell/tests/browser_smoke.py Build/release/bin/ladybird-driver output/kyo-browser-check
 ```
 
-This test has been prepared and syntax checked; it has not yet run against a completed browser binary.
+The baseline graphical smoke run passed before the latest upstream merge. Re-run it after rebuilding the updated runtime.
 
 ## Keeping the runtime current
 
@@ -72,3 +72,5 @@ The design branch keeps its own commits and merges upstream history. Commit loca
 During development, fetch both remotes at each stable checkpoint, merge new `origin/master` work and then `upstream/master`, rebuild affected targets and record the exact runtime revision. No unattended system schedule is installed.
 
 Runtime checkpoint: upstream `b91e472709597886d5f8683fdee086b7440e07f1`, merged in `2230b7034eb`. This update moved helper executables into `libexec` and renamed WebDriver to `ladybird-driver`; the browser executable remains `Kyo`.
+
+The development launcher paints web pages on the CPU by default while Qt chrome can use OpenGL for materials. `KYO_SAFE_RENDERING=1 Shell/run-kyo` selects the software UI fallback. `KYO_ENABLE_GPU=1` enables the engine's Vulkan page painter on supported systems.
