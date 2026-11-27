@@ -56,3 +56,11 @@ Current graphical smoke passed redirect/navigation/back/forward/reload, localSto
 The prior full-browser OpenGL crash is fixed: WindowScreenObserver no longer dereferences a destroyed QWindow when Qt recreates the native surface. Builds18,19and20 passed. OpenGL real-window checks passed twice (`Build/render-fixed.log`, `Build/review-real.log`); the launcher enables OpenGL chrome by default, with an explicit software fallback. Vulkan web-page painting is separate and remains opt-in.
 
 The current review passed40 Rust tests,12 Qt interaction cases and17 source-hash-validated OpenGL scenes (`Build/review-core-tests.log`, `Build/review-final-ui-interactions.log`, `output/kyo-review-final-ui`). Individual window-control hover and native popup window creation have regression coverage. Appearance file-dialog round trips and wider platform coverage remain pending; see REVIEW.md.
+
+## First navigation and hover cleanup
+
+Build24 passed. A fresh real-browser profile was opened under Xvfb with OpenGL chrome. The test clicked the inline new-tab search field, typed a loopback address and pressed Return. It observed exactly one tab, the expected document URL/title and no welcome page (`Build/first-search-final.log`, `output/kyo-first-search-final/result.json`). Initial and first-navigation screenshots were inspected. The initial tab now has the Kyo new-tab title and neutral favicon, without Ladybird welcome content. The older Ctrl+L test passed before the final startup fix and is not used as proof for the final inline flow.
+
+The Ladybird welcome injection is omitted only when building the Kyo shell; an empty startup URL list explicitly gets about:newtab. Qt startup URL handling also drops welcome, and native location-editor focus routes into the Kyo field. Engine metadata cannot replace the Kyo new-tab title/favicon with Ladybird branding.
+
+Thirteen current Qt cases passed (`Build/hover-clean-ui-interactions.log`) and17 OpenGL captures passed (`output/kyo-hover-clean-ui`). Pointer clicks no longer assign persistent focus to shared icon/action/combo/window buttons. Obvious icon buttons no longer show redundant tooltips; retained hints use KyoToolTip with proportional typography and themed rounded surfaces. Keyboard-only focus remains visible and has a regression test. Tab rows no longer force keyboard focus on pointer clicks.

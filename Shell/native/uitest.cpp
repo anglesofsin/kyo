@@ -27,6 +27,27 @@ static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 class ShellTest : public QObject {
     Q_OBJECT
 private slots:
+    void mouseActionsDoNotKeepFocusRingsOrRedundantHints()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(shell.quick().status(), QQuickWidget::Ready, 10000);
+        auto* root = shell.quick().rootObject();
+        auto* customize = findVisualItem(root, "customizeButton");
+        QVERIFY(customize);
+        QVERIFY(!customize->property("hintEnabled").toBool());
+        QCOMPARE(customize->property("focusPolicy").toInt(), int(Qt::TabFocus));
+        auto position = customize->mapToScene(QPointF(15, 15)).toPoint();
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, position);
+        QTRY_COMPARE(root->property("panel").toString(), QString("appearance"));
+        QVERIFY(!customize->property("visualFocus").toBool());
+        QVERIFY(!customize->hasActiveFocus());
+        customize->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(customize->property("visualFocus").toBool());
+        QVERIFY(shell.backend().error().isEmpty());
+    }
     void nativePageMenusStayAboveContent()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);

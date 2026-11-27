@@ -35,7 +35,6 @@ Item {
         property point pressPosition: Qt.point(0, 0)
         onPressed: mouse => pressPosition = Qt.point(mouse.x, mouse.y)
         onClicked: mouse => {
-            row.forceActiveFocus(Qt.MouseFocusReason);
             if (mouse.button === Qt.RightButton)
                 menu.popup();
             else if (mouse.button === Qt.MiddleButton)

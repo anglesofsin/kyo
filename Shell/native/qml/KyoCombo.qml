@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 
 ComboBox {
     id: control
+    focusPolicy: Qt.TabFocus
     property bool dark: false
     implicitWidth: 154
     implicitHeight: 32
@@ -32,7 +33,7 @@ ComboBox {
         radius: 7
         color: control.dark ? "#383c3e" : "#efF1ee"
         border.width: 1
-        border.color: control.activeFocus ? "#73998a" : control.dark ? "#22ffffff" : "#18000000"
+        border.color: control.visualFocus ? "#73998a" : control.dark ? "#22ffffff" : "#18000000"
     }
     delegate: ItemDelegate {
         required property int index

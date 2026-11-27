@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 
 Button {
     id: action
+    focusPolicy: Qt.TabFocus
     property bool dark: false
     property bool destructive: false
     implicitHeight: 32
@@ -26,6 +27,6 @@ Button {
         radius: 7
         color: action.down ? (action.dark ? "#514a58" : "#d9d5de") : action.hovered ? (action.dark ? "#443e4b" : "#e4e0e9") : action.dark ? "#37323d" : "#eeebf1"
         border.width: 1
-        border.color: action.activeFocus ? "#8097b8" : action.dark ? "#20ffffff" : "#16000000"
+        border.color: action.visualFocus ? "#8097b8" : action.dark ? "#20ffffff" : "#16000000"
     }
 }

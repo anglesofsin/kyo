@@ -13,6 +13,7 @@ RowLayout {
     Repeater {
         model: ["#ff5f57", "#febc2e", "#28c840"]
         delegate: Button {
+            focusPolicy: Qt.TabFocus
             id: windowButton
             objectName: "windowControl-" + index
             required property string modelData
@@ -25,8 +26,8 @@ RowLayout {
             background: Rectangle {
                 radius: 7
                 color: parent.modelData
-                border.width: windowButton.activeFocus ? 2 : 1
-                border.color: windowButton.activeFocus ? "#5589d6" : "#18000000"
+                border.width: windowButton.visualFocus ? 2 : 1
+                border.color: windowButton.visualFocus ? "#5589d6" : "#18000000"
             }
             contentItem: Item {
                 Text {

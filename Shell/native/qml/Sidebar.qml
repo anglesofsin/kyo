@@ -83,7 +83,9 @@ Item {
             Repeater {
                 model: shell.visibleTabs.filter(t => t.pinned)
                 delegate: Button {
+                    id: pinnedButton
                     required property var modelData
+                    focusPolicy: Qt.TabFocus
                     implicitWidth: (sidebar.width - 24) / 3
                     implicitHeight: 41
                     Accessible.name: modelData.title
@@ -121,8 +123,12 @@ Item {
                         border.color: shell.browserState.active_tab === parent.modelData.id ? "#609093a0" : "#20ffffff"
                         border.width: 1
                     }
-                    ToolTip.visible: hovered
-                    ToolTip.text: modelData.title
+                    KyoToolTip {
+                        parent: pinnedButton
+                        dark: shell.dark
+                        text: pinnedButton.modelData.title
+                        visible: pinnedButton.hovered
+                    }
                     onClicked: shell.send({
                         type: "select_tab",
                         id: modelData.id
