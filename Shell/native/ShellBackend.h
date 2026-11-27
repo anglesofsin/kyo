@@ -34,7 +34,7 @@ public:
         emit navigationChanged();
     }
     bool privateMode() const { return m_private; }
-    Q_INVOKABLE void viewport(int x, int y, int width, int height, bool visible) { emit viewportChanged(x, y, width, height, visible); }
+    Q_INVOKABLE void viewport(int x, int y, int width, int height, bool visible, int radius = 10) { emit viewportChanged(x, y, width, height, visible, qBound(0, radius, 24)); }
     Q_INVOKABLE void command(QVariantMap const& command);
     Q_INVOKABLE void dismissError();
     Q_INVOKABLE void moveWindow() { emit moveWindowRequested(); }
@@ -43,7 +43,7 @@ public:
 signals:
     void moveWindowRequested();
     void resizeWindowRequested(int edges);
-    void viewportChanged(int x, int y, int width, int height, bool visible);
+    void viewportChanged(int x, int y, int width, int height, bool visible, int radius);
     void stateChanged();
     void iconsChanged();
     void suggestionsChanged();

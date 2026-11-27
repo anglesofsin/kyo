@@ -37,9 +37,9 @@ impl Default for Look {
             opacity: 78,
             blur: 28,
             grain: 3,
-            sidebar_width: 200,
+            sidebar_width: 190,
             density: "default".into(),
-            radius: 12,
+            radius: 10,
             reduced_motion: false,
             reduced_transparency: false,
             toolbar_in_sidebar: false,
@@ -66,7 +66,7 @@ impl Look {
         if !(35..=100).contains(&self.opacity)
             || self.blur > 64
             || self.grain > 20
-            || !(200..=400).contains(&self.sidebar_width)
+            || !(190..=400).contains(&self.sidebar_width)
             || self.radius > 24
         {
             return Err("Appearance value outside its supported range".into());

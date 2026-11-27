@@ -337,7 +337,7 @@ Rectangle {
                         {
                             key: "sidebar_width",
                             name: qsTr("Sidebar width"),
-                            min: 200,
+                            min: 190,
                             max: 400
                         },
                         {

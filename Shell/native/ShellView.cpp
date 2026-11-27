@@ -10,6 +10,8 @@
 #include <QLibraryInfo>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QPainterPath>
+#include <QRegion>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickImageProvider>
@@ -118,14 +120,30 @@ ShellView::ShellView(QString const& binary, QString const& session, bool private
     auto source = QUrl(QStringLiteral("qrc:" KYO_QML_RESOURCE_ROOT "/Shell.qml"));
     m_quick->engine()->addImportPath(source.resolved(QUrl("../")).toString());
     m_quick->setSource(source);
-    connect(m_backend, &ShellBackend::viewportChanged, this, [this](int x, int y, int width, int height, bool visible) {
+    connect(m_backend, &ShellBackend::viewportChanged, this, [this](int x, int y, int width, int height, bool visible, int radius) {
         if (!m_content)
             return;
         m_content->setGeometry(x, y, width, height);
+        applyViewportMask(m_content, radius);
         m_content->setVisible(visible);
         if (visible)
             m_content->raise();
     });
+}
+void ShellView::applyViewportMask(QWidget* widget, int radius)
+{
+    radius = qBound(0, radius, 24);
+    if (widget->property("kyoMaskRadius").toInt() == radius && widget->property("kyoMaskSize").toSize() == widget->size())
+        return;
+    widget->setProperty("kyoMaskRadius", radius);
+    widget->setProperty("kyoMaskSize", widget->size());
+    if (!radius || widget->size().isEmpty()) {
+        widget->clearMask();
+        return;
+    }
+    QPainterPath path;
+    path.addRoundedRect(QRectF(widget->rect()), radius, radius);
+    widget->setMask(QRegion(path.toFillPolygon().toPolygon()));
 }
 void ShellView::setContent(QWidget* content)
 {

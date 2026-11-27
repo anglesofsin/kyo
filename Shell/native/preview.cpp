@@ -15,6 +15,7 @@
 #include <QSGRendererInterface>
 #include <QTimer>
 #include <QKeyEvent>
+#include <QMouseEvent>
 #include <cstdio>
 #include <memory>
 #include <functional>
@@ -149,7 +150,18 @@ int main(int argc, char** argv)
                     fprintf(stderr, "Kyo: Color picker did not open.\n");
                 capture("16-color-picker");
             });
-            enqueue(10600, &app, &QApplication::quit);
+            enqueue(10600, &view, [root] {
+                if (auto* picker = root->findChild<QObject*>("colorPicker"))
+                    QMetaObject::invokeMethod(picker, "close");
+                root->setProperty("panel", "");
+            });
+            enqueue(10800, &view, [&view] {
+                QPointF point(25, 27);
+                QMouseEvent move(QEvent::MouseMove, point, QPointF(view.quick().mapToGlobal(point.toPoint())), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(&view.quick(), &move);
+            });
+            enqueue(11200, &view, [capture] { capture("17-window-controls-hover"); });
+            enqueue(11500, &app, &QApplication::quit);
             // Delays begin after each action completes, so lazy QML compilation
             // cannot collapse several different scenes into one event-loop turn.
             auto* timer = new QTimer(&view);

@@ -17,11 +17,11 @@ Button {
             "coffee": "coffee",
             "globe": "globe",
             "circle": "circle",
-            "‹": "chevron-left",
-            "›": "chevron-right",
-            "↻": "rotate-cw",
+            "‹": "navigation-back",
+            "›": "navigation-forward",
+            "↻": "navigation-reload",
             "×": "x",
-            "◧": "panel-left",
+            "◧": "navigation-sidebar",
             "⌕": "search",
             "⚙": "settings-2",
             "☆": "bookmark",
@@ -34,6 +34,7 @@ Button {
             "♪": "volume-x",
             "☷": "sliders-horizontal"
         })
+    readonly property real renderedGlyphSize: glyphSize * (symbol === "‹" || symbol === "›" ? 22 / 15 : symbol === "◧" ? 16 / 15 : 1)
     readonly property string iconName: icons[symbol] || ""
     implicitWidth: size
     implicitHeight: size
@@ -52,17 +53,17 @@ Button {
     }
     Image {
         anchors.centerIn: parent
-        width: control.glyphSize
-        height: control.glyphSize
-        sourceSize.width: control.glyphSize * 2
-        sourceSize.height: control.glyphSize * 2
+        width: control.renderedGlyphSize
+        height: control.renderedGlyphSize
+        sourceSize.width: Math.round(control.renderedGlyphSize * 2)
+        sourceSize.height: Math.round(control.renderedGlyphSize * 2)
         visible: control.iconName.length > 0
         source: control.iconName ? "icons/" + (control.dark ? "dark/" : "") + control.iconName + ".svg" : ""
         opacity: control.enabled ? 1 : 0.35
         Accessible.ignored: true
     }
     background: Rectangle {
-        radius: 7
+        radius: control.size <= 24 ? 5 : 7
         color: control.down ? (control.dark ? "#30ffffff" : "#18000000") : control.selected || control.hovered ? (control.dark ? "#18ffffff" : "#0d000000") : "transparent"
         Behavior on color { ColorAnimation { duration: 90 } }
         border.width: control.activeFocus ? 2 : 0

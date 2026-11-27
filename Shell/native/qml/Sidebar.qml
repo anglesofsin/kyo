@@ -6,21 +6,23 @@ import QtQuick.Layouts
 Item {
     id: sidebar
     required property var shell
+    readonly property bool hasPins: shell.visibleTabs.some(tab => tab.pinned)
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 6
-        spacing: 8
+        spacing: 6
         RowLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: 41
-            spacing: 4
-            Layout.leftMargin: 10
-            Layout.rightMargin: 6
+            spacing: 5
+            Layout.leftMargin: 12
+            Layout.rightMargin: 1
             WindowControls {
                 shell: sidebar.shell
             }
             Item {
                 Layout.fillWidth: true
+                visible: !shell.look.toolbar_in_sidebar
             }
             KyoButton {
                 symbol: "◧"
@@ -50,6 +52,7 @@ Item {
         Button {
             visible: shell.look.toolbar_in_sidebar
             Layout.fillWidth: true
+            Layout.topMargin: -4.5
             implicitHeight: 34
             leftPadding: 10
             rightPadding: 10
@@ -73,24 +76,26 @@ Item {
             onClicked: shell.openCommand()
         }
         Flow {
+            visible: sidebar.hasPins
             Layout.fillWidth: true
+            Layout.topMargin: 1
             spacing: 6
             Repeater {
                 model: shell.visibleTabs.filter(t => t.pinned)
                 delegate: Button {
                     required property var modelData
                     implicitWidth: (sidebar.width - 24) / 3
-                    implicitHeight: 40
+                    implicitHeight: 41
                     Accessible.name: modelData.title
                     text: modelData.title.slice(0, 1).toUpperCase()
                     font.family: kyoFontFamily
-                    font.pixelSize: 18
+                    font.pixelSize: 16
                     font.weight: Font.DemiBold
                     contentItem: Item {
                         Image {
                             anchors.centerIn: parent
-                            width: 21
-                            height: 21
+                            width: 16
+                            height: 16
                             sourceSize.width: 32
                             sourceSize.height: 32
                             visible: !!backend.icons[String(modelData.id)]
@@ -104,7 +109,7 @@ Item {
                             text: modelData.title.slice(0, 1).toUpperCase()
                             color: shell.ink
                             font.family: kyoFontFamily
-                            font.pixelSize: 18
+                            font.pixelSize: 16
                             font.weight: Font.DemiBold
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
@@ -131,15 +136,18 @@ Item {
         }
         ScrollView {
             Layout.fillWidth: true
+            Layout.topMargin: !shell.look.toolbar_in_sidebar && !sidebar.hasPins ? 1 : 0
             Layout.fillHeight: true
             clip: true
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
             Column {
                 width: sidebar.width - 12
+                spacing: 3
                 Repeater {
                     model: (shell.browserState.folders || []).filter(f => f.space === shell.browserState.active_space)
                     delegate: Column {
                         id: folder
+                        spacing: 3
                         required property var modelData
                         width: parent.width
                         Button {
@@ -173,7 +181,7 @@ Item {
                                     text: folder.modelData.name
                                     color: shell.muted
                                     font.family: kyoFontFamily
-                                    font.pixelSize: 12
+                                    font.pixelSize: shell.fontSize
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
                                 }
@@ -228,18 +236,34 @@ Item {
                     }
                 }
                 Button {
+                    id: newTabButton
                     width: parent.width
-                    implicitHeight: 36
+                    implicitHeight: shell.rowHeight
                     objectName: "newTabButton"
-                    text: qsTr("+  New tab")
-                    contentItem: Text {
-                        textFormat: Text.PlainText
-                        text: parent.text
-                        color: shell.muted
-                        font.family: kyoFontFamily
-                        font.pixelSize: shell.fontSize
-                        leftPadding: 12
-                        verticalAlignment: Text.AlignVCenter
+                    text: qsTr("New tab")
+                    leftPadding: 9
+                    rightPadding: 6
+                    topPadding: 0
+                    bottomPadding: 0
+                    contentItem: RowLayout {
+                        spacing: 5
+                        Image {
+                            source: "icons/" + (shell.dark ? "dark/" : "") + "plus.svg"
+                            Layout.preferredWidth: 16
+                            Layout.preferredHeight: 16
+                            sourceSize.width: 32
+                            sourceSize.height: 32
+                            Accessible.ignored: true
+                        }
+                        Text {
+                            textFormat: Text.PlainText
+                            text: newTabButton.text
+                            color: shell.muted
+                            font.family: kyoFontFamily
+                            font.pixelSize: shell.fontSize
+                            Layout.fillWidth: true
+                            verticalAlignment: Text.AlignVCenter
+                        }
                     }
                     background: Rectangle {
                         radius: 8

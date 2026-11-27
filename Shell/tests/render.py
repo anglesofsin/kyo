@@ -4,6 +4,8 @@ This exercises Qt's OpenGL scene graph (Mesa software rasterization by default),
 including shaders. It does not load Ladybird or validate web rendering.
 """
 import argparse
+import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -50,8 +52,15 @@ with (args.output / "xvfb.log").open("wb") as log:
         if "Kyo:" in diagnostics or "QML:" in diagnostics:
             raise RuntimeError("Qt reported an application error; inspect render.log")
         images = sorted(args.output.glob("[0-9][0-9]-*.png"))
-        if len(images) != 16 or any(image.stat().st_size < 1024 for image in images):
-            raise RuntimeError("Expected sixteen nonempty Qt captures")
+        if len(images) != 17 or any(image.stat().st_size < 1024 for image in images):
+            raise RuntimeError("Expected seventeen nonempty Qt captures")
+        source = Path(__file__).resolve().parents[1] / "native" / "qml"
+        files = sorted((p for p in source.rglob("*") if p.is_file() and p.suffix in (".qml", ".svg", ".png", ".ttf")), key=str)
+        digest = hashlib.sha256("".join(hashlib.sha256(p.read_bytes()).hexdigest() for p in files).encode()).hexdigest()[:16]
+        startup = json.loads((args.output / "startup.json").read_text())
+        if f"/kyo/{digest}/" not in startup["resource"]:
+            raise RuntimeError("The captures use older QML sources. Rebuild the preview before validating this checkout.")
+        (args.output / "validation.json").write_text(json.dumps({"qml_source_hash": digest, "resource": startup["resource"], "scenes": len(images), "graphics_api": startup["graphics_api"]}, indent=2) + "\n")
         print(f"Captured {len(images)} scenes through the OpenGL renderer in {args.output}")
     finally:
         os.close(read_fd)

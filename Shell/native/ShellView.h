@@ -14,6 +14,7 @@ public:
     ShellBackend& backend() { return *m_backend; }
     QQuickWidget& quick() { return *m_quick; }
     void setContent(QWidget*);
+    static void applyViewportMask(QWidget*, int radius);
     void setTabIcon(qulonglong id, QIcon const&);
 
 protected:

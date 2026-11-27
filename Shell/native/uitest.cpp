@@ -10,6 +10,7 @@
 #include <QQuickItem>
 #include <QQuickWidget>
 #include <QQuickWindow>
+#include <QRegion>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -26,6 +27,60 @@ static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 class ShellTest : public QObject {
     Q_OBJECT
 private slots:
+    void nativeViewportCorners()
+    {
+        QWidget surface;
+        surface.resize(600, 400);
+        ShellView::applyViewportMask(&surface, 10);
+        QVERIFY(!surface.mask().contains(QPoint(0, 0)));
+        QVERIFY(!surface.mask().contains(QPoint(599, 399)));
+        QVERIFY(surface.mask().contains(QPoint(300, 200)));
+        surface.resize(800, 500);
+        ShellView::applyViewportMask(&surface, 10);
+        QVERIFY(surface.mask().contains(QPoint(790, 250)));
+        ShellView::applyViewportMask(&surface, 0);
+        QVERIFY(surface.mask().isEmpty());
+    }
+    void addressFieldActions()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(shell.quick().status(), QQuickWidget::Ready, 10000);
+        shell.backend().command({ { "type", "new_tab" }, { "input", "https://example.com/" } });
+        auto* root = shell.quick().rootObject();
+        QTRY_COMPARE(root->property("activeUrl").toString(), QString("https://example.com/"));
+        auto* scene = shell.quick().quickWindow()->contentItem();
+        auto* address = findVisualItem(scene, "addressField");
+        QVERIFY(address);
+        QTest::mouseMove(&shell.quick(), address->mapToScene(QPointF(address->width() / 2, 15)).toPoint());
+        QTRY_VERIFY(address->property("controlsShown").toBool());
+        auto* bookmark = findVisualItem(scene, "bookmarkAddressButton");
+        QVERIFY(bookmark);
+        QTRY_VERIFY(bookmark->isVisible());
+        QTRY_VERIFY(bookmark->mapToScene(QPointF(12, 12)).x() > address->mapToScene(QPointF(address->width() - 70, 0)).x());
+        auto point = bookmark->mapToScene(QPointF(12, 12)).toPoint();
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, point);
+        QTRY_COMPARE(shell.backend().state().value("bookmarks").toList().size(), 1);
+        QCOMPARE(root->property("panel").toString(), QString());
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, point);
+        QTRY_VERIFY(shell.backend().state().value("bookmarks").toList().isEmpty());
+        auto* more = findVisualItem(scene, "browserMenuButton");
+        QVERIFY(more);
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, more->mapToScene(QPointF(12, 12)).toPoint());
+        auto* menu = root->findChild<QObject*>("browserMenu");
+        QVERIFY(menu);
+        QTRY_VERIFY(menu->property("visible").toBool());
+        QCOMPARE(root->property("panel").toString(), QString());
+        QTest::keyClick(&shell.quick(), Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        auto* addressText = findVisualItem(scene, "addressText");
+        QVERIFY(addressText);
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, addressText->mapToScene(QPointF(30, 15)).toPoint());
+        QTRY_COMPARE(root->property("panel").toString(), QString("command"));
+        QVERIFY(shell.backend().error().isEmpty());
+    }
     void colorPickerAndSpaceIcons()
     {
 #ifdef Q_OS_MACOS
@@ -165,6 +220,16 @@ private slots:
         QCOMPARE(decoded.pixelColor(64, 64), QColor(Qt::red));
         QVERIFY(provider->requestImage("file:///etc/passwd", nullptr, {}).isNull());
         QVERIFY(provider->requestImage("https://example.com/icon.svg", nullptr, {}).isNull());
+        // A cached favicon remains useful while its page is sleeping.
+        auto* root = shell.quick().rootObject();
+        auto* row = findVisualItem(root, "tabRow-2");
+        QVERIFY(row);
+        auto sleepingTab = shell.backend().state().value("tabs").toList().first().toMap();
+        sleepingTab["sleeping"] = true;
+        row->setProperty("tab", sleepingTab);
+        auto* displayedIcon = findVisualItem(root, "tabIcon-2");
+        QVERIFY(displayedIcon);
+        QTRY_VERIFY(displayedIcon->property("source").toUrl().toString().startsWith("image://tab-icons/2"));
         shell.setTabIcon(2, {});
         QVERIFY(!shell.backend().icons().contains("2"));
         QVERIFY(provider->requestImage("2", nullptr, {}).isNull());

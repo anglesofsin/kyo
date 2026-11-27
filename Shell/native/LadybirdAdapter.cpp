@@ -117,7 +117,7 @@ KyoAdapter::KyoAdapter(BrowserWindow& window)
     m_shell->setContent(stack);
     m_splitter = new QSplitter(m_shell);
     m_splitter->hide();
-    connect(&m_shell->backend(), &ShellBackend::viewportChanged, this, [this](int x, int y, int width, int height, bool visible) {
+    connect(&m_shell->backend(), &ShellBackend::viewportChanged, this, [this](int x, int y, int width, int height, bool visible, int radius) {
         if (visible && !m_viewportVisible) {
             if (auto* t = m_window.current_tab(); t && t->is_loaded())
                 t->view().setFocus(Qt::OtherFocusReason);
@@ -127,6 +127,7 @@ KyoAdapter::KyoAdapter(BrowserWindow& window)
             return;
         m_window.m_tabs_container->m_stacked_widget->hide();
         m_splitter->setGeometry(x, y, width, height);
+        ShellView::applyViewportMask(m_splitter, radius);
         m_splitter->setVisible(visible);
         if (visible)
             m_splitter->raise();

@@ -16,9 +16,9 @@ Item {
             opacity: 78,
             blur: 28,
             grain: 3,
-            sidebar_width: 200,
+            sidebar_width: 190,
             density: "default",
-            radius: 12,
+            radius: 10,
             reduced_motion: false,
             reduced_transparency: false,
             toolbar_in_sidebar: false
@@ -138,7 +138,7 @@ Item {
         }
     }
     function publishViewport() {
-        backend.viewport(page.x, page.y, page.width, page.height, !newTab && panel === "");
+        backend.viewport(page.x, page.y, page.width, page.height, !newTab && panel === "", look.radius);
     }
     onPanelChanged: publishViewport()
     onNewTabChanged: publishViewport()
@@ -279,7 +279,7 @@ Item {
         onPressed: appShell.resizingSidebarWidth = appShell.look.sidebar_width
         onPositionChanged: mouse => {
             if (pressed)
-                appShell.resizingSidebarWidth = Math.max(200, Math.min(400, mapToItem(appShell, mouse.x, mouse.y).x));
+                appShell.resizingSidebarWidth = Math.max(190, Math.min(400, mapToItem(appShell, mouse.x, mouse.y).x));
         }
         onReleased: {
             let look = JSON.parse(JSON.stringify(appShell.look));
@@ -315,61 +315,113 @@ Item {
         WindowControls {
             shell: appShell
             visible: sidebarWidth === 0
+            Layout.leftMargin: 12
             Layout.rightMargin: 12
         }
-        KyoButton {
-            symbol: "◧"
-            text: qsTr("Toggle sidebar")
-            dark: appShell.dark
-            visible: !look.toolbar_in_sidebar || sidebarWidth === 0
-            onClicked: send({
-                type: "toggle_sidebar"
-            })
+        RowLayout {
+            spacing: 5
+            Layout.preferredWidth: 136
+            Layout.minimumWidth: 136
+            Layout.maximumWidth: 136
+            KyoButton {
+                symbol: "◧"
+                text: qsTr("Toggle sidebar")
+                dark: appShell.dark
+                visible: !look.toolbar_in_sidebar || sidebarWidth === 0
+                onClicked: send({
+                    type: "toggle_sidebar"
+                })
+            }
+            KyoButton {
+                symbol: "‹"
+                Layout.rightMargin: 1
+                text: qsTr("Back")
+                enabled: backend.canGoBack
+                dark: appShell.dark
+                onClicked: nativeAction("back")
+            }
+            KyoButton {
+                symbol: "›"
+                text: qsTr("Forward")
+                enabled: backend.canGoForward
+                dark: appShell.dark
+                onClicked: nativeAction("forward")
+            }
+            KyoButton {
+                symbol: activeTab && activeTab.loading ? "×" : "↻"
+                text: activeTab && activeTab.loading ? qsTr("Stop") : qsTr("Reload")
+                dark: appShell.dark
+                onClicked: nativeAction(activeTab && activeTab.loading ? "stop" : "reload")
+            }
         }
-        KyoButton {
-            symbol: "‹"
-            text: qsTr("Back")
-            enabled: backend.canGoBack
-            dark: appShell.dark
-            onClicked: nativeAction("back")
-        }
-        KyoButton {
-            symbol: "›"
-            text: qsTr("Forward")
-            enabled: backend.canGoForward
-            dark: appShell.dark
-            onClicked: nativeAction("forward")
-        }
-        KyoButton {
-            symbol: activeTab && activeTab.loading ? "×" : "↻"
-            text: activeTab && activeTab.loading ? qsTr("Stop") : qsTr("Reload")
-            dark: appShell.dark
-            onClicked: nativeAction(activeTab && activeTab.loading ? "stop" : "reload")
-        }
-        Button {
+        Control {
+            id: addressButton
             objectName: "addressField"
+            property bool controlsShown: addressHover.hovered || activeFocus || bookmarkInAddress.activeFocus || menuInAddress.activeFocus || browserMenu.visible
             Layout.fillWidth: true
-            Layout.leftMargin: 2
-            Layout.rightMargin: 4
+            Layout.leftMargin: 1
+            Layout.rightMargin: 6
             implicitHeight: 30
-            leftPadding: 10
-            rightPadding: 10
-            contentItem: Text {
-                textFormat: Text.PlainText
-                text: newTab ? qsTr("Search or enter address") : appShell.displayAddress
-                color: newTab ? muted : ink
-                font.family: kyoFontFamily
-                font.pixelSize: 13
-                horizontalAlignment: Text.AlignLeft
-                verticalAlignment: Text.AlignVCenter
-                font.weight: Font.Medium
-                elide: Text.ElideMiddle
+            leftPadding: 8
+            rightPadding: 3
+            topPadding: 0
+            bottomPadding: 0
+            focusPolicy: Qt.StrongFocus
+            HoverHandler { id: addressHover }
+            contentItem: RowLayout {
+                spacing: 2
+                Text {
+                    objectName: "addressText"
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    textFormat: Text.PlainText
+                    text: newTab ? qsTr("Search or enter address") : appShell.displayAddress
+                    color: newTab ? muted : ink
+                    font.family: kyoFontFamily
+                    font.pixelSize: 13
+                    horizontalAlignment: Text.AlignLeft
+                    verticalAlignment: Text.AlignVCenter
+                    font.weight: Font.Medium
+                    elide: Text.ElideMiddle
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.IBeamCursor
+                        onClicked: appShell.openCommand()
+                    }
+                }
+                KyoButton {
+                    id: bookmarkInAddress
+                    objectName: "bookmarkAddressButton"
+                    property var bookmark: (appShell.browserState.bookmarks || []).find(item => item.url === appShell.activeUrl)
+                    visible: addressButton.controlsShown
+                    enabled: !appShell.activeUrl.startsWith("about:")
+                    selected: !!bookmark
+                    symbol: "☆"
+                    text: bookmark ? qsTr("Remove bookmark") : qsTr("Bookmark this page")
+                    dark: appShell.dark
+                    size: 24
+                    onClicked: appShell.send(bookmark ? {type: "remove_bookmark", id: bookmark.id} : {type: "bookmark"})
+                }
+                KyoButton {
+                    id: menuInAddress
+                    objectName: "browserMenuButton"
+                    visible: addressButton.controlsShown
+                    symbol: "···"
+                    text: qsTr("Browser menu")
+                    dark: appShell.dark
+                    size: 24
+                    onClicked: appShell.openBrowserMenu()
+                }
             }
             background: Rectangle {
                 radius: 8
                 color: appShell.dark ? "#15ffffff" : "#0c000000"
                 border.width: 1
-                border.color: appShell.dark ? "#0affffff" : "#20ffffff"
+                border.color: addressButton.activeFocus ? "#8097b8" : appShell.dark ? "#0affffff" : "#20ffffff"
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: appShell.openCommand()
+                }
             }
             Rectangle {
                 anchors.left: parent.left
@@ -386,16 +438,11 @@ Item {
                     }
                 }
             }
+            Accessible.role: Accessible.Button
             Accessible.name: qsTr("Address bar")
-            onClicked: openCommand()
-        }
-        KyoButton {
-            symbol: "☆"
-            text: qsTr("Bookmark this page")
-            dark: appShell.dark
-            onClicked: send({
-                type: "bookmark"
-            })
+            Accessible.onPressAction: appShell.openCommand()
+            Keys.onReturnPressed: appShell.openCommand()
+            Keys.onSpacePressed: appShell.openCommand()
         }
         KyoButton {
             symbol: "▥"
@@ -405,12 +452,6 @@ Item {
             onClicked: send({
                 type: "unsplit"
             })
-        }
-        KyoButton {
-            symbol: "···"
-            text: qsTr("Browser menu")
-            dark: appShell.dark
-            onClicked: appShell.openBrowserMenu()
         }
     }
     Flickable {

@@ -11,14 +11,14 @@ Item {
     readonly property var iconRevision: backend.icons[String(tab.id)] || 0
     property bool active: shell.browserState.active_tab === tab.id
     implicitHeight: shell.rowHeight
+    HoverHandler { id: rowHover }
     Component.onCompleted: shell.registerRow(row)
     Component.onDestruction: if (shell)
         shell.unregisterRow(row)
     Rectangle {
         anchors.fill: parent
-        anchors.margins: 2
         radius: 9
-        color: row.active ? (shell.dark ? "#563a3c40" : "#bfffffff") : hit.containsMouse ? (shell.dark ? "#16ffffff" : "#0b000000") : "transparent"
+        color: row.active ? (shell.dark ? "#563a3c40" : "#bfffffff") : rowHover.hovered ? (shell.dark ? "#16ffffff" : "#0b000000") : "transparent"
         Behavior on color {
             ColorAnimation {
                 duration: shell.look.reduced_motion ? 0 : 100
@@ -72,7 +72,8 @@ Item {
         spacing: 5
         Image {
             objectName: "tabIcon-" + row.tab.id
-            source: row.iconRevision && !row.tab.loading && !row.tab.sleeping ? "image://tab-icons/" + row.tab.id + "?v=" + row.iconRevision : "icons/" + (shell.dark ? "dark/" : "") + (row.tab.loading ? "rotate-cw" : row.tab.sleeping ? "history" : "globe") + ".svg"
+            source: row.iconRevision && !row.tab.loading ? "image://tab-icons/" + row.tab.id + "?v=" + row.iconRevision : "icons/" + (shell.dark ? "dark/" : "") + (row.tab.loading ? "rotate-cw" : "globe") + ".svg"
+            opacity: row.tab.sleeping ? 0.6 : 1
             sourceSize.width: 32
             sourceSize.height: 32
             Layout.preferredWidth: 16
@@ -95,7 +96,7 @@ Item {
             text: row.tab.muted ? qsTr("Unmute tab") : qsTr("Close tab")
             dark: shell.dark
             size: 24
-            visible: row.active || hit.containsMouse
+            visible: rowHover.hovered || row.activeFocus || row.tab.muted
             onClicked: shell.send({
                 type: row.tab.muted ? "mute" : "request_close",
                 id: row.tab.id

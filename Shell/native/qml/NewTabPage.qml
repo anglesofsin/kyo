@@ -56,7 +56,7 @@ Item {
                     color: shell.ink
                     placeholderTextColor: shell.muted
                     font.family: kyoFontFamily
-                    font.pixelSize: 16
+                    font.pixelSize: 17
                     background: Item {}
                     selectByMouse: true
                     Accessible.name: qsTr("Search or enter address")
