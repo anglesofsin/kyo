@@ -47,13 +47,17 @@ qt_add_qml_module(kyo-shell
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/KyoShell"
     IMPORT_PATH "${KYO_QT_QML_ROOT}"
     QML_FILES ${KYO_QML_SOURCES})
-# Qt generates these exported registration entry points without prior declarations.
-# Scope the exception to generated files; keep the engine's strict warnings on our code.
+# Qt's generated registration and QML cache functions have no prior declarations.
+# Suppress this warning only in generated translation units, keeping strict
+# declaration checks on the shell and engine sources.
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    set_property(SOURCE
-        "${CMAKE_CURRENT_BINARY_DIR}/kyo-shell_qmltyperegistrations.cpp"
-        "${CMAKE_CURRENT_BINARY_DIR}/.rcc/qmlcache/kyo-shell_qmlcache_loader.cpp"
-        APPEND PROPERTY COMPILE_OPTIONS -Wno-missing-declarations)
+    get_target_property(KYO_SHELL_SOURCES kyo-shell SOURCES)
+    foreach(KYO_SHELL_SOURCE IN LISTS KYO_SHELL_SOURCES)
+        if(KYO_SHELL_SOURCE MATCHES "qmltyperegistrations\\.cpp$|/\\.rcc/qmlcache/.*\\.cpp$")
+            set_property(SOURCE "${KYO_SHELL_SOURCE}"
+                APPEND PROPERTY COMPILE_OPTIONS -Wno-missing-declarations)
+        endif()
+    endforeach()
 endif()
 if(NOT QT_QML_NO_CACHEGEN)
     # Keep the generated cache loader when this backing library is linked statically.
