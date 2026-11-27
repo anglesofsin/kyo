@@ -32,11 +32,19 @@ Item {
     readonly property real uiScale: ((browserState.preferences || {}).ui_scale || 100) / 100
     readonly property color ink: highContrast ? (dark ? "#ffffff" : "#000000") : dark ? "#f1f1f3" : "#303635"
     readonly property color muted: highContrast ? (dark ? "#eeeeee" : "#303030") : dark ? "#a9adb1" : "#737b78"
-    readonly property int fontSize: Math.round((look.density === "comfortable" ? 14 : look.density === "compact" ? 12 : 13) * uiScale)
-    readonly property int rowHeight: Math.round((look.density === "comfortable" ? 38 : look.density === "compact" ? 28 : 34) * uiScale)
+    readonly property real sidebarTextFactor: (browserState.preferences || {}).sidebar_text_size === "larger" ? 1.3 : (browserState.preferences || {}).sidebar_text_size === "large" ? 1.15 : 1
+    readonly property bool sidebarHighContrast: highContrast || (browserState.preferences || {}).sidebar_text_contrast === "high" || ((browserState.preferences || {}).sidebar_text_contrast !== "standard" && look.opacity < 60 && !look.reduced_transparency && look.material !== "solid")
+    readonly property color sidebarInk: sidebarHighContrast ? (dark ? "#ffffff" : "#000000") : ink
+    readonly property color sidebarMuted: sidebarHighContrast ? (dark ? "#dddddd" : "#303030") : muted
+    readonly property int fontSize: Math.round((look.density === "comfortable" ? 14 : look.density === "compact" ? 12 : 13) * uiScale * sidebarTextFactor)
+    readonly property int rowHeight: Math.max(Math.round((look.density === "comfortable" ? 38 : look.density === "compact" ? 28 : 34) * uiScale), fontSize + Math.round(14 * uiScale))
     readonly property bool horizontalTabs: !!browserState.preferences && browserState.preferences.tab_layout === "horizontal"
     property int resizingSidebarWidth: -1
     readonly property int sidebarWidth: !horizontalTabs && browserState.preferences && browserState.preferences.sidebar_visible ? (resizingSidebarWidth >= 0 ? resizingSidebarWidth : look.sidebar_width) : 0
+    readonly property bool sidebarOnRight: !!browserState.preferences && browserState.preferences.sidebar_side === "right"
+    readonly property int sidebarX: sidebarOnRight ? width - sidebarWidth : 0
+    readonly property int pageX: sidebarWidth > 0 && !sidebarOnRight ? sidebarWidth : 6
+    readonly property int pageWidth: width - sidebarWidth - (sidebarWidth > 0 ? 6 : 12)
     readonly property var visibleTabs: (browserState.tabs || []).filter(t => t.space === browserState.active_space)
     readonly property var activeTab: (browserState.tabs || []).find(t => t.id === browserState.active_tab)
     readonly property string activeUrl: activeTab ? activeTab.url : "about:newtab"
@@ -50,6 +58,7 @@ Item {
     }
     readonly property string displayAddress: browserState.preferences && browserState.preferences.show_full_url ? activeUrl : /^https?:/.test(activeUrl) ? activeUrl.replace(/^https?:\/\//, "").split(/[/?#]/)[0] : activeUrl
     property string panel: ""
+    readonly property bool commandAtField: panel === "command" && !!browserState.preferences && browserState.preferences.command_bar_placement === "field"
     property string commandText: ""
     property string namePurpose: ""
     property var nameTarget: 0
@@ -132,7 +141,7 @@ Item {
         panel = "";
     }
     function dropTab(id, x, y) {
-        if ((horizontalTabs ? y > 90 : x > sidebarWidth) && id !== browserState.active_tab)
+        if ((horizontalTabs ? y > 90 : sidebarOnRight ? x < width - sidebarWidth : x > sidebarWidth) && id !== browserState.active_tab)
             send({
                 type: "split",
                 id: id
@@ -205,6 +214,7 @@ Item {
     }
     // Material surfaces are composited within this window. Desktop backdrop blur is platform-dependent.
     Rectangle {
+        x: appShell.sidebarX
         width: sidebarWidth
         height: parent.height
         color: look.material === "solid" || look.reduced_transparency ? (dark ? "#292b2d" : look.colors[0]) : (dark ? "#15ffffff" : "#30ffffff")
@@ -214,15 +224,17 @@ Item {
     }
     ShaderEffectSource {
         id: materialSource
+        x: appShell.sidebarX
         width: sidebarWidth
         height: parent.height
         sourceItem: backdrop
-        sourceRect: Qt.rect(0, 0, sidebarWidth, height)
+        sourceRect: Qt.rect(appShell.sidebarX, 0, sidebarWidth, height)
         visible: false
         live: true
         hideSource: false
     }
     MultiEffect {
+        x: appShell.sidebarX
         width: sidebarWidth
         height: parent.height
         source: materialSource
@@ -234,6 +246,7 @@ Item {
         autoPaddingEnabled: false
     }
     Image {
+        x: appShell.sidebarX
         width: sidebarWidth
         height: parent.height
         source: "grain.png"
@@ -245,6 +258,7 @@ Item {
         Accessible.ignored: true
     }
     Rectangle {
+        x: appShell.sidebarX
         width: sidebarWidth
         height: parent.height
         color: "transparent"
@@ -288,9 +302,9 @@ Item {
         }
     }
     Rectangle {
-        x: appShell.sidebarWidth > 0 ? appShell.sidebarWidth : 6
+        x: appShell.pageX
         y: 6
-        width: appShell.width - x - 6
+        width: appShell.pageWidth
         height: appShell.height - 12
         radius: appShell.look.radius
         color: appShell.dark ? "#202224" : "#f9faf9"
@@ -299,6 +313,7 @@ Item {
     Sidebar {
         id: sidebar
         shell: appShell
+        x: appShell.sidebarX
         width: sidebarWidth
         height: parent.height
         visible: sidebarWidth > 0
@@ -306,7 +321,7 @@ Item {
     }
     MouseArea {
         objectName: "sidebarResizeHandle"
-        x: appShell.sidebarWidth - 3
+        x: appShell.sidebarOnRight ? appShell.width - appShell.sidebarWidth - 3 : appShell.sidebarWidth - 3
         y: 47
         width: 6
         height: parent.height - 47
@@ -316,7 +331,7 @@ Item {
         onPressed: appShell.resizingSidebarWidth = appShell.look.sidebar_width
         onPositionChanged: mouse => {
             if (pressed)
-                appShell.resizingSidebarWidth = Math.max(190, Math.min(400, mapToItem(appShell, mouse.x, mouse.y).x));
+                appShell.resizingSidebarWidth = Math.max(190, Math.min(400, appShell.sidebarOnRight ? appShell.width - mapToItem(appShell, mouse.x, mouse.y).x : mapToItem(appShell, mouse.x, mouse.y).x));
         }
         onReleased: {
             let look = JSON.parse(JSON.stringify(appShell.look));
@@ -341,9 +356,16 @@ Item {
             }
         }
     }
+    WindowControls {
+        objectName: "rightSidebarWindowControls"
+        shell: appShell
+        x: 18
+        y: 13
+        visible: appShell.sidebarOnRight && appShell.sidebarWidth > 0 && appShell.look.toolbar_in_sidebar
+    }
     RowLayout {
         id: toolbar
-        x: sidebarWidth + 6
+        x: (sidebarOnRight ? 0 : sidebarWidth) + 6
         y: 6
         width: parent.width - sidebarWidth - 12
         height: 41
@@ -351,18 +373,19 @@ Item {
         visible: !look.toolbar_in_sidebar || sidebarWidth === 0
         WindowControls {
             shell: appShell
-            visible: sidebarWidth === 0
+            visible: sidebarWidth === 0 || sidebarOnRight
             Layout.leftMargin: 12
             Layout.rightMargin: 12
         }
         RowLayout {
             spacing: 5
             Layout.preferredWidth: 136
-            Layout.minimumWidth: 136
-            Layout.maximumWidth: 136
+            Layout.minimumWidth: toolbar.width < 420 ? 68 : 136
+            Layout.maximumWidth: toolbar.width < 420 ? 68 : 136
             KyoButton {
                 reducedMotion: appShell.look.reduced_motion
                 symbol: "◧"
+                mirrored: appShell.sidebarOnRight
                 text: qsTr("Toggle sidebar")
                 dark: appShell.dark
                 visible: !look.toolbar_in_sidebar || sidebarWidth === 0
@@ -373,6 +396,7 @@ Item {
             KyoButton {
                 reducedMotion: appShell.look.reduced_motion
                 symbol: "‹"
+                visible: toolbar.width >= 420
                 Layout.rightMargin: 1
                 text: qsTr("Back")
                 enabled: backend.canGoBack
@@ -382,6 +406,7 @@ Item {
             KyoButton {
                 reducedMotion: appShell.look.reduced_motion
                 symbol: "›"
+                visible: toolbar.width >= 420
                 text: qsTr("Forward")
                 enabled: backend.canGoForward
                 dark: appShell.dark
@@ -533,9 +558,9 @@ Item {
     }
     Rectangle {
         id: page
-        x: sidebarWidth > 0 ? sidebarWidth : 6
-        y: (horizontalTabs ? 86 : look.toolbar_in_sidebar && sidebarWidth > 0 ? 6 : 47) + bookmarksBarHeight
-        width: Math.max(0, appShell.width - x - 6)
+        x: appShell.pageX
+        y: (horizontalTabs ? 86 : look.toolbar_in_sidebar && sidebarWidth > 0 && !sidebarOnRight ? 6 : 47) + bookmarksBarHeight
+        width: Math.max(0, appShell.pageWidth)
         height: Math.max(0, appShell.height - y - 6)
         radius: look.radius
         color: dark ? "#202224" : "#f9faf9"
@@ -586,7 +611,7 @@ Item {
         Item {
             Rectangle {
                 anchors.fill: parent
-                color: appShell.dark ? "#70000000" : "#18000000"
+                color: appShell.commandAtField ? "transparent" : appShell.dark ? "#70000000" : "#18000000"
                 TapHandler {
                     onTapped: appShell.panel = ""
                 }
@@ -602,9 +627,10 @@ Item {
                     to: 1
                     duration: appShell.look.reduced_motion ? 0 : 100
                 }
-                anchors.centerIn: parent
+                x: appShell.commandAtField ? Math.max(12, Math.min(parent.width - width - 12, toolbar.visible ? addressButton.mapToItem(appShell, 0, 0).x : sidebar.x + 6)) : (parent.width - width) / 2
+                y: appShell.commandAtField ? (toolbar.visible ? addressButton.mapToItem(appShell, 0, addressButton.height).y + 6 : 88) : (parent.height - height) / 2
                 width: appShell.panel === "appearance" ? Math.min(760, appShell.width - 30) : Math.min(640, appShell.width - 36)
-                height: appShell.panel === "appearance" ? Math.min(680, appShell.height - 36) : appShell.panel === "command" ? Math.min(480, 116 + (backend.suggestions.length * 49)) : appShell.panel === "switcher" ? Math.min(480, 72 + appShell.switcherTabs.length * 42) : appShell.panel === "name" ? 200 : Math.min(620, appShell.height - 40)
+                height: appShell.panel === "appearance" ? Math.min(680, appShell.height - 36) : appShell.panel === "command" ? Math.max(64, Math.min(480, appShell.height - (appShell.commandAtField ? y : 20) - 12, 116 + (backend.suggestions.length * 49))) : appShell.panel === "switcher" ? Math.min(480, 72 + appShell.switcherTabs.length * 42) : appShell.panel === "name" ? 200 : Math.min(620, appShell.height - 40)
                 sourceComponent: appShell.panel === "appearance" ? appearance : appShell.panel === "command" ? command : appShell.panel === "name" ? nameDialog : appShell.panel === "switcher" ? tabSwitcher : appShell.panel === "downloads" ? downloads : collection
             }
         }

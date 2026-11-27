@@ -13,6 +13,26 @@ Rectangle {
     property var menuEntry: ({})
     property var currentFolder: shell.bookmarkFolder || null
     property bool editingFolder: false
+    property bool selecting: false
+    property var selectedIds: []
+    onCurrentFolderChanged: selectedIds = []
+    function toggleSelection(id) {
+        selectedIds = selectedIds.includes(id) ? selectedIds.filter(value => value !== id) : selectedIds.concat([id]);
+    }
+    function canMoveFolder(parent) {
+        let seen = [];
+        while (parent !== null && parent !== undefined && seen.length < 64) {
+            if (parent === menuEntry.id || seen.includes(parent)) return false;
+            seen.push(parent);
+            const folder = folders.find(f => f.id === parent);
+            parent = folder ? folder.parent : null;
+        }
+        return true;
+    }
+    function moveSelected(folder) {
+        shell.send({type: "move_bookmarks", ids: selectedIds, folder: folder});
+        selectedIds = [];
+    }
     readonly property var folders: shell.browserState.bookmark_folders || []
     readonly property var folderRecord: folders.find(f => f.id === currentFolder)
     Component.onCompleted: {
@@ -22,6 +42,8 @@ Rectangle {
     Connections {
         target: backend
         function onStateChanged() {
+            const existing = (backend.state.bookmarks || []).map(b => b.id);
+            panel.selectedIds = panel.selectedIds.filter(id => existing.includes(id));
             if (panel.currentFolder !== null && !(backend.state.bookmark_folders || []).some(f => f.id === panel.currentFolder))
                 panel.currentFolder = null;
         }
@@ -159,6 +181,7 @@ Rectangle {
         }
         TextField {
             id: filter
+            onTextChanged: panel.selectedIds = []
             objectName: "collectionSearch-" + panel.kind
             Accessible.name: qsTr("Search")
             implicitHeight: 34
@@ -176,6 +199,47 @@ Rectangle {
             placeholderText: qsTr("Search locally…")
             color: shell.ink
             selectByMouse: true
+        }
+        RowLayout {
+            visible: panel.kind === "bookmarks"
+            KyoAction {
+                text: panel.selecting ? qsTr("Done") : qsTr("Select")
+                dark: shell.dark
+                reducedMotion: shell.look.reduced_motion
+                onClicked: { panel.selecting = !panel.selecting; panel.selectedIds = []; }
+            }
+            KyoAction {
+                visible: panel.selecting
+                text: qsTr("Select all")
+                dark: shell.dark
+                reducedMotion: shell.look.reduced_motion
+                onClicked: panel.selectedIds = list.model.filter(b => !b.isFolder).map(b => b.id)
+            }
+            Text {
+                visible: panel.selecting
+                text: qsTr("%1 selected").arg(panel.selectedIds.length)
+                color: shell.muted
+                font.family: kyoFontFamily
+                font.pixelSize: 11
+                Layout.fillWidth: true
+            }
+            KyoAction {
+                visible: panel.selecting
+                enabled: panel.selectedIds.length > 0
+                text: qsTr("Move…")
+                dark: shell.dark
+                reducedMotion: shell.look.reduced_motion
+                onClicked: batchMoveMenu.popup()
+            }
+            KyoAction {
+                visible: panel.selecting
+                enabled: panel.selectedIds.length > 0
+                text: qsTr("Remove")
+                destructive: true
+                dark: shell.dark
+                reducedMotion: shell.look.reduced_motion
+                onClicked: { shell.send({type: "remove_bookmarks", ids: panel.selectedIds}); panel.selectedIds = []; }
+            }
         }
         ListView {
             id: list
@@ -222,7 +286,7 @@ Rectangle {
                 Accessible.name: modelData.title || modelData.url
                 background: Rectangle {
                     radius: 7
-                    color: entryRow.hovered || entryRow.visualFocus ? (shell.dark ? "#18ffffff" : "#0d000000") : "transparent"
+                    color: panel.selectedIds.includes(entryRow.modelData.id) ? (shell.dark ? "#304d7195" : "#204d7195") : entryRow.hovered || entryRow.visualFocus ? (shell.dark ? "#18ffffff" : "#0d000000") : "transparent"
                     Behavior on color { ColorAnimation { duration: shell.look.reduced_motion ? 0 : 100 } }
                 }
                 contentItem: RowLayout {
@@ -266,7 +330,12 @@ Rectangle {
                         }
                     }
                 }
-                onClicked: panel.openEntry(modelData)
+                onClicked: {
+                    if (panel.selecting && !modelData.isFolder)
+                        panel.toggleSelection(modelData.id);
+                    else
+                        panel.openEntry(modelData);
+                }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
                     onTapped: {
@@ -293,6 +362,13 @@ Rectangle {
                 font.family: kyoFontFamily
                 font.pixelSize: 12
             }
+        }
+        KyoAction {
+            text: qsTr("Undo bookmark removal")
+            visible: panel.kind === "bookmarks" && backend.canUndoBookmark
+            dark: shell.dark
+            reducedMotion: shell.look.reduced_motion
+            onClicked: shell.send({type: "restore_bookmark"})
         }
         RowLayout {
             visible: panel.kind === "bookmarks"
@@ -322,6 +398,23 @@ Rectangle {
             visible: panel.kind === "history"
             text: qsTr("Clear browsing history…")
             onClicked: confirm.open()
+        }
+    }
+    KyoMenu {
+        id: batchMoveMenu
+        dark: shell.dark
+        reducedMotion: shell.look.reduced_motion
+        KyoMenuItem {
+            text: qsTr("Bookmarks root")
+            onTriggered: panel.moveSelected(null)
+        }
+        Repeater {
+            model: panel.folders
+            delegate: KyoMenuItem {
+                required property var modelData
+                text: panel.folderPath(modelData.id)
+                onTriggered: panel.moveSelected(modelData.id)
+            }
         }
     }
     KyoMenu {
@@ -371,7 +464,7 @@ Rectangle {
                 delegate: KyoMenuItem {
                     required property var modelData
                     text: panel.folderPath(modelData.id)
-                    enabled: !panel.menuEntry.isFolder || panel.menuEntry.id !== modelData.id
+                    enabled: !panel.menuEntry.isFolder || panel.canMoveFolder(modelData.id)
                     onTriggered: shell.send(panel.menuEntry.isFolder ? {type: "move_bookmark_folder", id: panel.menuEntry.id, parent: modelData.id} : {type: "move_bookmark", id: panel.menuEntry.id, folder: modelData.id})
                 }
             }

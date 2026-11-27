@@ -28,14 +28,24 @@ ShellBackend::ShellBackend(QString binary, QString session, bool privateMode, QO
                 continue;
             }
             auto response = document.object().toVariantMap();
-            auto catalog = response.value("shortcut_catalog").toList();
-            bool catalogChanged = catalog != m_shortcutCatalog;
-            m_shortcutCatalog = catalog;
-            auto state = response.value("state").toMap();
-            if (m_state != state || catalogChanged) {
-                m_state = state;
-                emit stateChanged();
+            bool changed = false;
+            if (response.contains("can_undo_bookmark")) {
+                bool available = response.value("can_undo_bookmark").toBool();
+                changed = available != m_canUndoBookmark;
+                m_canUndoBookmark = available;
             }
+            if (response.contains("shortcut_catalog")) {
+                auto catalog = response.value("shortcut_catalog").toList();
+                changed = changed || catalog != m_shortcutCatalog;
+                m_shortcutCatalog = catalog;
+            }
+            if (response.contains("state")) {
+                auto state = response.value("state").toMap();
+                changed = changed || m_state != state;
+                m_state = state;
+            }
+            if (changed)
+                emit stateChanged();
             // Page metadata updates must not erase a query while the user types.
             if (response.value("query").toBool()) {
                 m_suggestions = response.value("suggestions").toList();
@@ -55,7 +65,7 @@ ShellBackend::ShellBackend(QString binary, QString session, bool privateMode, QO
     connect(&m_worker, &QProcess::readyReadStandardError, this, [this] { auto message = QString::fromUtf8(m_worker.readAllStandardError()); if (!message.trimmed().isEmpty()) fail(message.trimmed()); });
     connect(&m_worker, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) { if (code != 0 || status == QProcess::CrashExit) fail(tr("Kyo's state process stopped. Restart Kyo to continue.")); });
     m_worker.setProgram(binary);
-    QStringList args;
+    QStringList args { "--compact-queries" };
     if (privateMode)
         args << "--private";
     else if (!session.isEmpty())

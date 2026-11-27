@@ -1279,6 +1279,10 @@ void BrowserWindow::discard_tab(Tab& tab)
 
     uninitialize_tab(&tab);
     m_tabs_container->replace_tab(index, discarded_tab);
+#ifdef KYO_NATIVE_SHELL
+    if (m_kyo_adapter)
+        m_kyo_adapter->tabReplaced(tab, *discarded_tab);
+#endif
     initialize_tab(discarded_tab);
     tab_title_changed(index, discarded_tab->title());
     tab_favicon_changed(index, discarded_tab->favicon());

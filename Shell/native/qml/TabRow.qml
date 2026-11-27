@@ -9,6 +9,7 @@ Item {
     required property var shell
     objectName: "tabRow-" + tab.id
     readonly property var iconRevision: backend.icons[String(tab.id)] || 0
+    readonly property string selectionStyle: (shell.browserState.preferences || {}).selected_tab_glow || "full"
     property bool active: shell.browserState.active_tab === tab.id
     implicitHeight: shell.rowHeight
     HoverHandler { id: rowHover }
@@ -18,7 +19,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 9
-        color: row.active ? (shell.dark ? "#563a3c40" : "#bfffffff") : rowHover.hovered ? (shell.dark ? "#16ffffff" : "#0b000000") : "transparent"
+        color: row.active ? (shell.dark ? (row.selectionStyle === "off" ? "#183a3c40" : row.selectionStyle === "soft" ? "#303a3c40" : "#563a3c40") : row.selectionStyle === "off" ? "#30ffffff" : row.selectionStyle === "soft" ? "#70ffffff" : "#bfffffff") : rowHover.hovered ? (shell.dark ? "#16ffffff" : "#0b000000") : "transparent"
         Behavior on color {
             ColorAnimation {
                 duration: shell.look.reduced_motion ? 0 : 100
@@ -72,7 +73,7 @@ Item {
         Image {
             objectName: "tabIcon-" + row.tab.id
             source: row.iconRevision && !row.tab.loading ? "image://tab-icons/" + row.tab.id + "?v=" + row.iconRevision : "icons/" + (shell.dark ? "dark/" : "") + (row.tab.loading ? "rotate-cw" : "globe") + ".svg"
-            opacity: row.tab.sleeping ? 0.6 : 1
+            opacity: row.tab.sleeping && (shell.browserState.preferences || {}).fade_unloaded_tabs !== false ? 0.6 : 1
             sourceSize.width: 32
             sourceSize.height: 32
             Layout.preferredWidth: 16
@@ -83,10 +84,11 @@ Item {
         Text {
             textFormat: Text.PlainText
             text: row.tab.title || qsTr("New Tab")
-            color: shell.ink
-            opacity: row.tab.sleeping ? 0.6 : 1
+            color: shell.sidebarInk
+            opacity: row.tab.sleeping && (shell.browserState.preferences || {}).fade_unloaded_tabs !== false ? 0.6 : 1
             font.family: kyoFontFamily
             font.pixelSize: shell.fontSize
+            font.strikeout: row.tab.sleeping && !!(shell.browserState.preferences || {}).strike_sleeping_tabs
             elide: Text.ElideRight
             Layout.fillWidth: true
         }
@@ -126,6 +128,11 @@ Item {
             visible: row.tab.pinned
             height: visible ? implicitHeight : 0
             onTriggered: shell.send({type: "update_pinned_home", id: row.tab.id})
+        }
+        KyoMenuItem {
+            text: row.tab.sleeping ? qsTr("Wake tab") : qsTr("Put tab to sleep")
+            enabled: row.tab.sleeping || (!row.active && !row.tab.pinned && !row.tab.loading)
+            onTriggered: shell.send({type: row.tab.sleeping ? "select_tab" : "request_sleep", id: row.tab.id})
         }
         KyoMenuItem {
             text: qsTr("Duplicate tab")

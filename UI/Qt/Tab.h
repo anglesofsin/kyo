@@ -123,6 +123,7 @@ public:
     void find_next();
 
     void request_close();
+    bool has_pending_close() const { return m_already_requested_close; }
     void request_window_close_preflight(Function<void(bool)> on_complete);
     void cancel_window_close_preflight();
     Function<void()> prepare_for_window_close();

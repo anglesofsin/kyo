@@ -7,6 +7,7 @@
 #include "ShellView.h"
 #include "VaultBridge.h"
 #include <AK/String.h>
+#include <AK/Time.h>
 #include <AK/JsonValue.h>
 #include <LibURL/Parser.h>
 #include <LibURL/InternalURLs.h>
@@ -335,6 +336,12 @@ void KyoAdapter::attach(qulonglong id, Tab& t)
         if (settings && settings->property("category").toString() == "permissions") m_shell->backend().engineSettings({{"action","refresh"}});
     });
     connect(&t, &Tab::title_changed, this, [this, &t] { metadataChanged(t); });
+    connect(&t, &Tab::loaded, this, [this, &t, id] {
+        if (m_initialized && tab(id) == &t) {
+            m_shell->backend().command({ { "type", "engine_presence" }, { "id", QVariant::fromValue(id) }, { "sleeping", false } });
+            metadataChanged(t, true);
+        }
+    });
     connect(&t, &Tab::loading_changed, this, [this, &t] { metadataChanged(t, true); });
     connect(&t, &QObject::destroyed, this, [this, id, pointer = &t] {if(!m_tabs.value(id)||m_tabs.value(id).data()==pointer){m_tabs.remove(id);m_shell->setTabIcon(id,{});} });
 }
@@ -486,6 +493,9 @@ void KyoAdapter::flushMetadata()
 }
 void KyoAdapter::tabAdded(Tab& t)
 {
+    // A discarded page's replacement already owns its existing shell identity.
+    if (t.property("kyoId").toULongLong())
+        return;
     if (!m_initialized || m_applying)
         return;
     // Native links, shortcuts and popup requests must enter the same Rust model.
@@ -493,6 +503,15 @@ void KyoAdapter::tabAdded(Tab& t)
     auto url = QString::fromUtf8(bytes.characters(), static_cast<qsizetype>(bytes.length()));
     t.setProperty("kyoPending", true);
     m_shell->backend().command({ { "type", "new_tab" }, { "input", url.isEmpty() ? QString("about:newtab") : url } });
+}
+void KyoAdapter::tabReplaced(Tab& oldTab, Tab& replacement)
+{
+    auto id = oldTab.property("kyoId").toULongLong();
+    if (!id || !m_initialized)
+        return;
+    m_metadataUpdates.remove(id);
+    attach(id, replacement);
+    m_shell->backend().command({ { "type", "engine_presence" }, { "id", QVariant::fromValue(id) }, { "sleeping", !replacement.is_loaded() } });
 }
 void KyoAdapter::tabRemoved(Tab& t)
 {
@@ -637,12 +656,26 @@ void KyoAdapter::execute(QVariantMap const& effect)
         activate(id);
         if (auto* root = m_shell->quick().rootObject(); root && root->property("newTab").toBool())
             focusAddress();
+    } else if (type == "request_sleep") {
+        auto* current = tab(id);
+        if (!current || !current->is_loaded()) {
+            m_shell->backend().command({ { "type", "engine_presence" }, { "id", QVariant::fromValue(id) }, { "sleeping", true } });
+        } else {
+            auto reason = WebView::ViewImplementation::DiscardReason::Inactivity;
+            if (current->view().may_be_discarded(reason, Duration::from_seconds(0), MonotonicTime::now()))
+                current->view().request_discard(reason);
+            else
+                m_shell->backend().fail(tr("This page is busy or protected and cannot sleep yet."));
+        }
     } else if (type == "request_close") {
         m_applying = false;
-        if (auto* t = tab(id))
-            m_window.request_to_close_tab(m_window.tab_index(t));
-        else
+        if (auto* t = tab(id)) {
+            // A repeated shortcut must not turn a pending beforeunload decision into a forced close.
+            if (!t->has_pending_close())
+                m_window.request_to_close_tab(m_window.tab_index(t));
+        } else {
             m_shell->backend().command({ { "type", "close_tab" }, { "id", QVariant::fromValue(id) } });
+        }
     } else if (type == "close") {
         restoreSplit();
         m_shell->setTabIcon(id, {});

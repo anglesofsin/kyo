@@ -343,9 +343,30 @@ Rectangle {
                                 onActivated: settings.preference("new_tab_position", ["top", "bottom", "next"][currentIndex])
                             }
                         }
+                        RowLayout {
+                            visible: settings.category === "tabs"
+                            Layout.fillWidth: true
+                            SettingsTextField {
+                                id: startPage
+                                objectName: "newTabUrl"
+                                Layout.fillWidth: true
+                                dark: shell.dark
+                                placeholderText: settings.tr("Custom new-tab URL (empty for Kyo)")
+                                Accessible.name: placeholderText
+                                property string saved: shell.browserState.preferences.new_tab_url || ""
+                                Component.onCompleted: text = saved
+                                onSavedChanged: if (!activeFocus) text = saved
+                            }
+                            KyoAction {
+                                text: settings.tr("Save")
+                                dark: shell.dark
+                                reducedMotion: shell.look.reduced_motion
+                                onClicked: settings.preference("new_tab_url", startPage.text.trim())
+                            }
+                        }
                         PreferenceRow {
                             shell: settings.shell
-                            visible: settings.category === "Tabs & spaces"
+                            visible: settings.category === "tabs"
                             setting: "new_tab_opens"
                             label: qsTr("New tab opens")
                             choices: [qsTr("New tab page"), qsTr("Command bar")]
@@ -353,7 +374,7 @@ Rectangle {
                         }
                         PreferenceRow {
                             shell: settings.shell
-                            visible: settings.category === "Tabs & spaces"
+                            visible: settings.category === "tabs"
                             setting: "tab_switcher_order"
                             label: qsTr("Tab switcher order")
                             choices: [qsTr("Recently used"), qsTr("Tab order")]
@@ -361,7 +382,7 @@ Rectangle {
                         }
                         PreferenceRow {
                             shell: settings.shell
-                            visible: settings.category === "Privacy"
+                            visible: settings.category === "privacy"
                             setting: "history_suggestions"
                             label: qsTr("Include history in address suggestions")
                         }

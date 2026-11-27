@@ -143,6 +143,13 @@ pub struct Preferences {
     pub sleep_minutes: u32,
     pub clean_copied_links: bool,
     pub sidebar_visible: bool,
+    pub sidebar_side: String,
+    pub sidebar_text_size: String,
+    pub sidebar_text_contrast: String,
+    pub selected_tab_glow: String,
+    pub fade_unloaded_tabs: bool,
+    pub strike_sleeping_tabs: bool,
+    pub new_tab_button_position: String,
     pub tab_layout: String,
     pub new_tab_position: String,
     pub after_closing_tab: String,
@@ -151,12 +158,32 @@ pub struct Preferences {
     pub address_buttons_always: bool,
     pub history_suggestions: bool,
     pub new_tab_opens: String,
+    pub new_tab_url: String,
+    pub command_bar_placement: String,
     pub tab_switcher_order: String,
     pub bookmarks_bar: String,
     pub reader_font: String,
     pub reader_size: u8,
 }
 impl Preferences {
+    fn validate_start_page(&self) -> Result<(), String> {
+        if self.new_tab_url.is_empty() {
+            return Ok(());
+        }
+        if self.new_tab_url.len() > 16384 || self.new_tab_url.chars().any(char::is_control) {
+            return Err("Invalid new-tab URL".into());
+        }
+        let url = Url::parse(&self.new_tab_url).map_err(|_| "Enter a complete web address for new tabs")?;
+        if !["http", "https"].contains(&url.scheme())
+            || url.host_str().is_none()
+            || !url.username().is_empty()
+            || url.password().is_some()
+        {
+            return Err("New tabs require a web URL without embedded credentials".into());
+        }
+        Ok(())
+    }
+
     pub fn validate_accessibility(&self) -> Result<(), String> {
         if self.site_shortcut_priority.len() > 2048 {
             return Err("Too many shortcut site rules".into());
@@ -212,6 +239,13 @@ impl Default for Preferences {
             sleep_minutes: 30,
             clean_copied_links: true,
             sidebar_visible: true,
+            sidebar_side: "left".into(),
+            sidebar_text_size: "default".into(),
+            sidebar_text_contrast: "auto".into(),
+            selected_tab_glow: "full".into(),
+            fade_unloaded_tabs: true,
+            strike_sleeping_tabs: false,
+            new_tab_button_position: "bottom".into(),
             tab_layout: "vertical".into(),
             new_tab_position: "bottom".into(),
             after_closing_tab: "recent".into(),
@@ -220,6 +254,8 @@ impl Default for Preferences {
             address_buttons_always: false,
             history_suggestions: true,
             new_tab_opens: "page".into(),
+            new_tab_url: String::new(),
+            command_bar_placement: "center".into(),
             tab_switcher_order: "recent".into(),
             bookmarks_bar: "never".into(),
             reader_font: "serif".into(),
@@ -309,6 +345,8 @@ pub struct State {
     pub closed: Vec<Tab>,
     pub bookmarks: Vec<Bookmark>,
     pub bookmark_folders: Vec<BookmarkFolder>,
+    #[serde(skip)]
+    pub deleted_bookmarks: Vec<Bookmark>,
     pub history: Vec<Visit>,
     pub preferences: Preferences,
     pub split: Vec<Id>,
@@ -346,6 +384,7 @@ impl Default for State {
             closed: vec![],
             bookmarks: vec![],
             bookmark_folders: vec![],
+            deleted_bookmarks: vec![],
             history: vec![],
             preferences: Preferences::default(),
             split: vec![],
@@ -372,6 +411,13 @@ pub enum Command {
     },
     RequestClose {
         id: Id,
+    },
+    RequestSleep {
+        id: Id,
+    },
+    EnginePresence {
+        id: Id,
+        sleeping: bool,
     },
     CloseTab {
         id: Id,
@@ -449,6 +495,7 @@ pub enum Command {
     },
     Bookmark,
     BookmarkAllTabs,
+    RestoreBookmark,
     BookmarkToFolder {
         #[serde(default)]
         folder: Option<Id>,
@@ -482,6 +529,14 @@ pub enum Command {
         id: Id,
         #[serde(default)]
         folder: Option<Id>,
+    },
+    MoveBookmarks {
+        ids: Vec<Id>,
+        #[serde(default)]
+        folder: Option<Id>,
+    },
+    RemoveBookmarks {
+        ids: Vec<Id>,
     },
     ImportBookmarkTree {
         folders: Vec<BookmarkFolder>,
@@ -559,6 +614,7 @@ pub enum Command {
 pub struct Response {
     pub state: State,
     pub shortcut_catalog: Vec<Value>,
+    pub can_undo_bookmark: bool,
     pub effects: Vec<Value>,
     pub suggestions: Vec<Value>,
     pub query: bool,
@@ -823,6 +879,46 @@ impl State {
         }
         Ok(())
     }
+    /// Immutable bounded local lookup; the compact worker path never clones session state.
+    pub fn query(&self, text: &str) -> Vec<Value> {
+        let mut suggestions = Vec::with_capacity(12);
+        if text.len() > 16384 {
+            return suggestions;
+        }
+        if let Some(value) = calculator::calculate(text) {
+            suggestions.push(
+                json!({"kind":"calculation", "title":format!("{text} = {value}"), "url":"Copy result", "value":value}),
+            );
+        }
+        let query = text.to_lowercase();
+        for tab in &self.tabs {
+            if suggestions.len() == 12 {
+                return suggestions;
+            }
+            if tab.title.to_lowercase().contains(&query) || tab.url.to_lowercase().contains(&query) {
+                suggestions.push(json!({"kind":"tab", "id":tab.id, "title":tab.title, "url":tab.url}));
+            }
+        }
+        for bookmark in &self.bookmarks {
+            if suggestions.len() == 12 {
+                return suggestions;
+            }
+            if bookmark.title.to_lowercase().contains(&query) || bookmark.url.to_lowercase().contains(&query) {
+                suggestions.push(json!({"kind":"bookmark", "title":bookmark.title, "url":bookmark.url}));
+            }
+        }
+        if self.preferences.history_suggestions {
+            for visit in &self.history {
+                if suggestions.len() == 12 {
+                    return suggestions;
+                }
+                if visit.title.to_lowercase().contains(&query) || visit.url.to_lowercase().contains(&query) {
+                    suggestions.push(json!({"kind":"history", "title":visit.title, "url":visit.url}));
+                }
+            }
+        }
+        suggestions
+    }
     /// Commands are transactional: malformed or stale actions never partially mutate state.
     pub fn dispatch(&mut self, command: Command, now: u64) -> Response {
         let query = matches!(command, Command::Query { .. });
@@ -834,6 +930,7 @@ impl State {
             *self = candidate;
         }
         Response {
+            can_undo_bookmark: !self.deleted_bookmarks.is_empty(),
             shortcut_catalog: shortcuts::catalog(&self.preferences.custom_bindings),
             state: self.clone(),
             effects: if result.is_ok() { effects } else { vec![] },
@@ -850,7 +947,18 @@ impl State {
         suggestions: &mut Vec<Value>,
     ) -> Result<(), String> {
         match command {
-            Command::NewTab { input } => self.open(self.preferences.resolve(&input)?, now, effects)?,
+            Command::NewTab { input } => {
+                let input = if input.trim().is_empty()
+                    && self.preferences.new_tab_opens == "page"
+                    && !self.preferences.new_tab_url.is_empty()
+                {
+                    &self.preferences.new_tab_url
+                } else {
+                    &input
+                };
+                let url = self.preferences.resolve(input)?;
+                self.open(url, now, effects)?;
+            }
             Command::OpenBackground { input } => {
                 let url = self.preferences.resolve(&input)?;
                 if url == NEW_TAB {
@@ -883,6 +991,24 @@ impl State {
                         tab.url == NEW_TAB && self.tabs.iter().filter(|other| other.space == tab.space).count() == 1;
                     if !only_blank {
                         effects.push(json!({"type":"request_close", "id":id}));
+                    }
+                }
+            }
+            Command::RequestSleep { id } => {
+                if let Some(tab) = self.tabs.iter().find(|t| t.id == id) {
+                    if id == self.active_tab || tab.pinned || tab.loading || self.split.contains(&id) {
+                        return Err("Only inactive, unpinned pages can sleep".into());
+                    }
+                    if !tab.sleeping {
+                        effects.push(json!({"type":"request_sleep", "id":id}));
+                    }
+                }
+            }
+            Command::EnginePresence { id, sleeping } => {
+                if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) {
+                    tab.sleeping = sleeping;
+                    if sleeping {
+                        tab.loading = false;
                     }
                 }
             }
@@ -1110,6 +1236,13 @@ impl State {
                     || !["never", "newTab", "always"].contains(&preferences.bookmarks_bar.as_str())
                     || !["serif", "sans"].contains(&preferences.reader_font.as_str())
                     || ![16, 18, 20, 23, 26].contains(&preferences.reader_size)
+                    || !["left", "right"].contains(&preferences.sidebar_side.as_str())
+                    || !["top", "bottom"].contains(&preferences.new_tab_button_position.as_str())
+                    || preferences.validate_start_page().is_err()
+                    || !["center", "field"].contains(&preferences.command_bar_placement.as_str())
+                    || !["default", "large", "larger"].contains(&preferences.sidebar_text_size.as_str())
+                    || !["auto", "standard", "high"].contains(&preferences.sidebar_text_contrast.as_str())
+                    || !["full", "soft", "off"].contains(&preferences.selected_tab_glow.as_str())
                     || preferences.sleep_minutes > 1440
                 {
                     return Err("Invalid preference".into());
@@ -1140,6 +1273,8 @@ impl State {
             | Command::MoveBookmarkFolder { .. }
             | Command::DeleteBookmarkFolder { .. }
             | Command::MoveBookmark { .. }
+            | Command::MoveBookmarks { .. }
+            | Command::RemoveBookmarks { .. }
             | Command::ImportBookmarkTree { .. }) => self.apply_collection(collection)?,
             Command::BookmarkAllTabs => {
                 let pages: Vec<_> = self
@@ -1240,7 +1375,28 @@ impl State {
                     }
                 }
             }
-            Command::RemoveBookmark { id } => self.bookmarks.retain(|b| b.id != id),
+            Command::RemoveBookmark { id } => {
+                if let Some(index) = self.bookmarks.iter().position(|b| b.id == id) {
+                    self.deleted_bookmarks.push(self.bookmarks.remove(index));
+                    if self.deleted_bookmarks.len() > 100 {
+                        self.deleted_bookmarks.remove(0);
+                    }
+                }
+            }
+            Command::RestoreBookmark => {
+                if let Some(mut bookmark) = self.deleted_bookmarks.pop() {
+                    if self.bookmarks.len() >= 10000 {
+                        return Err("Bookmark limit reached".into());
+                    }
+                    if bookmark
+                        .folder
+                        .is_some_and(|id| !self.bookmark_folders.iter().any(|f| f.id == id))
+                    {
+                        bookmark.folder = None;
+                    }
+                    self.bookmarks.push(bookmark);
+                }
+            }
             Command::UpdateBookmark { id, title, url } => {
                 let url = self.preferences.resolve(&url)?;
                 if url.starts_with("about:") {
@@ -1342,31 +1498,7 @@ impl State {
                     self.history.truncate(10000);
                 }
             }
-            Command::Query { text } => {
-                if let Some(value) = calculator::calculate(&text) {
-                    suggestions.push(json!({"kind":"calculation", "title":format!("{text} = {value}"), "url":"Copy result", "value":value}));
-                }
-                let q = text.to_lowercase();
-                for t in &self.tabs {
-                    if t.title.to_lowercase().contains(&q) || t.url.to_lowercase().contains(&q) {
-                        suggestions.push(json!({"kind":"tab", "id":t.id, "title":t.title, "url":t.url}));
-                    }
-                }
-                for b in &self.bookmarks {
-                    if b.title.to_lowercase().contains(&q) || b.url.to_lowercase().contains(&q) {
-                        suggestions.push(json!({"kind":"bookmark", "title":b.title, "url":b.url}));
-                    }
-                }
-                for h in self.history.iter().filter(|_| self.preferences.history_suggestions) {
-                    if suggestions.len() >= 12 {
-                        break;
-                    }
-                    if h.title.to_lowercase().contains(&q) || h.url.to_lowercase().contains(&q) {
-                        suggestions.push(json!({"kind":"history", "title":h.title, "url":h.url}));
-                    }
-                }
-                suggestions.truncate(12);
-            }
+            Command::Query { text } => *suggestions = self.query(&text),
             Command::CopyValue { text } => {
                 if text.len() > 128 || text.chars().any(char::is_control) {
                     return Err("Invalid clipboard value".into());
@@ -1561,6 +1693,13 @@ impl State {
             || !["never", "newTab", "always"].contains(&self.preferences.bookmarks_bar.as_str())
             || !["serif", "sans"].contains(&self.preferences.reader_font.as_str())
             || ![16, 18, 20, 23, 26].contains(&self.preferences.reader_size)
+            || !["left", "right"].contains(&self.preferences.sidebar_side.as_str())
+            || !["top", "bottom"].contains(&self.preferences.new_tab_button_position.as_str())
+            || self.preferences.validate_start_page().is_err()
+            || !["center", "field"].contains(&self.preferences.command_bar_placement.as_str())
+            || !["default", "large", "larger"].contains(&self.preferences.sidebar_text_size.as_str())
+            || !["auto", "standard", "high"].contains(&self.preferences.sidebar_text_contrast.as_str())
+            || !["full", "soft", "off"].contains(&self.preferences.selected_tab_glow.as_str())
             || self.preferences.sleep_minutes > 1440
         {
             return Err("Invalid persisted preferences".into());
@@ -2691,5 +2830,87 @@ mod custom_search_tests {
             ..Preferences::default()
         };
         assert!(prefs.resolve("@docs javascript:alert(1)").is_err());
+    }
+}
+
+#[cfg(test)]
+mod deferred_tab_presence_tests {
+    use super::*;
+    #[test]
+    fn sleep_request_keeps_record_until_native_presence_acknowledges() {
+        let mut state = State::default();
+        state.dispatch(
+            Command::NewTab {
+                input: "https://background.example/".into(),
+            },
+            1,
+        );
+        let background = state.active_tab;
+        state.dispatch(Command::SelectTab { id: 2 }, 2);
+        let response = state.dispatch(Command::RequestSleep { id: background }, 3);
+        assert_eq!(response.effects[0]["type"], "request_sleep");
+        assert!(!state.tabs.iter().find(|t| t.id == background).unwrap().sleeping);
+        state.dispatch(
+            Command::EnginePresence {
+                id: background,
+                sleeping: true,
+            },
+            4,
+        );
+        assert_eq!(state.tabs.len(), 2);
+        assert!(state.tabs.iter().find(|t| t.id == background).unwrap().sleeping);
+        state.dispatch(Command::SelectTab { id: background }, 5);
+        assert!(!state.tabs.iter().find(|t| t.id == background).unwrap().sleeping);
+    }
+    #[test]
+    fn active_sleep_is_refused_and_late_presence_does_not_recreate_a_tab() {
+        let mut state = State::default();
+        assert!(state.dispatch(Command::RequestSleep { id: 2 }, 0).error.is_some());
+        let count = state.tabs.len();
+        assert!(
+            state
+                .dispatch(
+                    Command::EnginePresence {
+                        id: 999,
+                        sleeping: true
+                    },
+                    1
+                )
+                .error
+                .is_none()
+        );
+        assert_eq!(state.tabs.len(), count);
+    }
+    #[test]
+    fn batch_bookmark_changes_reject_stale_selection_without_partial_changes() {
+        let mut state = State::default();
+        state.dispatch(
+            Command::Navigate {
+                input: "https://example.org/".into(),
+            },
+            1,
+        );
+        state.dispatch(Command::Bookmark, 2);
+        let id = state.bookmarks[0].id;
+        let failed = state.dispatch(Command::RemoveBookmarks { ids: vec![id, 999] }, 3);
+        assert!(failed.error.is_some());
+        assert_eq!(state.bookmarks.len(), 1);
+        assert!(!failed.can_undo_bookmark);
+        let failed = state.dispatch(
+            Command::MoveBookmarks {
+                ids: vec![id],
+                folder: Some(999),
+            },
+            4,
+        );
+        assert!(failed.error.is_some());
+        assert_eq!(state.bookmarks[0].folder, None);
+        let removed = state.dispatch(Command::RemoveBookmarks { ids: vec![id, id] }, 5);
+        assert!(removed.error.is_none());
+        assert!(removed.can_undo_bookmark);
+        assert!(state.bookmarks.is_empty());
+        state.dispatch(Command::RestoreBookmark, 6);
+        assert_eq!(state.bookmarks.len(), 1);
+        assert_eq!(state.bookmarks[0].id, id);
     }
 }

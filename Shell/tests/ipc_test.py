@@ -21,10 +21,12 @@ class CoreIPC(unittest.TestCase):
                 process.communicate(timeout=5)
         self.directory.cleanup()
 
-    def start(self, private=False):
+    def start(self, private=False, compact=False):
         args = [BINARY, "--session", str(self.path)]
         if private:
             args.append("--private")
+        if compact:
+            args.append("--compact-queries")
         process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.processes.append(process)
         return process
@@ -36,6 +38,21 @@ class CoreIPC(unittest.TestCase):
         process.stdin.write(json.dumps(command) + "\n")
         process.stdin.flush()
         return self.read(process)
+
+    def test_compact_queries_preserve_state_and_legacy_protocol(self):
+        process = self.start(compact=True)
+        initial = self.read(process)
+        query = self.send(process, {"type": "query", "text": "New"})
+        self.assertTrue(query["query"])
+        self.assertNotIn("state", query)
+        self.assertNotIn("shortcut_catalog", query)
+        self.assertTrue(query["suggestions"])
+        response = self.send(process, {"type": "select_tab", "id": initial["state"]["active_tab"]})
+        self.assertEqual([(t["id"], t["url"]) for t in response["state"]["tabs"]], [(t["id"], t["url"]) for t in initial["state"]["tabs"]])
+        process.communicate(timeout=5)
+        legacy = self.start()
+        self.read(legacy)
+        self.assertIn("state", self.send(legacy, {"type": "query", "text": "New"}))
 
     def test_restart_restores_spaces_tabs_and_appearance(self):
         first = self.start()

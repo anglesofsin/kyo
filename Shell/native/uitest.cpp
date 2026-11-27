@@ -28,6 +28,28 @@ static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 class ShellTest : public QObject {
     Q_OBJECT
 private slots:
+    void rightSidebarAndTopNewTabReserveViewport()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        auto prefs = shell.backend().state().value("preferences").toMap();
+        prefs["sidebar_side"] = "right";
+        prefs["new_tab_button_position"] = "top";
+        shell.backend().command({ { "type", "preferences" }, { "preferences", prefs } });
+        auto* root = shell.quick().rootObject();
+        QTRY_VERIFY(root->property("sidebarOnRight").toBool());
+        QCOMPARE(root->property("pageX").toInt(), 6);
+        QCOMPARE(root->property("sidebarX").toInt(), 1200 - root->property("sidebarWidth").toInt());
+        QQuickItem* button = nullptr;
+        QTRY_VERIFY((button = findVisualItem(root, "newTabButton")));
+        QVERIFY(button->mapToScene(QPointF(0, 0)).x() > 900);
+        QVERIFY(button->isVisible());
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, button->mapToScene(QPointF(40, 14)).toPoint());
+        QTRY_COMPARE(shell.backend().state().value("tabs").toList().size(), 1);
+        QVERIFY(shell.backend().error().isEmpty());
+    }
     void bookmarkFoldersAndBarFollowPersistedState()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);

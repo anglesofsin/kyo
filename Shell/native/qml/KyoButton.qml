@@ -8,6 +8,7 @@ Button {
     property bool dark: false
     property bool reducedMotion: false
     property bool selected: false
+    property bool mirrored: false
     property bool hintEnabled: ["▥", "♪", "home", "briefcase", "book", "coffee", "globe", "circle"].includes(symbol)
     property color ink: dark ? "#e4e1e4" : "#484448"
     property int size: 30
@@ -59,6 +60,7 @@ Button {
         height: control.renderedGlyphSize
         sourceSize.width: Math.round(control.renderedGlyphSize * 2)
         sourceSize.height: Math.round(control.renderedGlyphSize * 2)
+        mirror: control.mirrored
         visible: control.iconName.length > 0
         source: control.iconName ? "icons/" + (control.dark ? "dark/" : "") + control.iconName + ".png" : ""
         opacity: control.enabled ? 1 : 0.35

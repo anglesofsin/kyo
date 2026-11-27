@@ -77,6 +77,18 @@ impl State {
             .collect())
     }
 
+    fn selected_bookmarks(&self, ids: Vec<Id>) -> Result<HashSet<Id>, String> {
+        if ids.len() > 10000 {
+            return Err("Bookmark selection exceeds collection limits".into());
+        }
+        let ids: HashSet<_> = ids.into_iter().collect();
+        let existing: HashSet<_> = self.bookmarks.iter().map(|b| b.id).collect();
+        if !ids.is_subset(&existing) {
+            return Err("A selected bookmark no longer exists".into());
+        }
+        Ok(ids)
+    }
+
     pub(crate) fn apply_collection(&mut self, command: Command) -> Result<(), String> {
         match command {
             Command::BookmarkToFolder { folder } => {
@@ -158,6 +170,28 @@ impl State {
                     .find(|b| b.id == id)
                     .ok_or("Bookmark no longer exists")?
                     .folder = folder;
+            }
+            Command::MoveBookmarks { ids, folder } => {
+                let ids = self.selected_bookmarks(ids)?;
+                for bookmark in &mut self.bookmarks {
+                    if ids.contains(&bookmark.id) {
+                        bookmark.folder = folder;
+                    }
+                }
+            }
+            Command::RemoveBookmarks { ids } => {
+                let ids = self.selected_bookmarks(ids)?;
+                let mut remaining = Vec::with_capacity(self.bookmarks.len());
+                for bookmark in self.bookmarks.drain(..) {
+                    if ids.contains(&bookmark.id) {
+                        self.deleted_bookmarks.push(bookmark);
+                    } else {
+                        remaining.push(bookmark);
+                    }
+                }
+                self.bookmarks = remaining;
+                let excess = self.deleted_bookmarks.len().saturating_sub(100);
+                self.deleted_bookmarks.drain(..excess);
             }
             Command::ImportBookmarkTree { folders, entries } => {
                 if folders.len() + self.bookmark_folders.len() > 512 || entries.len() + self.bookmarks.len() > 10000 {
@@ -269,6 +303,27 @@ pub(crate) fn parse_html(html: &str) -> Result<(Vec<BookmarkFolder>, Vec<Bookmar
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn removed_bookmarks_can_be_restored_but_undo_is_not_persisted() {
+        let mut state = State::default();
+        state.dispatch(
+            Command::Navigate {
+                input: "https://undo.example/".into(),
+            },
+            0,
+        );
+        state.dispatch(Command::Bookmark, 0);
+        let id = state.bookmarks[0].id;
+        let response = state.dispatch(Command::RemoveBookmark { id }, 0);
+        assert!(response.can_undo_bookmark);
+        assert!(state.bookmarks.is_empty());
+        let saved = serde_json::to_string(&state).unwrap();
+        assert!(!saved.contains("deleted_bookmarks"));
+        state.dispatch(Command::RestoreBookmark, 0);
+        assert_eq!(state.bookmarks[0].id, id);
+        assert!(state.validate().is_ok());
+    }
+
     #[test]
     fn html_preserves_nested_folders_and_ignores_active_content() {
         let html = r#"<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p><DT><H3>Work</H3><DL><p><DT><A HREF="https://example.com/">One</A><DT><H3>Nested</H3><DL><p><DT><A HREF="https://example.org/?a=1&amp;b=2">Two &amp; tools</A><DT><A HREF="javascript:alert(1)">Skip</A></DL><p></DL><p></DL><script>throw Error('never execute')</script>"#;

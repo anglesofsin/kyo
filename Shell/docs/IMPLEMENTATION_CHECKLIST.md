@@ -23,12 +23,31 @@ implementation pass is complete. Do not describe source additions below as teste
 - Downloads: browser-chrome model backed by Ladybird RemoteDownloads, throttled
   updates, session/private checks, string IDs, progress, pause/resume/cancel,
   open/reveal and pruning finished entries. No arbitrary path execution bridge.
+- Sidebar left/right with mirrored material sampling, viewport/drag/resize geometry,
+  left-positioned window controls and narrow-toolbar fallback. New-tab button can
+  be placed above or below the tab list using one shared component.
+- Custom new-tab URL with web-only validation; command-bar placement at the
+  address field or centered, with bounded positioning in compact windows.
+- Sidebar text sizing/contrast, active-tab highlight intensity, unloaded-tab fade
+  and sleeping-tab strike-through, preserving the existing default appearance.
+- Local suggestions opt into compact responses: no session clone, state snapshot,
+  shortcut catalog or persistence for each keystroke; legacy clients keep the
+  original reply format. The chrome preserves omitted state/catalog fields.
+- Bookmark undo is bounded to memory and excluded from sessions/backups.
+- Explicit bookmark selection with select-all, transactional batch move/removal,
+  stale-selection rejection and folder move menus that disable descendant targets.
+- Explicit identity handoff when Ladybird replaces a discarded Qt tab. Presence
+  acknowledgements preserve the Rust ID; manual sleep uses the engine's discard
+  blockers and waits for acknowledgement, rather than deleting a tab.
+- Repeated shell close requests no longer escalate an outstanding native
+  beforeunload decision into a forced close. Native confirmation/cancellation
+  still determines removal; final dialog/cancellation tests remain required.
 - New Rust/Qt regression cases and an isolated reader integration test are written
   but have NOT been run against these additions.
 
 ## Remaining implementation work
 
-- Bookmark drag/drop, undo and selection/batch operations; broader import sources.
+- Bookmark drag/drop and broader import sources; whole-batch undo improvements.
 - Peek and compact-window lifecycle/adoption, link routing policies (Air Traffic).
 - Opener-aware tab families; multiselect and moves between windows.
 - Nested tab groups, group looks and complete split composition persistence.

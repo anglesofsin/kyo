@@ -20,6 +20,7 @@ public:
     ~KyoAdapter() override;
     void tabAdded(Tab&);
     void tabRemoved(Tab&);
+    void tabReplaced(Tab&, Tab&);
     void tabSelected(Tab&);
     void metadataChanged(Tab&, bool immediate = false);
     void showCommandBar();

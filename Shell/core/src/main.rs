@@ -67,6 +67,7 @@ fn save(path: &Path, state: &State) -> Result<(), Box<dyn std::error::Error>> {
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let private = args.iter().any(|a| a == "--private");
+    let compact_queries = args.iter().any(|a| a == "--compact-queries");
     let session: Option<PathBuf> = args
         .iter()
         .position(|a| a == "--session")
@@ -129,6 +130,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         &mut stdout,
         &Response {
             state: state.clone(),
+            can_undo_bookmark: !state.deleted_bookmarks.is_empty(),
             shortcut_catalog: kyo_core::shortcuts::catalog(&state.preferences.custom_bindings),
             effects: vec![],
             suggestions: vec![],
@@ -152,16 +154,31 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
         let parsed = serde_json::from_slice::<Command>(&line);
         let mut response = match parsed {
+            Ok(Command::Query { text }) if compact_queries => {
+                serde_json::to_writer(
+                    &mut stdout,
+                    &serde_json::json!({
+                        "query": true,
+                        "suggestions": state.query(&text),
+                        "effects": [],
+                        "error": null,
+                    }),
+                )?;
+                writeln!(stdout)?;
+                stdout.flush()?;
+                continue;
+            }
             Ok(command) => {
                 let persist = match &command {
                     Command::Query { .. }
                     | Command::RequestClose { .. }
+                    | Command::RequestSleep { .. }
                     | Command::Native { .. }
                     | Command::CopyValue { .. }
                     | Command::CopyLink { .. } => false,
-                    Command::CloseTab { id } | Command::EngineUpdate { id, .. } => {
-                        state.tabs.iter().any(|tab| tab.id == *id)
-                    }
+                    Command::CloseTab { id }
+                    | Command::EngineUpdate { id, .. }
+                    | Command::EnginePresence { id, .. } => state.tabs.iter().any(|tab| tab.id == *id),
                     _ => true,
                 };
                 let mut response = state.dispatch(command, now);
@@ -177,6 +194,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             Err(error) => Response {
                 state: state.clone(),
+                can_undo_bookmark: !state.deleted_bookmarks.is_empty(),
                 shortcut_catalog: kyo_core::shortcuts::catalog(&state.preferences.custom_bindings),
                 effects: vec![],
                 suggestions: vec![],

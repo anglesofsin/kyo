@@ -63,6 +63,7 @@ pub fn restore(state: &mut State, input: &str) -> Result<(), String> {
         }
     }
     let mut candidate = state.clone();
+    candidate.deleted_bookmarks.clear();
     candidate.preferences = backup.preferences;
     let mut spaces = backup.spaces;
     let mut remap = std::collections::HashMap::new();

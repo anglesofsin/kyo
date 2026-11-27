@@ -10,6 +10,7 @@ class ShellBackend final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap state READ state NOTIFY stateChanged)
     Q_PROPERTY(QVariantList downloads READ downloads NOTIFY downloadsChanged)
+    Q_PROPERTY(bool canUndoBookmark READ canUndoBookmark NOTIFY stateChanged)
     Q_PROPERTY(QString buildInfo READ buildInfo CONSTANT)
     Q_PROPERTY(QVariantList shortcutCatalog READ shortcutCatalog NOTIFY stateChanged)
     Q_PROPERTY(bool shortcutRecording MEMBER m_shortcutRecording NOTIFY shortcutRecordingChanged)
@@ -30,6 +31,7 @@ public:
     QString buildInfo() const;
     QVariantMap state() const { return m_state; }
     QVariantList downloads() const { return m_downloads; }
+    bool canUndoBookmark() const { return m_canUndoBookmark; }
     void setDownloads(QVariantList const& value) { if (m_downloads != value) { m_downloads = value; emit downloadsChanged(); } }
     Q_INVOKABLE void downloadCommand(QString const& action, QString const& id = {}) { emit downloadRequested(action, id); }
     QVariantMap icons() const { return m_icons; }
@@ -82,6 +84,7 @@ private:
     QByteArray m_buffer;
     QVariantMap m_state;
     QVariantList m_downloads;
+    bool m_canUndoBookmark { false };
     QVariantMap m_engineState;
     QVariantMap m_icons;
     qulonglong m_iconRevision { 0 };

@@ -124,6 +124,58 @@ Rectangle {
                     choices: ["16", "18", "20", "23", "26"]
                     values: [16, 18, 20, 23, 26]
                 }
+                PreferenceRow {
+                    shell: panel.shell
+                    setting: "sidebar_side"
+                    label: panel.tr("Sidebar side")
+                    choices: [panel.tr("Left"), panel.tr("Right")]
+                    values: ["left", "right"]
+                }
+                PreferenceRow {
+                    shell: panel.shell
+                    setting: "new_tab_button_position"
+                    label: panel.tr("New tab button position")
+                    choices: [panel.tr("Top"), panel.tr("Bottom")]
+                    values: ["top", "bottom"]
+                }
+                PreferenceRow {
+                    shell: panel.shell
+                    setting: "command_bar_placement"
+                    label: panel.tr("Command bar position")
+                    choices: [panel.tr("Centered"), panel.tr("At the address field")]
+                    values: ["center", "field"]
+                }
+                PreferenceRow {
+                    shell: panel.shell
+                    setting: "sidebar_text_size"
+                    label: panel.tr("Sidebar text size")
+                    choices: [panel.tr("Default"), panel.tr("Large"), panel.tr("Larger")]
+                    values: ["default", "large", "larger"]
+                }
+                PreferenceRow {
+                    shell: panel.shell
+                    setting: "sidebar_text_contrast"
+                    label: panel.tr("Sidebar text contrast")
+                    choices: [panel.tr("Automatic"), panel.tr("Standard"), panel.tr("High")]
+                    values: ["auto", "standard", "high"]
+                }
+                PreferenceRow {
+                    shell: panel.shell
+                    setting: "selected_tab_glow"
+                    label: panel.tr("Active tab highlight")
+                    choices: [panel.tr("Full"), panel.tr("Soft"), panel.tr("Off")]
+                    values: ["full", "soft", "off"]
+                }
+                PreferenceRow {
+                    shell: panel.shell
+                    setting: "fade_unloaded_tabs"
+                    label: panel.tr("Fade unloaded tabs")
+                }
+                PreferenceRow {
+                    shell: panel.shell
+                    setting: "strike_sleeping_tabs"
+                    label: panel.tr("Strike through sleeping tabs")
+                }
                 ThemePreview {
                     shell: panel.shell
                     Layout.fillWidth: true

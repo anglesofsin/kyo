@@ -7,6 +7,10 @@ Item {
     id: sidebar
     required property var shell
     readonly property bool hasPins: shell.visibleTabs.some(tab => tab.pinned)
+    Component {
+        id: newTabAction
+        NewTabAction { shell: sidebar.shell }
+    }
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 6
@@ -18,6 +22,7 @@ Item {
             Layout.leftMargin: 12
             Layout.rightMargin: 1
             WindowControls {
+                visible: !shell.sidebarOnRight
                 shell: sidebar.shell
             }
             Item {
@@ -27,6 +32,7 @@ Item {
             KyoButton {
                 reducedMotion: shell.look.reduced_motion
                 symbol: "◧"
+                mirrored: shell.sidebarOnRight
                 text: qsTr("Toggle sidebar")
                 dark: shell.dark
                 visible: shell.look.toolbar_in_sidebar
@@ -69,9 +75,9 @@ Item {
             contentItem: Text {
                 textFormat: Text.PlainText
                 text: shell.newTab ? qsTr("Search or enter address") : shell.displayAddress
-                color: shell.ink
+                color: shell.sidebarInk
                 font.family: kyoFontFamily
-                font.pixelSize: 13
+                font.pixelSize: shell.fontSize
                 font.weight: Font.Medium
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
@@ -112,7 +118,7 @@ Item {
                             visible: !backend.icons[String(modelData.id)]
                             textFormat: Text.PlainText
                             text: modelData.title.slice(0, 1).toUpperCase()
-                            color: shell.ink
+                            color: shell.sidebarInk
                             font.family: kyoFontFamily
                             font.pixelSize: 16
                             font.weight: Font.DemiBold
@@ -142,6 +148,12 @@ Item {
                     })
                 }
             }
+        }
+        Loader {
+            Layout.fillWidth: true
+            Layout.preferredHeight: active ? shell.rowHeight : 0
+            active: !!shell.browserState.preferences && shell.browserState.preferences.new_tab_button_position === "top"
+            sourceComponent: newTabAction
         }
         ScrollView {
             Layout.fillWidth: true
@@ -188,7 +200,7 @@ Item {
                                 Text {
                                     textFormat: Text.PlainText
                                     text: folder.modelData.name
-                                    color: shell.muted
+                                    color: shell.sidebarMuted
                                     font.family: kyoFontFamily
                                     font.pixelSize: shell.fontSize
                                     Layout.fillWidth: true
@@ -245,43 +257,11 @@ Item {
                         shell: sidebar.shell
                     }
                 }
-                Button {
-                    id: newTabButton
+                Loader {
                     width: parent.width
-                    implicitHeight: shell.rowHeight
-                    objectName: "newTabButton"
-                    text: qsTr("New tab")
-                    leftPadding: 9
-                    rightPadding: 6
-                    topPadding: 0
-                    bottomPadding: 0
-                    contentItem: RowLayout {
-                        spacing: 5
-                        Image {
-                            source: "icons/" + (shell.dark ? "dark/" : "") + "plus.svg"
-                            Layout.preferredWidth: 16
-                            Layout.preferredHeight: 16
-                            sourceSize.width: 32
-                            sourceSize.height: 32
-                            Accessible.ignored: true
-                        }
-                        Text {
-                            textFormat: Text.PlainText
-                            text: newTabButton.text
-                            color: shell.muted
-                            font.family: kyoFontFamily
-                            font.pixelSize: shell.fontSize
-                            Layout.fillWidth: true
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
-                    background: Rectangle {
-                        radius: 8
-                        color: parent.hovered ? "#10000000" : "transparent"
-                    }
-                    onClicked: shell.send({
-                        type: "new_tab"
-                    })
+                    height: active ? shell.rowHeight : 0
+                    active: !shell.browserState.preferences || (shell.browserState.preferences.new_tab_button_position || "bottom") !== "top"
+                    sourceComponent: newTabAction
                 }
             }
         }
@@ -300,7 +280,7 @@ Item {
                     id: currentValue
                 })
                 font.family: kyoFontFamily
-                font.pixelSize: 12
+                font.pixelSize: Math.max(11, shell.fontSize - 1)
                 font.weight: Font.DemiBold
                 background: Rectangle {
                     color: "transparent"
@@ -309,7 +289,7 @@ Item {
                 contentItem: Text {
                     textFormat: Text.PlainText
                     text: spaces.displayText
-                    color: shell.ink
+                    color: shell.sidebarInk
                     verticalAlignment: Text.AlignVCenter
                     leftPadding: 5
                     font: spaces.font
