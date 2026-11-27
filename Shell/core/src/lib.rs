@@ -122,6 +122,7 @@ pub struct Preferences {
     pub clean_copied_links: bool,
     pub sidebar_visible: bool,
     pub tab_layout: String,
+    pub new_tab_position: String,
 }
 impl Default for Preferences {
     fn default() -> Self {
@@ -132,6 +133,7 @@ impl Default for Preferences {
             clean_copied_links: true,
             sidebar_visible: true,
             tab_layout: "vertical".into(),
+            new_tab_position: "bottom".into(),
         }
     }
 }
@@ -472,6 +474,21 @@ impl State {
             sleeping: false,
             last_used: now,
         });
+        let created = self.tabs.pop().expect("newly created tab");
+        let position = match self.preferences.new_tab_position.as_str() {
+            "top" => self
+                .tabs
+                .iter()
+                .position(|t| t.space == self.active_space && !t.pinned)
+                .unwrap_or(self.tabs.len()),
+            "next" => self
+                .tabs
+                .iter()
+                .position(|t| t.id == self.active_tab)
+                .map_or(self.tabs.len(), |i| i + 1),
+            _ => self.tabs.len(),
+        };
+        self.tabs.insert(position, created);
         self.active_tab = id;
         effects.push(json!({"type":"open", "id":id, "url":url}));
         Ok(())
@@ -564,11 +581,12 @@ impl State {
                 }
                 let active = self.active_tab;
                 self.open(url, now, effects)?;
+                let created = self.active_tab;
                 self.active_tab = active;
                 if let Some(effect) = effects.last_mut() {
                     effect["background"] = json!(true);
                 }
-                if let Some(tab) = self.tabs.last_mut() {
+                if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == created) {
                     tab.last_used = 0;
                 }
             }
@@ -772,6 +790,7 @@ impl State {
             Command::Preferences { preferences } => {
                 if !["vertical", "horizontal"].contains(&preferences.tab_layout.as_str())
                     || !["duckduckgo", "google", "brave"].contains(&preferences.search.as_str())
+                    || !["top", "bottom", "next"].contains(&preferences.new_tab_position.as_str())
                     || preferences.sleep_minutes > 1440
                 {
                     return Err("Invalid preference".into());
@@ -1048,6 +1067,7 @@ impl State {
         }
         if !["vertical", "horizontal"].contains(&self.preferences.tab_layout.as_str())
             || !["duckduckgo", "brave", "google"].contains(&self.preferences.search.as_str())
+            || !["top", "bottom", "next"].contains(&self.preferences.new_tab_position.as_str())
             || self.preferences.sleep_minutes > 1440
         {
             return Err("Invalid persisted preferences".into());
@@ -1785,5 +1805,40 @@ mod browser_flow_tests {
         s.tabs.last_mut().unwrap().last_used = 100;
         s.dispatch(Command::CloseTab { id: next }, 3);
         assert!(!s.tabs.iter().find(|t| t.id == s.active_tab).unwrap().sleeping);
+    }
+}
+
+#[cfg(test)]
+mod placement_tests {
+    use super::*;
+    #[test]
+    fn placement_preserves_background_focus_and_single_home() {
+        for position in ["top", "bottom", "next"] {
+            let mut s = State::default();
+            s.preferences.new_tab_position = position.into();
+            s.dispatch(
+                Command::NewTab {
+                    input: "https://one.example/".into(),
+                },
+                1,
+            );
+            let active = s.active_tab;
+            s.dispatch(
+                Command::OpenBackground {
+                    input: "https://two.example/".into(),
+                },
+                2,
+            );
+            assert_eq!(s.active_tab, active);
+            let a = s.tabs.iter().position(|t| t.id == active).unwrap();
+            let b = s.tabs.iter().position(|t| t.url == "https://two.example/").unwrap();
+            match position {
+                "top" => assert_eq!(b, 0),
+                "next" => assert_eq!(b, a + 1),
+                _ => assert_eq!(b, s.tabs.len() - 1),
+            }
+            s.dispatch(Command::NewTab { input: String::new() }, 3);
+            assert_eq!(s.tabs.len(), 3);
+        }
     }
 }

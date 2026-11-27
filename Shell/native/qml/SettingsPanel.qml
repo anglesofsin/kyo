@@ -247,6 +247,23 @@ Rectangle {
                             visible: settings.category === "Tabs & spaces"
                             Layout.fillWidth: true
                             Text {
+                                text: qsTr("New tab position")
+                                color: shell.ink
+                                font.family: kyoFontFamily
+                                font.pixelSize: 13
+                                Layout.fillWidth: true
+                            }
+                            KyoCombo {
+                                dark: shell.dark
+                                model: [qsTr("Top"), qsTr("Bottom"), qsTr("After current tab")]
+                                currentIndex: ["top", "bottom", "next"].indexOf(shell.browserState.preferences.new_tab_position || "bottom")
+                                onActivated: settings.preference("new_tab_position", ["top", "bottom", "next"][currentIndex])
+                            }
+                        }
+                        RowLayout {
+                            visible: settings.category === "Tabs & spaces"
+                            Layout.fillWidth: true
+                            Text {
                                 text: qsTr("Space icon")
                                 color: shell.ink
                                 font.family: kyoFontFamily
