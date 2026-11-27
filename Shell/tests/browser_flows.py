@@ -58,6 +58,7 @@ with tempfile.TemporaryDirectory(prefix='kyo-window-') as profile:
      checks.append(label)
      return current
     time.sleep(0.1)
+   (out/"last-state.json").write_text(json.dumps(state_now(),indent=2))
    raise AssertionError(label)
   def key(value, repeat=None):
    args=['xdotool','key']
@@ -84,6 +85,10 @@ with tempfile.TemporaryDirectory(prefix='kyo-window-') as profile:
   time.sleep(0.4)
   subprocess.run(['import','-display',':'+display,'-window','root',str(out/'background-bookmark.png')],env=env,check=True,timeout=15)
   key('Escape')
+  key('ctrl+Tab')
+  wait_for(lambda s:s['active_tab']!=2,'native Ctrl+Tab commits on modifier release')
+  key('ctrl+Tab')
+  wait_for(lambda s:s['active_tab']==2,'recent tab switcher returns to previous page')
   key('ctrl+t',40)
   home=wait_for(lambda s:len(s['tabs'])==3 and sum(t['url']=='about:newtab' for t in s['tabs'])==1,'40 new-tab shortcuts retain a single home')
   key('ctrl+w',40)

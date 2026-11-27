@@ -293,6 +293,28 @@ Rectangle {
                                 onActivated: settings.preference("new_tab_position", ["top", "bottom", "next"][currentIndex])
                             }
                         }
+                        PreferenceRow {
+                            shell: settings.shell
+                            visible: settings.category === "Tabs & spaces"
+                            setting: "new_tab_opens"
+                            label: qsTr("New tab opens")
+                            choices: [qsTr("New tab page"), qsTr("Command bar")]
+                            values: ["page", "command"]
+                        }
+                        PreferenceRow {
+                            shell: settings.shell
+                            visible: settings.category === "Tabs & spaces"
+                            setting: "tab_switcher_order"
+                            label: qsTr("Tab switcher order")
+                            choices: [qsTr("Recently used"), qsTr("Tab order")]
+                            values: ["recent", "inOrder"]
+                        }
+                        PreferenceRow {
+                            shell: settings.shell
+                            visible: settings.category === "Privacy"
+                            setting: "history_suggestions"
+                            label: qsTr("Include history in address suggestions")
+                        }
                         RowLayout {
                             visible: settings.category === "Tabs & spaces"
                             Layout.fillWidth: true

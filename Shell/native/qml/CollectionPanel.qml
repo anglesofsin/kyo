@@ -80,7 +80,21 @@ Rectangle {
             Layout.fillHeight: true
             clip: true
             reuseItems: true
-            model: (panel.kind === "history" ? (shell.browserState.history || []) : (shell.browserState.bookmarks || [])).filter(item => (item.title + item.url).toLowerCase().includes(filter.text.toLowerCase()))
+            model: (panel.kind === "history" ? (shell.browserState.history || []).map(item => Object.assign({}, item, {day: Qt.formatDate(new Date(item.at * 1000), Qt.DefaultLocaleLongDate)})) : (shell.browserState.bookmarks || [])).filter(item => (item.title + item.url).toLowerCase().includes(filter.text.toLowerCase()))
+            section.property: panel.kind === "history" ? "day" : ""
+            section.criteria: ViewSection.FullString
+            section.delegate: Text {
+                required property string section
+                width: list.width
+                height: 30
+                topPadding: 8
+                text: section
+                textFormat: Text.PlainText
+                color: shell.muted
+                font.family: kyoFontFamily
+                font.pixelSize: 11
+                font.weight: Font.Medium
+            }
             delegate: ItemDelegate {
                 id: entryRow
                 required property var modelData
@@ -213,6 +227,10 @@ Rectangle {
             onTriggered: panel.openEntry(panel.menuEntry, false, true)
         }
         KyoMenuItem {
+            text: qsTr("Copy link")
+            onTriggered: shell.send({type: "copy_link", url: panel.menuEntry.url})
+        }
+        KyoMenuItem {
             text: qsTr("Edit bookmark…")
             visible: panel.kind === "bookmarks"
             height: visible ? implicitHeight : 0
@@ -336,12 +354,19 @@ Rectangle {
                 wrapMode: Text.WordWrap
             }
             Text {
-                text: qsTr("History and recently closed tabs will be removed from this profile.")
+                text: qsTr("Choose which visits to remove. All time also clears recently closed tabs.")
                 color: shell.muted
                 font.family: kyoFontFamily
                 font.pixelSize: 12
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
+            }
+            KyoCombo {
+                id: historyRange
+                objectName: "historyRange"
+                dark: shell.dark
+                Layout.fillWidth: true
+                model: [qsTr("All time"), qsTr("Last hour"), qsTr("Last 24 hours"), qsTr("Last 7 days")]
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -358,7 +383,12 @@ Rectangle {
                     dark: shell.dark
                     destructive: true
                     onClicked: {
-                        shell.send({type: "clear_history"});
+                        if (historyRange.currentIndex === 0)
+                            shell.send({type: "clear_history"});
+                        else {
+                            const seconds = [0, 3600, 86400, 604800][historyRange.currentIndex];
+                            shell.send({type: "clear_history_since", since: Math.floor(Date.now() / 1000) - seconds});
+                        }
                         confirm.close();
                     }
                 }

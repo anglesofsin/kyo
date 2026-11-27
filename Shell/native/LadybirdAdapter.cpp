@@ -151,6 +151,16 @@ bool KyoAdapter::eventFilter(QObject* object, QEvent* event)
     bool shifted = modifiers == (Qt::ControlModifier | Qt::ShiftModifier);
     int code = key->key();
     bool handles = (control && (code == Qt::Key_L || code == Qt::Key_K || code == Qt::Key_T || code == Qt::Key_W || code == Qt::Key_D || code == Qt::Key_Comma || code == Qt::Key_H || code == Qt::Key_J || code == Qt::Key_F)) || (shifted && (code == Qt::Key_T || code == Qt::Key_C || code == Qt::Key_S || code == Qt::Key_N || code == Qt::Key_O));
+    bool tabSwitch = (control || shifted) && (code == Qt::Key_Tab || code == Qt::Key_Backtab);
+    if (tabSwitch) {
+        event->accept();
+        if (event->type() == QEvent::KeyPress) {
+            m_shell->quick().setFocus(Qt::ShortcutFocusReason);
+            if (auto* root = m_shell->quick().rootObject())
+                QMetaObject::invokeMethod(root, "openTabSwitcher", Q_ARG(QVariant, QVariant(shifted || code == Qt::Key_Backtab)));
+        }
+        return true;
+    }
     if (!handles)
         return QObject::eventFilter(object, event);
     event->accept();
@@ -482,9 +492,14 @@ void KyoAdapter::execute(QVariantMap const& effect)
     m_applying = true;
     auto type = effect.value("type").toString();
     auto id = effect.value("id").toULongLong();
-    if (type == "open_profile") {
+    if (type == "show_command") {
+        showCommandBar();
+    } else if (type == "open_profile") {
         if (!QProcess::startDetached(QCoreApplication::applicationFilePath(), { "--profile=" + effect.value("name").toString() }))
             m_shell->backend().fail(tr("The profile could not be opened."));
+    } else if (type == "clear_history_since") {
+        if (m_window.is_private() == WebView::IsPrivate::No)
+            Application::history_store().remove_entries_accessed_since(UnixDateTime::from_seconds_since_epoch(effect.value("since").toLongLong()));
     } else if (type == "remove_history") {
         if (m_window.is_private() == WebView::IsPrivate::No)
             Application::history_store().remove_entry_for_url(parsedURL(effect.value("url").toString()));

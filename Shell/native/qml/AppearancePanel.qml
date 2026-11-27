@@ -91,6 +91,16 @@ Rectangle {
             ColumnLayout {
                 width: panel.width - 60
                 spacing: 18
+                PreferenceRow {
+                    shell: panel.shell
+                    setting: "show_full_url"
+                    label: qsTr("Show the full address")
+                }
+                PreferenceRow {
+                    shell: panel.shell
+                    setting: "address_buttons_always"
+                    label: qsTr("Always show address buttons")
+                }
                 ThemePreview {
                     shell: panel.shell
                     Layout.fillWidth: true

@@ -38,7 +38,7 @@ Item {
     readonly property var activeTab: (browserState.tabs || []).find(t => t.id === browserState.active_tab)
     readonly property string activeUrl: activeTab ? activeTab.url : "about:newtab"
     readonly property bool newTab: activeUrl === "about:newtab" || activeUrl === "about:blank"
-    readonly property string displayAddress: /^https?:/.test(activeUrl) ? activeUrl.replace(/^https?:\/\//, "").split(/[/?#]/)[0] : activeUrl
+    readonly property string displayAddress: browserState.preferences && browserState.preferences.show_full_url ? activeUrl : /^https?:/.test(activeUrl) ? activeUrl.replace(/^https?:\/\//, "").split(/[/?#]/)[0] : activeUrl
     property string panel: ""
     property string commandText: ""
     property string namePurpose: ""
@@ -60,6 +60,26 @@ Item {
     }
     function send(command) {
         backend.command(command);
+    }
+    property var switcherTabs: []
+    property int switcherIndex: 0
+    function openTabSwitcher(backward = false) {
+        if (panel !== "switcher") {
+            let tabs = visibleTabs.slice();
+            if (browserState.preferences.tab_switcher_order === "recent")
+                tabs.sort((a, b) => Number(b.id === browserState.active_tab) - Number(a.id === browserState.active_tab) || b.last_used - a.last_used);
+            switcherTabs = tabs;
+            switcherIndex = Math.max(0, tabs.findIndex(t => t.id === browserState.active_tab));
+            panel = "switcher";
+        }
+        if (switcherTabs.length)
+            switcherIndex = (switcherIndex + (backward ? -1 : 1) + switcherTabs.length) % switcherTabs.length;
+    }
+    function acceptTabSwitch() {
+        const tab = switcherTabs[switcherIndex];
+        if (tab && (browserState.tabs || []).some(t => t.id === tab.id))
+            send({type: "select_tab", id: tab.id});
+        panel = "";
     }
     function openBrowserMenu() {
         browserMenu.x = appShell.width - browserMenu.width - 8;
@@ -142,6 +162,10 @@ Item {
     }
     Connections {
         target: backend
+        function onEffect(effect) {
+            if (!backend.nativeContent && effect.type === "show_command")
+                appShell.openCommand();
+        }
     }
     onPanelChanged: publishViewport()
     onNewTabChanged: publishViewport()
@@ -364,7 +388,7 @@ Item {
         Control {
             id: addressButton
             objectName: "addressField"
-            property bool controlsShown: addressHover.hovered || activeFocus || bookmarkInAddress.activeFocus || menuInAddress.activeFocus || browserMenu.visible
+            property bool controlsShown: !!(appShell.browserState.preferences && appShell.browserState.preferences.address_buttons_always) || addressHover.hovered || activeFocus || bookmarkInAddress.activeFocus || menuInAddress.activeFocus || browserMenu.visible
             Layout.fillWidth: true
             Layout.leftMargin: 1
             Layout.rightMargin: 6
@@ -561,8 +585,8 @@ Item {
                 }
                 anchors.centerIn: parent
                 width: appShell.panel === "appearance" ? Math.min(760, appShell.width - 30) : Math.min(640, appShell.width - 36)
-                height: appShell.panel === "appearance" ? Math.min(680, appShell.height - 36) : appShell.panel === "command" ? Math.min(480, 116 + (backend.suggestions.length * 49)) : appShell.panel === "name" ? 200 : Math.min(620, appShell.height - 40)
-                sourceComponent: appShell.panel === "appearance" ? appearance : appShell.panel === "command" ? command : appShell.panel === "name" ? nameDialog : collection
+                height: appShell.panel === "appearance" ? Math.min(680, appShell.height - 36) : appShell.panel === "command" ? Math.min(480, 116 + (backend.suggestions.length * 49)) : appShell.panel === "switcher" ? Math.min(480, 72 + appShell.switcherTabs.length * 42) : appShell.panel === "name" ? 200 : Math.min(620, appShell.height - 40)
+                sourceComponent: appShell.panel === "appearance" ? appearance : appShell.panel === "command" ? command : appShell.panel === "name" ? nameDialog : appShell.panel === "switcher" ? tabSwitcher : collection
             }
         }
     }
@@ -577,6 +601,10 @@ Item {
         CommandBar {
             shell: appShell
         }
+    }
+    Component {
+        id: tabSwitcher
+        TabSwitcher { shell: appShell }
     }
     Component {
         id: collection
@@ -707,6 +735,10 @@ Item {
         }
         KyoMenuSeparator {}
         KyoMenuItem {
+            text: qsTr("Bookmark all tabs in this space")
+            onTriggered: send({type: "bookmark_all_tabs"})
+        }
+        KyoMenuItem {
             text: qsTr("Copy clean link")
             onTriggered: nativeAction("copy_url")
         }
@@ -819,6 +851,14 @@ Item {
             cursorShape: modelData.cursor
             onPressed: backend.resizeWindow(modelData.edges)
         }
+    }
+    Shortcut {
+        sequence: "Ctrl+Tab"
+        onActivated: appShell.openTabSwitcher(false)
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+Tab"
+        onActivated: appShell.openTabSwitcher(true)
     }
     Shortcut {
         sequence: "Ctrl+H"

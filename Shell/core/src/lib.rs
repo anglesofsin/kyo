@@ -127,6 +127,11 @@ pub struct Preferences {
     pub new_tab_position: String,
     pub after_closing_tab: String,
     pub pinned_reopen_at_home: bool,
+    pub show_full_url: bool,
+    pub address_buttons_always: bool,
+    pub history_suggestions: bool,
+    pub new_tab_opens: String,
+    pub tab_switcher_order: String,
 }
 impl Default for Preferences {
     fn default() -> Self {
@@ -140,6 +145,11 @@ impl Default for Preferences {
             new_tab_position: "bottom".into(),
             after_closing_tab: "recent".into(),
             pinned_reopen_at_home: true,
+            show_full_url: false,
+            address_buttons_always: false,
+            history_suggestions: true,
+            new_tab_opens: "page".into(),
+            tab_switcher_order: "recent".into(),
         }
     }
 }
@@ -293,6 +303,13 @@ pub enum Command {
         preferences: Preferences,
     },
     Bookmark,
+    BookmarkAllTabs,
+    CopyLink {
+        url: String,
+    },
+    ClearHistorySince {
+        since: u64,
+    },
     ImportBookmarkHtml {
         html: String,
     },
@@ -474,7 +491,11 @@ impl State {
                 .find(|tab| tab.space == self.active_space && !tab.pinned && tab.url == NEW_TAB)
         {
             let id = tab.id;
-            return self.select(id, now, effects);
+            self.select(id, now, effects)?;
+            if self.preferences.new_tab_opens == "command" {
+                effects.push(json!({"type":"show_command"}));
+            }
+            return Ok(());
         }
         if self.tabs.len() >= MAX_TABS {
             return Err("Tab limit reached".into());
@@ -510,6 +531,9 @@ impl State {
         self.tabs.insert(position, created);
         self.active_tab = id;
         effects.push(json!({"type":"open", "id":id, "url":url}));
+        if url == NEW_TAB && self.preferences.new_tab_opens == "command" {
+            effects.push(json!({"type":"show_command"}));
+        }
         Ok(())
     }
     fn select(&mut self, id: Id, now: u64, effects: &mut Vec<Value>) -> Result<(), String> {
@@ -856,12 +880,57 @@ impl State {
                     || !["duckduckgo", "google", "brave"].contains(&preferences.search.as_str())
                     || !["top", "bottom", "next"].contains(&preferences.new_tab_position.as_str())
                     || !["recent", "above", "below"].contains(&preferences.after_closing_tab.as_str())
+                    || !["page", "command"].contains(&preferences.new_tab_opens.as_str())
+                    || !["recent", "inOrder"].contains(&preferences.tab_switcher_order.as_str())
                     || preferences.sleep_minutes > 1440
                 {
                     return Err("Invalid preference".into());
                 }
                 self.preferences = preferences;
                 effects.push(json!({"type":"preferences", "sleep_minutes":self.preferences.sleep_minutes}));
+            }
+            Command::BookmarkAllTabs => {
+                let pages: Vec<_> = self
+                    .tabs
+                    .iter()
+                    .filter(|t| {
+                        t.space == self.active_space && (t.url.starts_with("https://") || t.url.starts_with("http://"))
+                    })
+                    .map(|t| (t.title.clone(), t.url.clone()))
+                    .collect();
+                for (title, url) in pages {
+                    if !self.bookmarks.iter().any(|b| b.url == url) {
+                        if self.bookmarks.len() >= 10000 {
+                            return Err("Bookmark limit reached".into());
+                        }
+                        let id = self.allocate()?;
+                        self.bookmarks.push(Bookmark { id, title, url });
+                    }
+                }
+            }
+            Command::CopyLink { url } => {
+                if url.len() > 16384 || url.chars().any(char::is_control) {
+                    return Err("Invalid link".into());
+                }
+                let url = resolve(&url, &self.preferences.search)?;
+                if !url.starts_with("https://") && !url.starts_with("http://") {
+                    return Err("Choose a web link".into());
+                }
+                let value = if self.preferences.clean_copied_links {
+                    clean_link(&url)
+                } else {
+                    url
+                };
+                effects.push(json!({"type":"copy_text", "value":value}));
+            }
+            Command::ClearHistorySince { since } => {
+                if since > i64::MAX as u64 {
+                    return Err("Invalid history timestamp".into());
+                }
+                self.history.retain(|h| h.at < since);
+                if !self.private {
+                    effects.push(json!({"type":"clear_history_since", "since":since}));
+                }
             }
             Command::Bookmark => {
                 let t = &self.tabs[self.tab_index(self.active_tab)?];
@@ -1036,7 +1105,7 @@ impl State {
                         suggestions.push(json!({"kind":"bookmark", "title":b.title, "url":b.url}));
                     }
                 }
-                for h in &self.history {
+                for h in self.history.iter().filter(|_| self.preferences.history_suggestions) {
                     if suggestions.len() >= 12 {
                         break;
                     }
@@ -1097,6 +1166,11 @@ impl State {
     }
     /// Consolidate homes left by older builds while retaining every real page.
     pub fn consolidate_new_tabs(&mut self) {
+        for tab in self.tabs.iter_mut().chain(self.closed.iter_mut()) {
+            if tab.pinned && tab.pinned_url.is_none() {
+                tab.pinned_url = Some(tab.url.clone());
+            }
+        }
         let mut homes = std::collections::HashMap::new();
         for tab in &self.tabs {
             if tab.url == NEW_TAB && !tab.pinned {
@@ -1134,6 +1208,8 @@ impl State {
             || !["duckduckgo", "brave", "google"].contains(&self.preferences.search.as_str())
             || !["top", "bottom", "next"].contains(&self.preferences.new_tab_position.as_str())
             || !["recent", "above", "below"].contains(&self.preferences.after_closing_tab.as_str())
+            || !["page", "command"].contains(&self.preferences.new_tab_opens.as_str())
+            || !["recent", "inOrder"].contains(&self.preferences.tab_switcher_order.as_str())
             || self.preferences.sleep_minutes > 1440
         {
             return Err("Invalid persisted preferences".into());
@@ -1993,5 +2069,125 @@ mod pin_and_close_tests {
             s.dispatch(Command::CloseTab { id: middle }, 3);
             assert_eq!(s.active_tab, if policy == "above" { above } else { below });
         }
+    }
+}
+
+#[cfg(test)]
+mod expanded_preferences_tests {
+    use super::*;
+    #[test]
+    fn history_opt_out_preserves_records_and_other_suggestions() {
+        let mut s = State::default();
+        s.history.push(Visit {
+            title: "Saved visit".into(),
+            url: "https://visit.example/".into(),
+            at: 1,
+        });
+        assert!(
+            s.dispatch(Command::Query { text: "visit".into() }, 2)
+                .suggestions
+                .iter()
+                .any(|v| v["kind"] == "history")
+        );
+        s.preferences.history_suggestions = false;
+        assert!(
+            s.dispatch(Command::Query { text: "visit".into() }, 3)
+                .suggestions
+                .is_empty()
+        );
+        assert_eq!(s.history.len(), 1);
+    }
+    #[test]
+    fn command_mode_reuses_home_and_requests_native_focus() {
+        let mut s = State::default();
+        s.preferences.new_tab_opens = "command".into();
+        let r = s.dispatch(Command::NewTab { input: String::new() }, 1);
+        assert_eq!(s.tabs.len(), 1);
+        assert_eq!(r.effects.last().unwrap()["type"], "show_command");
+    }
+    #[test]
+    fn legacy_pins_acquire_home_without_allocating_tabs() {
+        let mut s = State::default();
+        s.tabs[0].pinned = true;
+        s.tabs[0].url = "https://old.example/".into();
+        s.consolidate_new_tabs();
+        assert_eq!(s.tabs[0].pinned_url.as_deref(), Some("https://old.example/"));
+        assert_eq!(s.next_id, 3);
+    }
+}
+
+#[cfg(test)]
+mod collection_expansion_tests {
+    use super::*;
+    #[test]
+    fn time_range_clear_keeps_old_visits_and_private_store_is_untouched() {
+        let mut s = State {
+            history: vec![
+                Visit {
+                    title: "old".into(),
+                    url: "https://old.example/".into(),
+                    at: 10,
+                },
+                Visit {
+                    title: "new".into(),
+                    url: "https://new.example/".into(),
+                    at: 20,
+                },
+            ],
+            ..State::default()
+        };
+        assert!(
+            s.dispatch(Command::ClearHistorySince { since: u64::MAX }, 30)
+                .error
+                .is_some()
+        );
+        assert_eq!(s.history.len(), 2);
+        let r = s.dispatch(Command::ClearHistorySince { since: 15 }, 30);
+        assert_eq!(s.history.len(), 1);
+        assert_eq!(r.effects[0], json!({"type":"clear_history_since","since":15}));
+        s.private = true;
+        assert!(
+            s.dispatch(Command::ClearHistorySince { since: 0 }, 31)
+                .effects
+                .is_empty()
+        );
+    }
+    #[test]
+    fn bookmark_all_is_scoped_and_idempotent_and_skips_browser_pages() {
+        let mut s = State::default();
+        s.dispatch(
+            Command::NewTab {
+                input: "https://one.example/".into(),
+            },
+            1,
+        );
+        s.dispatch(
+            Command::NewTab {
+                input: "https://two.example/".into(),
+            },
+            1,
+        );
+        s.dispatch(Command::BookmarkAllTabs, 2);
+        s.dispatch(Command::BookmarkAllTabs, 3);
+        assert_eq!(s.bookmarks.len(), 2);
+        assert!(s.validate().is_ok());
+    }
+    #[test]
+    fn collection_copy_supports_long_urls_without_control_characters() {
+        let mut s = State::default();
+        let url = format!("https://example.com/{}?utm_source=test", "x".repeat(256));
+        let r = s.dispatch(Command::CopyLink { url }, 1);
+        assert!(r.error.is_none());
+        assert!(!r.effects[0]["value"].as_str().unwrap().contains("utm_source"));
+        assert!(
+            s.dispatch(
+                Command::CopyLink {
+                    url: "https://example.com/\n".into()
+                },
+                1
+            )
+            .error
+            .is_some()
+        );
     }
 }
