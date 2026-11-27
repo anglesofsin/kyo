@@ -327,6 +327,12 @@ void KyoAdapter::attach(qulonglong id, Tab& t)
     if (!t.tab_icon().isNull() && t.url() != URL::about_newtab() && t.url() != URL::about_welcome())
         m_shell->setTabIcon(id, t.tab_icon());
     connect(&t, &Tab::favicon_changed, this, [this, &t, id] { if (tab(id) == &t) m_shell->setTabIcon(id, t.url() == URL::about_newtab() || t.url() == URL::about_welcome() ? QIcon {} : t.tab_icon()); });
+    connect(&t, &Tab::engine_state_changed, this, [this] {
+        auto* root=m_shell->quick().rootObject();
+        if (!root || root->property("panel").toString() != "appearance") return;
+        auto* settings=root->findChild<QObject*>("settingsPanel");
+        if (settings && settings->property("category").toString() == "permissions") m_shell->backend().engineSettings({{"action","refresh"}});
+    });
     connect(&t, &Tab::title_changed, this, [this, &t] { metadataChanged(t); });
     connect(&t, &Tab::loading_changed, this, [this, &t] { metadataChanged(t, true); });
     connect(&t, &QObject::destroyed, this, [this, id, pointer = &t] {if(!m_tabs.value(id)||m_tabs.value(id).data()==pointer){m_tabs.remove(id);m_shell->setTabIcon(id,{});} });

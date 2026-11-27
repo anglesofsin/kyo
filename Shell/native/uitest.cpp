@@ -28,6 +28,34 @@ static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 class ShellTest : public QObject {
     Q_OBJECT
 private slots:
+    void settingsCategoriesAndPortugueseRemainUsable()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200,800);shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(),10000);
+        auto* root=shell.quick().rootObject();QVERIFY(root);
+        root->setProperty("panel","appearance");
+        QObject* settings=nullptr;
+        QTRY_VERIFY((settings=root->findChild<QObject*>("settingsPanel")));
+        QSignalSpy warnings(shell.quick().engine(), &QQmlEngine::warnings);
+        for (auto category:{"appearance","tabs","shortcuts","profiles","search","privacy","passwords","downloads","navigation","accessibility","languages","permissions","about"}) {
+            settings->setProperty("category",category);QTest::qWait(40);
+            QCOMPARE(shell.quick().status(),QQuickWidget::Ready);
+        }
+        auto prefs=shell.backend().state().value("preferences").toMap();prefs["ui_language"]="pt-BR";
+        shell.backend().command({{"type","preferences"},{"preferences",prefs}});
+        QTRY_VERIFY(settings->property("portuguese").toBool());
+        QVariant name;
+        QVERIFY(QMetaObject::invokeMethod(settings,"categoryName",Q_RETURN_ARG(QVariant,name),Q_ARG(QVariant,"shortcuts")));
+        QCOMPARE(name.toString(),QString("Atalhos do teclado"));
+        QDir().mkpath("/tmp/kyo-settings-review");
+        for (auto category:{"shortcuts","profiles","passwords","languages","permissions","about"}) {
+            settings->setProperty("category",category);QTest::qWait(100);
+            QVERIFY(shell.quick().grab().save(QString("/tmp/kyo-settings-review/%1-pt.png").arg(category)));
+        }
+        QCOMPARE(warnings.count(),0);
+        QVERIFY(shell.backend().error().isEmpty());
+    }
     void shortcutEditorRecordsAndRestores()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);

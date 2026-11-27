@@ -44,6 +44,7 @@ public:
     u64 post_report(URL::URL const&, Vector<HTTP::Header>, ByteString body, Function<void(RequestResponse)>);
     void stop_request(u64 request_id);
 
+    void manage_browsing_data(u64 view_id, bool clear, bool cache, bool history, bool site_data, Function<void(JsonValue)>);
     void set_settings_from_hub(JsonValue const&);
     void send_settings_changes(JsonValue const&);
 
@@ -56,6 +57,7 @@ private:
     bool m_did_initialize { false };
     u64 m_next_request_id { 1 };
     HashMap<u64, Function<void(RequestResponse)>> m_requests;
+    HashMap<u64, Function<void(JsonValue)>> m_browsing_data_requests;
     HashMap<u64, Function<void(ByteString)>> m_platform_features_description_requests;
     OwnPtr<Core::GeolocationProvider> m_geolocation_provider;
     HashMap<u64, Core::GeolocationProvider::RequestId> m_geolocation_requests;
@@ -79,6 +81,7 @@ private:
     virtual void die() override;
 
     // ^HubClientEndpoint
+    virtual void browsing_data_result(u64 request_id, JsonValue result) override;
     virtual void crash_reports_changed() override;
     virtual void request_finished(u64 request_id, bool had_network_error, Optional<u32> response_code, Vector<HTTP::Header> response_headers, ByteString body) override;
     virtual void app_open_new_tab(Vector<URL::URL> urls) override;

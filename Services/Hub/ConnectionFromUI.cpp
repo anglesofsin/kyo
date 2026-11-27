@@ -999,6 +999,33 @@ void ConnectionFromUI::view_load_html(u64 view_id, ByteString html)
     }
 }
 
+void ConnectionFromUI::manage_browsing_data(u64 view_id, u64 request_id, bool clear, bool cache, bool history, bool site_data)
+{
+    auto* view = find_view(view_id);
+    if (!view || view->is_private() == WebView::IsPrivate::Yes) {
+        JsonObject result; result.set("error"sv, "Unavailable in private windows"sv); async_browsing_data_result(request_id, move(result)); return;
+    }
+    auto weak_this = make_weak_ptr<ConnectionFromUI>();
+    if (clear) {
+        WebView::Application::ClearBrowsingDataOptions options;
+        using Delete = WebView::Application::ClearBrowsingDataOptions::Delete;
+        options.delete_cached_files = cache ? Delete::Yes : Delete::No;
+        options.delete_history = history ? Delete::Yes : Delete::No;
+        options.delete_site_data = site_data ? Delete::Yes : Delete::No;
+        Application::the().clear_browsing_data(options)->when_resolved([weak_this,request_id](Empty) {
+            if (auto self=weak_this.strong_ref()) {JsonObject result;result.set("cleared"sv,true);self->async_browsing_data_result(request_id,move(result));}
+        }).when_rejected([weak_this,request_id](Error const&) {
+            if (auto self=weak_this.strong_ref()) {JsonObject result;result.set("error"sv,"Could not clear browsing data"sv);self->async_browsing_data_result(request_id,move(result));}
+        });
+    } else {
+        Application::the().estimate_browsing_data_size_accessed_since(UnixDateTime::earliest())->when_resolved([weak_this,request_id](WebView::Application::BrowsingDataSizes const& sizes) {
+            if (auto self=weak_this.strong_ref()) {JsonObject result;result.set("cacheBytes"sv,sizes.total_cache_size);result.set("siteBytes"sv,sizes.total_site_data_size);self->async_browsing_data_result(request_id,move(result));}
+        }).when_rejected([weak_this,request_id](Error const&) {
+            if (auto self=weak_this.strong_ref()) {JsonObject result;result.set("error"sv,"Could not inspect browsing data"sv);self->async_browsing_data_result(request_id,move(result));}
+        });
+    }
+}
+
 void ConnectionFromUI::view_fill_form(u64 view_id, JsonValue fields)
 {
     if (!fields.is_object()) return;

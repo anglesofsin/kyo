@@ -116,3 +116,16 @@ python3 Shell/tests/browser_flows.py --output output/kyo-browser-flows-new
 This uses a disposable profile and software rendering for deterministic input and
 pixel checks. Use the separate OpenGL preview captures for shader/chrome coverage;
 this flow does not measure GPU video playback or certify every native dialog.
+
+## Settings and keyboard shortcuts
+
+See [settings implementation and verification](docs/SETTINGS.md). The native settings
+include a recorder with alternatives, conflict replacement, reset and page priority.
+Linux credentials use Secret Service; there is no plaintext password fallback.
+Profile removal keeps recoverable data under `Kyo/DeletedProfiles` and refuses open
+profiles. Backups exclude credentials, cookies and browsing history.
+
+```sh
+cargo test --manifest-path Shell/core/Cargo.toml --locked
+cargo test --manifest-path Shell/vault/Cargo.toml --locked
+```

@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include "EngineSettingsBridge.h"
 #include "ShellBackend.h"
+#include <LibWebView/PermissionManager.h>
 #include <LibWebView/Settings.h>
 #include <QDir>
 #include <QFileDialog>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
 #include <QRegularExpression>
 #include <QUrl>
 #include <UI/Qt/Application.h>
 #include <UI/Qt/BrowserWindow.h>
+#include <UI/Qt/HubConnection.h>
+#include <UI/Qt/Tab.h>
+#include <UI/Qt/WebContentView.h>
 
 namespace Ladybird {
 
@@ -45,6 +50,17 @@ void connectEngineSettings(ShellBackend& backend, BrowserWindow& window)
             permissions.append(QVariantMap { { "name", QString::fromUtf8(text.characters_without_null_termination(), text.length()) }, { "blocked", settings.permission_policy(name) == WebView::PermissionPolicy::Block } });
         }
         snapshot.insert("permissions", permissions);
+        QVariantList sitePermissions;
+        if (auto* tab = window.current_tab()) {
+            auto origin = tab->view().url().origin().serialize();
+            snapshot.insert("siteOrigin", qtString(origin));
+            for (auto const& row : tab->view().site_permission_rows()) {
+                auto name = Web::Permissions::to_string(row.name);
+                sitePermissions.append(QVariantMap { { "name", QString::fromUtf8(name.characters_without_null_termination(), name.length()) }, { "decision", row.decision.has_value() ? static_cast<int>(*row.decision) : -1 } });
+            }
+        }
+        snapshot.insert("sitePermissions", sitePermissions);
+
         QVariantList engines;
         for (auto const& engine : WebView::builtin_search_engines())
             engines.append(QVariantMap { { "name", qtString(engine.name) }, { "url", qtString(engine.query_url) }, { "custom", false } });
@@ -71,6 +87,58 @@ void connectEngineSettings(ShellBackend& backend, BrowserWindow& window)
         // Application settings belong to the persistent profile. Never modify them from a private window.
         if (window.is_private() == WebView::IsPrivate::Yes) {
             publish(QObject::tr("Open a regular window to change profile settings."));
+            return;
+        }
+        if (action == "sitePermission" || action == "resetSitePermissions") {
+            auto* tab = window.current_tab();
+            if (!tab) {
+                publish(QObject::tr("No active page"));
+                return;
+            }
+            auto origin = tab->view().url().origin();
+            if (action == "resetSitePermissions")
+                tab->view().reset_site_permissions(origin);
+            else {
+                auto bytes = request.value("name").toString().toUtf8();
+                auto name = Web::Permissions::permission_name_from_string(StringView(bytes.constData(), bytes.size()));
+                int decision = request.value("value").toInt();
+                if (!name.has_value() || decision < -1 || decision > 2) {
+                    publish(QObject::tr("Invalid permission"));
+                    return;
+                }
+                Optional<WebView::PermissionDecision> choice;
+                if (decision >= 0)
+                    choice = static_cast<WebView::PermissionDecision>(decision);
+                tab->view().set_site_permission(origin, *name, choice);
+            }
+            publish();
+            return;
+        }
+        if (action == "inspectData" || action == "clearData") {
+            auto* tab = window.current_tab();
+            if (!tab) {
+                publish(QObject::tr("No active page"));
+                return;
+            }
+            QPointer<ShellBackend> guarded = &backend;
+            auto state = backend.engineState();
+            state.insert("dataBusy", true);
+            state.insert("cleared", false);
+            state.insert("error", QString());
+            backend.setEngineState(state);
+            HubConnection::the().manage_browsing_data(tab->view().view_id(), action == "clearData", request.value("cache").toBool(), request.value("history").toBool(), request.value("siteData").toBool(), [guarded, history = request.value("history").toBool()](JsonValue result) {
+                if (!guarded)
+                    return;
+                auto bytes = result.serialized().to_byte_string();
+                auto values = QJsonDocument::fromJson(QByteArray(bytes.characters(), bytes.length())).object().toVariantMap();
+                auto current = guarded->engineState();
+                for (auto it = values.begin(); it != values.end(); ++it)
+                    current.insert(it.key(), it.value());
+                current.insert("dataBusy", false);
+                guarded->setEngineState(current);
+                if (history && values.value("cleared").toBool())
+                    guarded->command({ { "type", "clear_history" } });
+            });
             return;
         }
         auto& settings = Application::settings();

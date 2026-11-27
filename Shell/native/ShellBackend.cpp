@@ -115,3 +115,8 @@ void ShellBackend::iconUpdated(qulonglong id, bool present)
         return;
     emit iconsChanged();
 }
+
+QString ShellBackend::buildInfo() const
+{
+    return QStringLiteral("Kyo 0.1.0 · ") + QStringLiteral(KYO_BUILD_COMMIT);
+}

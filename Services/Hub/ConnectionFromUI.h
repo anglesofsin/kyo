@@ -172,6 +172,7 @@ private:
     virtual void view_enqueue_pinch_event(u64 view_id, Web::PinchEvent event) override;
     virtual void view_load(u64 view_id, URL::URL url, Web::Bindings::NavigationHistoryBehavior history_behavior) override;
     virtual void view_load_html(u64 view_id, ByteString html) override;
+    virtual void manage_browsing_data(u64 view_id, u64 request_id, bool clear, bool cache, bool history, bool site_data) override;
     virtual void view_fill_form(u64 view_id, JsonValue fields) override;
     virtual void view_find_in_page(u64 view_id, Utf16String query, AK::CaseSensitivity case_sensitivity, bool highlight_all_matches) override;
     virtual void view_set_window_position(u64 view_id, Gfx::IntPoint position) override;

@@ -31,5 +31,7 @@ Rust unit tests and Qt interaction tests cover the state/editor/configuration pa
 Credential CRUD needs a running Secret Service implementation (for example KWallet
 or GNOME Keyring); no live service was available in the development environment.
 Broad website autofill compatibility and the complete Zen command catalog are not
-claimed. Profile rename/deletion and a full stored-site-data browser are not yet
-implemented. Existing native site settings remain accessible.
+claimed. Profile display renaming preserves storage identity. Removal refuses active profiles
+and moves data to DeletedProfiles for recovery. Data inspection reports totals;
+cache/history/site-data clearing uses the engine. Site permission exceptions apply
+to the active page; this is not a historical inventory of all stored origins.

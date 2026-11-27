@@ -182,6 +182,7 @@ public slots:
 
 signals:
     void title_changed(int id, QString const&);
+    void engine_state_changed();
     void favicon_changed(int id, QIcon const&);
     void audio_state_changed(int id);
     void microphone_in_use_changed();

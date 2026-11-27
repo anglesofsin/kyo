@@ -2,10 +2,14 @@
 #include "VaultBridge.h"
 #include <QCryptographicHash>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSaveFile>
+#include <QStandardPaths>
 #include <QTimer>
+#include <QUuid>
 VaultBridge::VaultBridge(QString coreBinary, QString session, bool privateMode, QObject* parent)
     : QObject(parent)
     , m_binary(QFileInfo(coreBinary).absolutePath() + "/kyo-vault")
@@ -13,6 +17,32 @@ VaultBridge::VaultBridge(QString coreBinary, QString session, bool privateMode, 
     , m_profile(QString::fromLatin1(QCryptographicHash::hash(QFileInfo(session).absolutePath().toUtf8(), QCryptographicHash::Sha256).toHex()))
     , m_private(privateMode)
 {
+    if (!m_private && !m_directory.isEmpty()) {
+        if (!QDir().mkpath(m_directory)) {
+            error("storage_unavailable");
+            m_directory.clear();
+        } else {
+            QFile::setPermissions(m_directory, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+            QFile identity(m_directory + "/identity");
+            if (identity.open(QIODevice::ReadOnly))
+                m_profile = QString::fromLatin1(identity.read(128)).trimmed();
+            else {
+                m_profile = QUuid::createUuid().toString(QUuid::WithoutBraces);
+                QSaveFile file(m_directory + "/identity");
+                if (!file.open(QIODevice::WriteOnly)) {
+                    error("storage_unavailable");
+                    m_directory.clear();
+                } else {
+                    file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+                    auto bytes = m_profile.toLatin1();
+                    if (file.write(bytes) != bytes.size() || !file.commit()) {
+                        error("storage_unavailable");
+                        m_directory.clear();
+                    }
+                }
+            }
+        }
+    }
     m_deadline.setSingleShot(true);
     connect(&m_deadline, &QTimer::timeout, this, [this] { m_process.kill(); error("vault_timeout"); });
     connect(&m_process, &QProcess::readyReadStandardOutput, this, [this] {
@@ -78,6 +108,13 @@ void VaultBridge::request(QVariantMap request)
     if (request.value("op") == "addresses.fill") {
         m_fillRequest = request;
         request["op"] = "addresses.list";
+    }
+    if (request.value("op").toString().startsWith("profiles.")) {
+        request.insert("roots", QVariantMap { { "data", QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) }, { "config", QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) }, { "cache", QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) }, { "runtime", QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) } });
+        QDir profileData(m_directory);
+        profileData.cdUp();
+        profileData.cdUp();
+        request.insert("active_data", profileData.absolutePath());
     }
     request.insert("profile", m_profile);
     request.insert("private", m_private);

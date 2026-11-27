@@ -29,6 +29,9 @@ Rectangle {
             about: settings.tr("About Kyo", "Sobre o Kyo")
         })[id] || id;
     }
+    function searchTerms(id) {
+        return ({appearance:"theme colors tema cores", tabs:"session restore sleep pinned sessões restaurar suspensão fixadas", shortcuts:"keyboard keys Ctrl Alt F5 atalhos teclado",profiles:"backup export import perfis importar exportar", search:"Google DuckDuckGo Brave engines mecanismo keyword palavra-chave",privacy:"tracking history cookies rastreamento histórico",passwords:"credentials login password autofill senhas preencher",downloads:"folder files pasta arquivos",navigation:"sidebar URL address zoom endereço barra",accessibility:"contrast motion transparency scale contraste movimento transparência escala",languages:"language português english idioma",permissions:"site microphone location notifications cache data microfone localização notificações dados",about:"version commit license versão licença"})[id] || "";
+    }
     color: shell.dark ? "#242326" : "#faf9fb"
     radius: 16
     border.width: 1
@@ -95,7 +98,7 @@ Rectangle {
                     id: categoryButton
                     required property string modelData
                     readonly property string label: settings.categoryName(modelData)
-                    visible: !categorySearch.text || label.toLocaleLowerCase().includes(categorySearch.text.toLocaleLowerCase())
+                    visible: !categorySearch.text || (label + " " + settings.searchTerms(modelData)).toLocaleLowerCase().includes(categorySearch.text.toLocaleLowerCase())
                     Layout.fillWidth: true
                     implicitHeight: Math.max(36, categoryLabel.implicitHeight + 16)
                     leftPadding: 33
@@ -487,6 +490,11 @@ Rectangle {
                                 EngineSettingsPanel { shell: settings.shell; category: settings.category }
                             }
                         }
+                        Loader {
+                            Layout.fillWidth:true
+                            active:settings.category === "profiles"
+                            sourceComponent:Component { ProfilesPanel { shell:settings.shell } }
+                        }
                         Text {
                             visible: settings.category === "profiles"
                             Layout.fillWidth: true
@@ -582,6 +590,16 @@ Rectangle {
                             text: settings.tr("New private window", "Nova janela privada")
                             dark: shell.dark
                             onClicked: shell.nativeAction("private_window")
+                        }
+                        Text {
+                            visible:settings.category === "about"
+                            text:backend.buildInfo
+                            color:shell.muted; font.family:kyoFontFamily; font.pixelSize:12
+                        }
+                        SettingsAction {
+                            visible:settings.category === "about"
+                            dark:shell.dark; text:settings.tr("Copy build information", "Copiar informações da versão")
+                            onClicked:shell.send({type:"copy_value",text:backend.buildInfo})
                         }
                         Text {
                             visible: settings.category === "about"

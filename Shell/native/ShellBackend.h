@@ -9,6 +9,7 @@
 class ShellBackend final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap state READ state NOTIFY stateChanged)
+    Q_PROPERTY(QString buildInfo READ buildInfo CONSTANT)
     Q_PROPERTY(QVariantList shortcutCatalog READ shortcutCatalog NOTIFY stateChanged)
     Q_PROPERTY(bool shortcutRecording MEMBER m_shortcutRecording NOTIFY shortcutRecordingChanged)
     Q_PROPERTY(QVariantMap icons READ icons NOTIFY iconsChanged)
@@ -25,6 +26,7 @@ public:
     ~ShellBackend() override;
     QVariantList shortcutCatalog() const { return m_shortcutCatalog; }
     bool shortcutRecording() const { return m_shortcutRecording; }
+    QString buildInfo() const;
     QVariantMap state() const { return m_state; }
     QVariantMap icons() const { return m_icons; }
     void iconUpdated(qulonglong id, bool present);

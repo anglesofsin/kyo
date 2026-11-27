@@ -137,6 +137,7 @@ endpoint HubServer
     fetch_search_suggestions(u64 request_id, String engine_name, String query, WebView::IsPrivate is_private) =|
     post_report(u64 request_id, URL::URL url, Vector<HTTP::Header> headers, ByteString body) =|
     stop_request(u64 request_id) =|
+    manage_browsing_data(u64 view_id, u64 request_id, bool clear, bool cache, bool history, bool site_data) =|
 
     toggle_devtools_enabled() =|
     check_for_updates(WebView::UpdateCheckTrigger trigger) =|

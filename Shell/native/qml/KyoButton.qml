@@ -60,7 +60,7 @@ Button {
         sourceSize.width: Math.round(control.renderedGlyphSize * 2)
         sourceSize.height: Math.round(control.renderedGlyphSize * 2)
         visible: control.iconName.length > 0
-        source: control.iconName ? "icons/" + (control.dark ? "dark/" : "") + control.iconName + ".svg" : ""
+        source: control.iconName ? "icons/" + (control.dark ? "dark/" : "") + control.iconName + ".png" : ""
         opacity: control.enabled ? 1 : 0.35
         Accessible.ignored: true
     }

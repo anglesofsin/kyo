@@ -45,6 +45,17 @@ HubConnection* HubConnection::the_if_connected()
     return s_the;
 }
 
+void HubConnection::manage_browsing_data(u64 view_id, bool clear, bool cache, bool history, bool site_data, Function<void(JsonValue)> callback)
+{
+    auto id=m_next_request_id++;
+    m_browsing_data_requests.set(id,move(callback));
+    async_manage_browsing_data(view_id,id,clear,cache,history,site_data);
+}
+void HubConnection::browsing_data_result(u64 request_id, JsonValue result)
+{
+    if (auto callback=m_browsing_data_requests.take(request_id);callback.has_value()) (*callback)(move(result));
+}
+
 void HubConnection::did_initialize()
 {
     m_did_initialize = true;

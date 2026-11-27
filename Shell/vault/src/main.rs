@@ -1,3 +1,4 @@
+mod profiles;
 use secret_service::{EncryptionType, blocking::SecretService};
 use serde_json::{Value, json};
 use std::{
@@ -38,6 +39,9 @@ fn run(v: &Value, root: &Path) -> Result<Value, String> {
     let op = field(v, "op")?;
     if v["private"].as_bool().ok_or_else(|| err("invalid_request"))? {
         return Err(err("private_mode"));
+    }
+    if op.starts_with("profiles.") {
+        return profiles::run(v);
     }
     if op.starts_with("credentials.") {
         let o = if op == "credentials.unlock" {

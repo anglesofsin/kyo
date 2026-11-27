@@ -16,6 +16,10 @@ ScrollView {
     anchors.margins: 24
     property var addressForm: ({id:"main",name:"",line1:"",line2:"",city:"",region:"",postal_code:"",country:"",phone:"",email:""})
     spacing: 12
+    function errorText(code) {
+        if (!code) return "";
+        return panel.tr(({keyring_locked:"Unlock the Linux keyring and try again.",keyring_unavailable:"The Linux keyring service is unavailable.",keyring_missing:"The Linux keyring service is unavailable.",invalid_origin:"Enter an HTTP(S) origin without a path.",not_found:"No saved credential matches this account.",private_mode:"Vault operations are unavailable in private windows."})[code] || "The operation could not be completed.");
+    }
     function request(op) {
         vaultService.request({op:op, origin:origin.text, username:username.text, password:password.text});
         password.clear();
@@ -33,7 +37,7 @@ ScrollView {
         SettingsAction { dark: shell.dark; text:panel.tr("Reveal"); enabled:!vaultService.state.busy; onClicked:panel.request("credentials.reveal") }
         SettingsAction { dark: shell.dark; text:panel.tr("Delete"); enabled:!shell.privateMode&&!vaultService.state.busy; onClicked:confirm.open() }
     }
-    Label { textFormat:Text.PlainText; text:vaultService.state.error || ""; color:shell.ink; wrapMode:Text.Wrap; Layout.fillWidth:true }
+    Label { textFormat:Text.PlainText; text:panel.errorText(vaultService.state.error); color:shell.ink; wrapMode:Text.Wrap; Layout.fillWidth:true }
     Label { textFormat:Text.PlainText; text:(vaultService.state.value || {}).password || ""; color:shell.ink }
     Repeater { model:vaultService.state.entries || []; delegate:Label { textFormat:Text.PlainText; required property var modelData; text:modelData.username || ""; color:shell.ink } }
     Dialog { id:confirm; title:panel.tr("Delete saved credential?"); modal:true; standardButtons:Dialog.Yes|Dialog.Cancel; onAccepted:panel.request("credentials.delete") }
