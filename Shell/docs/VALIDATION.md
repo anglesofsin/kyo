@@ -42,3 +42,11 @@ Cached favicon restoration for sleeping tabs now reads bounded PNG data from nat
 ## Measured chrome and address actions
 
 `output/kyo-ardia-final-check/validation.json` records17 OpenGL scenes and the SHA-derived resource matching the current QML sources. New-tab and shared traffic-light hover captures were inspected after changing fresh sidebar width to190px, lights to14px, navigation optical bounds/centers, pins41px and tabs34px+3px. Ten native cases passed (`Build/design-final-check-interactions.log`), including real clicks to add/remove bookmarks and open the menu/command field, cached favicon display for a sleeping tab and native rounded viewport masks. The nested address buttons initially failed; separating the address control's input area corrected the click interception.
+
+## Updated runtime verified
+
+Both full build16 and incremental build17 completed successfully (exit0). Build17 includes the latest measured chrome, native rounded masks and cached favicon adapter. The rebuilt FFmpeg required restoring libdrm RUNPATH on its actual requester, libavutil; `Shell/tests/fix_nix_runtime.py` makes the build-artifact repair repeatable using generated runtime paths, without forwarding loader variables to sandboxed helpers.
+
+The real updated browser stayed alive and rendered a loopback fixture with three pins and multiple tabs (`output/kyo-ardia-runtime-verified/window.png`). The capture used a disposable profile and Xvfb. Its script deliberately terminates the browser process group after capture; worker-exit messages from teardown are not a successful graceful-shutdown test.
+
+Current graphical smoke passed redirect/navigation/back/forward/reload, localStorage/cookie, DOM click/title and viewport screenshot (`Build/engine-smoke-06.log`, `output/kyo-engine-smoke-06/result.json`). Full-browser Qt OpenGL crashed with signal11 in this environment; the launcher now defaults to software Qt rendering plus CPU page painting. Standalone Qt OpenGL evidence does not establish full-browser GPU stability. Native macOS materials and full reference feature parity remain incomplete.

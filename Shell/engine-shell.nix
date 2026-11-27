@@ -2,7 +2,7 @@
 { pkgs ? import <nixpkgs> {} }:
 pkgs.mkShell {
   packages = with pkgs; [
-    cmake ninja gcc perl curl pkg-config autoconf autoconf-archive automake
+    patchelf cmake ninja gcc perl curl pkg-config autoconf autoconf-archive automake
     libtool nasm zip unzip python3 git gnumake rustup ncurses groff bison flex
     qt6.qtbase qt6.qtpositioning qt6.qtdeclarative qt6.qtsvg
     glib pcre2 libffi libpulseaudio libxcb-wm wayland wayland-scanner

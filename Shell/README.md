@@ -73,4 +73,6 @@ During development, fetch both remotes at each stable checkpoint, merge new `ori
 
 Runtime checkpoint: upstream `b91e472709597886d5f8683fdee086b7440e07f1`, merged in `2230b7034eb`. This update moved helper executables into `libexec` and renamed WebDriver to `ladybird-driver`; the browser executable remains `Kyo`.
 
-The development launcher paints web pages on the CPU by default while Qt chrome can use OpenGL for materials. `KYO_SAFE_RENDERING=1 Shell/run-kyo` selects the software UI fallback. `KYO_ENABLE_GPU=1` enables the engine's Vulkan page painter on supported systems.
+The development launcher uses CPU page painting and software Qt chrome by default, the combination verified with the current full browser. `KYO_UI_GPU=1 Shell/run-kyo` opts into OpenGL chrome; this currently crashes in the isolated full-browser environment, although the standalone preview passes. `KYO_SAFE_RENDERING=1` forces the fallback. `KYO_ENABLE_GPU=1` enables the engine's Vulkan page painter on supported systems.
+
+After rebuilding vcpkg libraries in the Nix development environment, run `python3 Shell/tests/fix_nix_runtime.py Build/release` inside that environment. It adds the generated build-local runtime directories to the FFmpeg/libatomic requesters' RUNPATHs. Helper processes deliberately filter loader environment variables, so launcher environment changes alone cannot fix their library lookup. This modifies build artifacts only; portable packaging still needs its own bundled-library validation.
