@@ -13,7 +13,8 @@ pkgs.mkShell {
     export PATH="${pkgs.pkg-config-unwrapped}/bin:$PATH"
     export PKG_CONFIG_LIBDIR="$PKG_CONFIG_PATH_FOR_TARGET:$PKG_CONFIG_PATH:${pkgs.libsysprof-capture}/lib/pkgconfig"
     export PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR"
-    export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib ]}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export KYO_NIX_RUNTIME_LIBRARY_PATH="${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib pkgs.libdrm ]}"
+    export LD_LIBRARY_PATH="$KYO_NIX_RUNTIME_LIBRARY_PATH''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     export VCPKG_KEEP_ENV_VARS="LD_LIBRARY_PATH;PKG_CONFIG_LIBDIR"
   '';
 }

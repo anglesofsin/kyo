@@ -295,6 +295,15 @@ void KyoAdapter::metadataChanged(Tab& t, bool immediate)
     auto displayUrl=QString::fromUtf8(bytes.characters(), static_cast<qsizetype>(bytes.length()));
     if(displayUrl.startsWith("about:newtab"))displayUrl="about:newtab";
     if(displayUrl=="about:blank" && t.title()=="New Tab")displayUrl="about:newtab";
+    // Kyo supplies its own new-tab surface instead of Ladybird's first-run page.
+    if (displayUrl == "about:welcome") {
+        auto records = m_shell->backend().state().value("tabs").toList();
+        for (auto const& record : records) {
+            auto info = record.toMap();
+            if (info.value("id").toULongLong() == id && info.value("url").toString() == "about:newtab")
+                displayUrl = "about:newtab";
+        }
+    }
     m_metadataUpdates.insert(id, { { "type", "engine_update" }, { "id", QVariant::fromValue(id) }, { "url", displayUrl }, { "title", t.title().left(512) }, { "loading", t.is_loading() } });
     if (immediate) {
         // Preserve load start/completion even for a navigation faster than the

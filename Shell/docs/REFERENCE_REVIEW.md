@@ -22,4 +22,4 @@ The Ardia screenshots are Retina captures. The 2880px-wide main screenshot has a
 
 ## Still to verify
 
-Current captures need comparison after build. Liquid material is an in-window treatment, not native macOS Liquid Glass. Many advanced features remain incomplete (see PARITY.md). No statement of pixel-perfect parity or full feature completion is supported yet.
+Fourteen current Qt OpenGL scenes are recorded in `output/kyo-ardia-final`; the earlier rich-session scene in `output/kyo-ardia-review2-rich/01-new-tab.png` verifies the sidebar with three pins and multiple tabs. These are isolated shell captures, without a web renderer. The reviewer inspected the light/dark settings, sidebar toolbar, tab/shortcut settings and menu states during iteration. Liquid material is an in-window treatment, not native macOS Liquid Glass. Many advanced features remain incomplete (see PARITY.md). No statement of pixel-perfect parity or full feature completion is supported yet.

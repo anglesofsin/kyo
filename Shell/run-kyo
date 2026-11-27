@@ -9,6 +9,10 @@ fi
 if [[ -d /nix/store && -z ${FONTCONFIG_FILE:-} ]]; then
     export FONTCONFIG_FILE="$kyo_shell_dir/fonts.conf"
 fi
+if [[ -d /nix/store && -r "$kyo_shell_dir/../Build/release/kyo-runtime-library-path" ]]; then
+    IFS= read -r kyo_runtime_paths < "$kyo_shell_dir/../Build/release/kyo-runtime-library-path"
+    export LD_LIBRARY_PATH="$kyo_runtime_paths${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
 # Opt into GPU painting once the local Vulkan driver has been verified.
 if [[ ${KYO_ENABLE_GPU:-0} != 1 ]]; then
     export QT_QUICK_BACKEND=software

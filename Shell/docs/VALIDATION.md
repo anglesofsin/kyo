@@ -26,3 +26,9 @@ The local Nix runtime needed GCC libatomic and FFmpeg libdrm RUNPATH repairs. `S
 ## Isolated startup measurement
 
 `output/kyo-static-cache-review/startup.json` records one sample with disk QML caching disabled: application setup 20 ms, shell constructor 95 ms, ready 325 ms. First capture at 1142 ms includes the intentional 800 ms capture delay. These are shell-only, single-sample measurements under concurrent builds, not browser startup or page-load benchmarks. QML bytecode is compiled during the build and its static cache loader is explicitly retained.
+
+## Ardia design iteration
+
+Seven Qt test cases passed after the typography, settings, navigation, menu and layout changes (`Build/design-ui-final.log`). Fourteen scenes rendered through Mesa OpenGL on an isolated Xvfb display (`output/kyo-ardia-final`). The menu width was increased after review to avoid truncating text beside keyboard hints. A richer shell session independently demonstrates pins and several tabs (`output/kyo-ardia-review2-rich`).
+
+The runtime was subsequently merged through upstream `b91e4727095`. Its rebuild and fresh real-window capture are tracked separately; the older smoke run is not evidence for this newer runtime.

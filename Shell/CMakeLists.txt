@@ -5,6 +5,12 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 else()
     set(KYO_STANDALONE OFF)
 endif()
+# Nix development launches need system libraries outside the conventional /usr paths.
+# Keep this build-local; installed packages supply their own runtime environment.
+if(DEFINED ENV{KYO_NIX_RUNTIME_LIBRARY_PATH})
+    file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/kyo-runtime-library-path"
+        CONTENT "$ENV{KYO_NIX_RUNTIME_LIBRARY_PATH}\n")
+endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_AUTOMOC ON)
 find_package(Qt6 6.10 REQUIRED GLOBAL COMPONENTS Core Gui Widgets Quick QuickWidgets QuickControls2 Svg)

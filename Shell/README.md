@@ -59,7 +59,16 @@ The full environment includes Qt Positioning, GIO/XCB/Wayland, codec build tools
 Once the full build passes, the graphical engine smoke test uses a disposable profile and loopback fixture pages:
 
 ```sh
-python3 Shell/tests/browser_smoke.py Build/release/bin/WebDriver output/kyo-browser-check
+python3 Shell/tests/browser_smoke.py Build/release/bin/ladybird-driver output/kyo-browser-check
 ```
 
 This test has been prepared and syntax checked; it has not yet run against a completed browser binary.
+
+## Keeping the runtime current
+
+`origin` is the Kyo fork; `upstream` is `https://github.com/LadybirdBrowser/ladybird.git`.
+The design branch keeps its own commits and merges upstream history. Commit local work before integrating either remote; review conflicts around executable names, resources, Qt integration and packaging. Do not replace the fork with an upstream reset.
+
+During development, fetch both remotes at each stable checkpoint, merge new `origin/master` work and then `upstream/master`, rebuild affected targets and record the exact runtime revision. No unattended system schedule is installed.
+
+Runtime checkpoint: upstream `b91e472709597886d5f8683fdee086b7440e07f1`, merged in `2230b7034eb`. This update moved helper executables into `libexec` and renamed WebDriver to `ladybird-driver`; the browser executable remains `Kyo`.

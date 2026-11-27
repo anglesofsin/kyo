@@ -334,6 +334,8 @@ pub fn resolve(input: &str, search: &str) -> Result<String, String> {
             "about:history",
             "about:downloads",
             "about:bookmarks",
+            "about:version",
+            "about:welcome",
         ]
         .contains(&input.split('#').next().unwrap_or(input))
         {
@@ -1027,6 +1029,13 @@ mod tests {
             resolve("localhost:8000", "duckduckgo").unwrap(),
             "http://localhost:8000/"
         );
+    }
+    #[test]
+    fn native_first_run_and_version_pages_are_recognized() {
+        for page in ["about:welcome", "about:version"] {
+            assert_eq!(resolve(page, "duckduckgo").unwrap(), page);
+        }
+        assert!(resolve("about:unknown", "duckduckgo").is_err());
     }
     #[test]
     fn active_schemes_are_blocked() {
