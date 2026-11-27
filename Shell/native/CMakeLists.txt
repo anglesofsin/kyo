@@ -65,6 +65,8 @@ if(NOT QT_QML_NO_CACHEGEN)
     set_property(SOURCE ShellView.cpp APPEND PROPERTY COMPILE_DEFINITIONS KYO_QML_COMPILED_CACHE)
 endif()
 qt_add_resources(kyo-shell kyo_shell PREFIX "${KYO_RESOURCE_ROOT}" BASE "qml" FILES ${KYO_QML_ASSETS})
+qt_add_resources(kyo-shell kyo_reader PREFIX "/kyo-reader" BASE "reader"
+    FILES reader/Readability.js reader/reader.js reader/LICENSE.Apache-2.0 reader/NOTICE)
 set_property(SOURCE ShellView.cpp APPEND PROPERTY COMPILE_DEFINITIONS "KYO_QML_RESOURCE_ROOT=\"${KYO_RESOURCE_ROOT}\"")
 add_executable(kyo-shell-preview preview.cpp)
 target_link_libraries(kyo-shell-preview PRIVATE kyo-shell)

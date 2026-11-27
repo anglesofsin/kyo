@@ -26,6 +26,7 @@ pub const DEFAULTS: &[(&str, &str, &str)] = &[
     ("zoom_reset", "Reset zoom", "Ctrl+0"),
     ("fullscreen", "Full screen", "F11"),
     ("devtools", "Developer tools", "F12"),
+    ("reader", "Toggle reader view", "Ctrl+Alt+R"),
     ("sidebar", "Toggle sidebar", "Ctrl+S"),
     ("tab_layout", "Toggle tab layout", "Ctrl+Shift+S"),
     ("next_tab", "Next tab", "Ctrl+PageDown"),

@@ -5,5 +5,6 @@ namespace Ladybird {
 
 class BrowserWindow;
 void connectEngineSettings(ShellBackend&, BrowserWindow&);
+void connectDownloads(ShellBackend&, BrowserWindow&);
 
 }

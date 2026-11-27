@@ -103,6 +103,27 @@ Rectangle {
                     setting: "address_buttons_always"
                     label: panel.tr("Always show address buttons")
                 }
+                PreferenceRow {
+                    shell: panel.shell
+                    setting: "bookmarks_bar"
+                    label: panel.tr("Bookmarks bar")
+                    choices: [panel.tr("Never"), panel.tr("On new tabs"), panel.tr("Always")]
+                    values: ["never", "newTab", "always"]
+                }
+                PreferenceRow {
+                    shell: panel.shell
+                    setting: "reader_font"
+                    label: panel.tr("Reader font")
+                    choices: [panel.tr("Serif"), panel.tr("Sans serif")]
+                    values: ["serif", "sans"]
+                }
+                PreferenceRow {
+                    shell: panel.shell
+                    setting: "reader_size"
+                    label: panel.tr("Reader text size")
+                    choices: ["16", "18", "20", "23", "26"]
+                    values: [16, 18, 20, 23, 26]
+                }
                 ThemePreview {
                     shell: panel.shell
                     Layout.fillWidth: true

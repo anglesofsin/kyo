@@ -79,7 +79,7 @@ with tempfile.TemporaryDirectory(prefix='kyo-window-') as profile:
   wait_for(lambda s:len(s['bookmarks'])==1 and s['bookmarks'][0]['url']==second,'bookmark shortcut saves current page')
   key('ctrl+shift+o')
   time.sleep(0.4)
-  click(450,283,2)
+  click(450,331,2)
   opened=wait_for(lambda s:len(s['tabs'])==2,'bookmark middle click creates a background tab')
   assert opened['active_tab']==2,'Middle click stole focus'
   time.sleep(0.4)

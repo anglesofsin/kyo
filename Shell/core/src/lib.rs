@@ -9,6 +9,8 @@ use url::Url;
 
 pub mod backup;
 mod calculator;
+mod collections;
+pub use collections::BookmarkFolder;
 pub mod shortcuts;
 pub type Id = u64;
 const NEW_TAB: &str = "about:newtab";
@@ -107,6 +109,8 @@ pub struct Tab {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Bookmark {
+    #[serde(default)]
+    pub folder: Option<Id>,
     pub id: Id,
     pub title: String,
     pub url: String,
@@ -148,6 +152,9 @@ pub struct Preferences {
     pub history_suggestions: bool,
     pub new_tab_opens: String,
     pub tab_switcher_order: String,
+    pub bookmarks_bar: String,
+    pub reader_font: String,
+    pub reader_size: u8,
 }
 impl Preferences {
     pub fn validate_accessibility(&self) -> Result<(), String> {
@@ -214,6 +221,9 @@ impl Default for Preferences {
             history_suggestions: true,
             new_tab_opens: "page".into(),
             tab_switcher_order: "recent".into(),
+            bookmarks_bar: "never".into(),
+            reader_font: "serif".into(),
+            reader_size: 18,
         }
     }
 }
@@ -298,6 +308,7 @@ pub struct State {
     pub folders: Vec<Folder>,
     pub closed: Vec<Tab>,
     pub bookmarks: Vec<Bookmark>,
+    pub bookmark_folders: Vec<BookmarkFolder>,
     pub history: Vec<Visit>,
     pub preferences: Preferences,
     pub split: Vec<Id>,
@@ -334,6 +345,7 @@ impl Default for State {
             folders: vec![],
             closed: vec![],
             bookmarks: vec![],
+            bookmark_folders: vec![],
             history: vec![],
             preferences: Preferences::default(),
             split: vec![],
@@ -437,6 +449,44 @@ pub enum Command {
     },
     Bookmark,
     BookmarkAllTabs,
+    BookmarkToFolder {
+        #[serde(default)]
+        folder: Option<Id>,
+    },
+    OpenBookmarkFolder {
+        #[serde(default)]
+        folder: Option<Id>,
+    },
+    ReorderBookmark {
+        id: Id,
+        before: Id,
+    },
+    NewBookmarkFolder {
+        name: String,
+        #[serde(default)]
+        parent: Option<Id>,
+    },
+    RenameBookmarkFolder {
+        id: Id,
+        name: String,
+    },
+    MoveBookmarkFolder {
+        id: Id,
+        #[serde(default)]
+        parent: Option<Id>,
+    },
+    DeleteBookmarkFolder {
+        id: Id,
+    },
+    MoveBookmark {
+        id: Id,
+        #[serde(default)]
+        folder: Option<Id>,
+    },
+    ImportBookmarkTree {
+        folders: Vec<BookmarkFolder>,
+        entries: Vec<Bookmark>,
+    },
     CopyLink {
         url: String,
     },
@@ -1057,6 +1107,9 @@ impl State {
                     || !["recent", "above", "below"].contains(&preferences.after_closing_tab.as_str())
                     || !["page", "command"].contains(&preferences.new_tab_opens.as_str())
                     || !["recent", "inOrder"].contains(&preferences.tab_switcher_order.as_str())
+                    || !["never", "newTab", "always"].contains(&preferences.bookmarks_bar.as_str())
+                    || !["serif", "sans"].contains(&preferences.reader_font.as_str())
+                    || ![16, 18, 20, 23, 26].contains(&preferences.reader_size)
                     || preferences.sleep_minutes > 1440
                 {
                     return Err("Invalid preference".into());
@@ -1066,6 +1119,28 @@ impl State {
                 self.preferences = preferences;
                 effects.push(json!({"type":"preferences", "sleep_minutes":self.preferences.sleep_minutes}));
             }
+            Command::OpenBookmarkFolder { folder } => {
+                let urls = self.bookmark_urls(folder)?;
+                if urls.len() > MAX_TABS.saturating_sub(self.tabs.len()) {
+                    return Err("Tab limit reached".into());
+                }
+                for (index, input) in urls.into_iter().enumerate() {
+                    let command = if index == 0 {
+                        Command::NewTab { input }
+                    } else {
+                        Command::OpenBackground { input }
+                    };
+                    self.apply(command, now, effects, suggestions)?;
+                }
+            }
+            collection @ (Command::BookmarkToFolder { .. }
+            | Command::ReorderBookmark { .. }
+            | Command::NewBookmarkFolder { .. }
+            | Command::RenameBookmarkFolder { .. }
+            | Command::MoveBookmarkFolder { .. }
+            | Command::DeleteBookmarkFolder { .. }
+            | Command::MoveBookmark { .. }
+            | Command::ImportBookmarkTree { .. }) => self.apply_collection(collection)?,
             Command::BookmarkAllTabs => {
                 let pages: Vec<_> = self
                     .tabs
@@ -1081,7 +1156,12 @@ impl State {
                             return Err("Bookmark limit reached".into());
                         }
                         let id = self.allocate()?;
-                        self.bookmarks.push(Bookmark { id, title, url });
+                        self.bookmarks.push(Bookmark {
+                            id,
+                            title,
+                            url,
+                            folder: None,
+                        });
                     }
                 }
             }
@@ -1118,37 +1198,27 @@ impl State {
                     let url = t.url.clone();
                     let title = t.title.clone();
                     let id = self.allocate()?;
-                    self.bookmarks.push(Bookmark { id, title, url });
+                    self.bookmarks.push(Bookmark {
+                        id,
+                        title,
+                        url,
+                        folder: None,
+                    });
                 }
             }
             Command::ImportBookmarkHtml { html } => {
                 if html.len() > 512 * 1024 {
                     return Err("Bookmark HTML exceeds 512 KiB".into());
                 }
-                let document = scraper::Html::parse_document(&html);
-                let selector = scraper::Selector::parse("a[href]").map_err(|_| "Invalid bookmark selector")?;
-                let mut entries = Vec::new();
-                for element in document.select(&selector).take(10001) {
-                    let Some(href) = element.value().attr("href") else {
-                        continue;
-                    };
-                    // Browser exports can contain bookmarklets. Import web pages only.
-                    if !href.to_ascii_lowercase().starts_with("https://")
-                        && !href.to_ascii_lowercase().starts_with("http://")
-                    {
-                        continue;
-                    }
-                    entries.push(Bookmark {
-                        id: 0,
-                        title: element.text().collect::<String>(),
-                        url: href.into(),
-                    });
-                }
-                if entries.is_empty() {
-                    return Err("No web bookmarks were found in this HTML file".into());
-                }
-                self.apply(Command::ImportBookmarks { entries }, now, effects, suggestions)?;
+                let (folders, entries) = collections::parse_html(&html)?;
+                self.apply(
+                    Command::ImportBookmarkTree { folders, entries },
+                    now,
+                    effects,
+                    suggestions,
+                )?;
             }
+
             Command::ImportBookmarks { entries } => {
                 if entries.len() > 10000 || entries.len() + self.bookmarks.len() > 10000 {
                     return Err("Bookmark import exceeds 10,000 entries".into());
@@ -1161,7 +1231,12 @@ impl State {
                     if !self.bookmarks.iter().any(|b| b.url == url) {
                         let id = self.allocate()?;
                         let title = entry.title.chars().filter(|c| !c.is_control()).take(512).collect();
-                        self.bookmarks.push(Bookmark { id, title, url });
+                        self.bookmarks.push(Bookmark {
+                            id,
+                            title,
+                            url,
+                            folder: None,
+                        });
                     }
                 }
             }
@@ -1421,6 +1496,7 @@ impl State {
                     "import_bookmarks",
                     "export_bookmarks",
                     "picture_in_picture",
+                    "reader",
                     "screenshot",
                     "screenshot_full",
                 ]
@@ -1482,6 +1558,9 @@ impl State {
             || !["recent", "above", "below"].contains(&self.preferences.after_closing_tab.as_str())
             || !["page", "command"].contains(&self.preferences.new_tab_opens.as_str())
             || !["recent", "inOrder"].contains(&self.preferences.tab_switcher_order.as_str())
+            || !["never", "newTab", "always"].contains(&self.preferences.bookmarks_bar.as_str())
+            || !["serif", "sans"].contains(&self.preferences.reader_font.as_str())
+            || ![16, 18, 20, 23, 26].contains(&self.preferences.reader_size)
             || self.preferences.sleep_minutes > 1440
         {
             return Err("Invalid persisted preferences".into());
@@ -1506,6 +1585,7 @@ impl State {
             .chain(self.tabs.iter().map(|t| t.id))
             .chain(self.folders.iter().map(|f| f.id))
             .chain(self.bookmarks.iter().map(|b| b.id))
+            .chain(self.bookmark_folders.iter().map(|f| f.id))
             .chain(self.closed.iter().map(|t| t.id))
         {
             if id == 0 || id >= self.next_id || !ids.insert(id) {
@@ -2056,6 +2136,7 @@ mod import_tests {
     fn import_deduplicates_and_allocates_fresh_ids() {
         let mut state = State::default();
         let entry = Bookmark {
+            folder: None,
             id: 999,
             title: "Example".into(),
             url: "https://example.com/".into(),
@@ -2076,11 +2157,13 @@ mod import_tests {
         let mut state = State::default();
         let entries = vec![
             Bookmark {
+                folder: None,
                 id: 1,
                 title: "Good".into(),
                 url: "https://example.com/".into(),
             },
             Bookmark {
+                folder: None,
                 id: 2,
                 title: "Bad".into(),
                 url: "javascript:alert(1)".into(),

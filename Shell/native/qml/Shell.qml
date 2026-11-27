@@ -41,6 +41,13 @@ Item {
     readonly property var activeTab: (browserState.tabs || []).find(t => t.id === browserState.active_tab)
     readonly property string activeUrl: activeTab ? activeTab.url : "about:newtab"
     readonly property bool newTab: activeUrl === "about:newtab" || activeUrl === "about:blank"
+    readonly property bool bookmarksBarVisible: !!browserState.preferences && (browserState.preferences.bookmarks_bar === "always" || (browserState.preferences.bookmarks_bar === "newTab" && newTab))
+    readonly property int bookmarksBarHeight: bookmarksBarVisible ? Math.round(30 * uiScale) : 0
+    property var bookmarkFolder: null
+    function openBookmarks(folder = null) {
+        bookmarkFolder = folder;
+        panel = "bookmarks";
+    }
     readonly property string displayAddress: browserState.preferences && browserState.preferences.show_full_url ? activeUrl : /^https?:/.test(activeUrl) ? activeUrl.replace(/^https?:\/\//, "").split(/[/?#]/)[0] : activeUrl
     property string panel: ""
     property string commandText: ""
@@ -91,7 +98,7 @@ Item {
         return browserMenu.visible;
     }
     function nativeAction(action) {
-        if (action === "history" || action === "bookmarks")
+        if (action === "history" || action === "bookmarks" || action === "downloads")
             panel = action;
         else
             send({
@@ -527,7 +534,7 @@ Item {
     Rectangle {
         id: page
         x: sidebarWidth > 0 ? sidebarWidth : 6
-        y: horizontalTabs ? 86 : look.toolbar_in_sidebar && sidebarWidth > 0 ? 6 : 47
+        y: (horizontalTabs ? 86 : look.toolbar_in_sidebar && sidebarWidth > 0 ? 6 : 47) + bookmarksBarHeight
         width: Math.max(0, appShell.width - x - 6)
         height: Math.max(0, appShell.height - y - 6)
         radius: look.radius
@@ -561,9 +568,18 @@ Item {
         }
     }
     Loader {
+        z: 10
         anchors.fill: parent
         active: appShell.panel !== ""
         sourceComponent: overlay
+    }
+    BookmarksBar {
+        shell: appShell
+        x: page.x
+        y: page.y - height
+        width: page.width
+        height: appShell.bookmarksBarHeight
+        visible: appShell.bookmarksBarVisible
     }
     Component {
         id: overlay
@@ -589,7 +605,7 @@ Item {
                 anchors.centerIn: parent
                 width: appShell.panel === "appearance" ? Math.min(760, appShell.width - 30) : Math.min(640, appShell.width - 36)
                 height: appShell.panel === "appearance" ? Math.min(680, appShell.height - 36) : appShell.panel === "command" ? Math.min(480, 116 + (backend.suggestions.length * 49)) : appShell.panel === "switcher" ? Math.min(480, 72 + appShell.switcherTabs.length * 42) : appShell.panel === "name" ? 200 : Math.min(620, appShell.height - 40)
-                sourceComponent: appShell.panel === "appearance" ? appearance : appShell.panel === "command" ? command : appShell.panel === "name" ? nameDialog : appShell.panel === "switcher" ? tabSwitcher : collection
+                sourceComponent: appShell.panel === "appearance" ? appearance : appShell.panel === "command" ? command : appShell.panel === "name" ? nameDialog : appShell.panel === "switcher" ? tabSwitcher : appShell.panel === "downloads" ? downloads : collection
             }
         }
     }
@@ -608,6 +624,10 @@ Item {
     Component {
         id: tabSwitcher
         TabSwitcher { shell: appShell }
+    }
+    Component {
+        id: downloads
+        DownloadsPanel { shell: appShell }
     }
     Component {
         id: collection
@@ -782,6 +802,11 @@ Item {
             text: qsTr("Print…")
             enabled: false
             onTriggered: nativeAction("print")
+        }
+        KyoMenuItem {
+            text: qsTr("Toggle reader view")
+            enabled: /^https?:/.test(appShell.activeUrl)
+            onTriggered: nativeAction("reader")
         }
         KyoMenuItem {
             text: qsTr("Picture in picture")

@@ -9,6 +9,7 @@
 class ShellBackend final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap state READ state NOTIFY stateChanged)
+    Q_PROPERTY(QVariantList downloads READ downloads NOTIFY downloadsChanged)
     Q_PROPERTY(QString buildInfo READ buildInfo CONSTANT)
     Q_PROPERTY(QVariantList shortcutCatalog READ shortcutCatalog NOTIFY stateChanged)
     Q_PROPERTY(bool shortcutRecording MEMBER m_shortcutRecording NOTIFY shortcutRecordingChanged)
@@ -28,6 +29,9 @@ public:
     bool shortcutRecording() const { return m_shortcutRecording; }
     QString buildInfo() const;
     QVariantMap state() const { return m_state; }
+    QVariantList downloads() const { return m_downloads; }
+    void setDownloads(QVariantList const& value) { if (m_downloads != value) { m_downloads = value; emit downloadsChanged(); } }
+    Q_INVOKABLE void downloadCommand(QString const& action, QString const& id = {}) { emit downloadRequested(action, id); }
     QVariantMap icons() const { return m_icons; }
     void iconUpdated(qulonglong id, bool present);
     QVariantList suggestions() const { return m_suggestions; }
@@ -54,6 +58,8 @@ public:
     Q_INVOKABLE void resizeWindow(int edges) { emit resizeWindowRequested(edges); }
     void fail(QString const& message);
 signals:
+    void downloadsChanged();
+    void downloadRequested(QString const& action, QString const& id);
     void shortcutRecordingChanged();
     void engineStateChanged();
     void engineRequest(QVariantMap const& request);
@@ -75,6 +81,7 @@ private:
     QProcess m_worker;
     QByteArray m_buffer;
     QVariantMap m_state;
+    QVariantList m_downloads;
     QVariantMap m_engineState;
     QVariantMap m_icons;
     qulonglong m_iconRevision { 0 };

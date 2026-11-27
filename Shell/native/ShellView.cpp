@@ -63,6 +63,7 @@ private:
 static void loadResources()
 {
     Q_INIT_RESOURCE(kyo_shell);
+    Q_INIT_RESOURCE(kyo_reader);
 #ifdef KYO_QML_COMPILED_CACHE
     Q_INIT_RESOURCE(qmlcache_kyo_shell);
 #endif

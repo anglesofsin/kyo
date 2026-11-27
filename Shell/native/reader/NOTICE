@@ -1,0 +1,7 @@
+Mozilla Readability 0.6.0
+Copyright (c) 2010 Arc90 Inc
+Apache-2.0
+Source: https://github.com/mozilla/readability
+The pinned minified expression was sourced from Ardia revision 65de1ce,
+apps/browser/src/state/reader/readabilitySource.ts, which retains this license.
+Kyo reader.js is an independent controller; no Ardia GPL reader controller is copied.

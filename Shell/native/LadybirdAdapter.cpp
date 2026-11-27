@@ -117,6 +117,7 @@ KyoAdapter::KyoAdapter(BrowserWindow& window)
     });
     connect(&m_shell->backend(), &ShellBackend::readyChanged, this, [this] { if(m_shell->backend().ready())initialize(); });
     connectEngineSettings(m_shell->backend(), m_window);
+    connectDownloads(m_shell->backend(), m_window);
     if (auto* vault = m_shell->findChild<VaultBridge*>()) {
         connect(vault, &VaultBridge::fillReady, this, [this](QVariantMap const& value) {
             auto active = m_shell->backend().state().value("active_tab").toULongLong();
@@ -719,8 +720,33 @@ void KyoAdapter::execute(QVariantMap const& effect)
             native = app.stop_action();
         else if (action == "find")
             native = app.find_in_page_action();
-        else if (action == "downloads")
-            native = app.open_downloads_action();
+        else if (action == "downloads") {
+            m_shell->quick().setFocus(Qt::ShortcutFocusReason);
+            if (auto* root = m_shell->quick().rootObject())
+                root->setProperty("panel", "downloads");
+        }
+        else if (action == "reader") {
+            auto* current = m_window.current_tab();
+            if (!current || !current->is_loaded() || (current->url().scheme() != "https"sv && current->url().scheme() != "http"sv)) {
+                m_shell->backend().fail(tr("Reader view requires a loaded web page."));
+            } else {
+                QFile library(":/kyo-reader/Readability.js");
+                QFile controller(":/kyo-reader/reader.js");
+                if (!library.open(QIODevice::ReadOnly) || !controller.open(QIODevice::ReadOnly)) {
+                    m_shell->backend().fail(tr("Reader resources could not be loaded."));
+                } else {
+                    auto preferences = m_shell->backend().state().value("preferences").toMap();
+                    auto* root = m_shell->quick().rootObject();
+                    auto look = QJsonDocument(QJsonObject { { "dark", root && root->property("dark").toBool() }, { "font", preferences.value("reader_font").toString() }, { "size", preferences.value("reader_size").toInt() }, { "language", preferences.value("ui_language").toString() } }).toJson(QJsonDocument::Compact);
+                    auto script = QByteArray("(() => { const Readability = ") + library.readAll() + "; const look = " + look + ";\n" + controller.readAll() + "\n})();";
+                    auto source = String::from_utf8(StringView(script.constData(), static_cast<size_t>(script.size())));
+                    if (source.is_error())
+                        m_shell->backend().fail(tr("Reader resources are invalid."));
+                    else
+                        current->view().run_javascript(source.release_value());
+                }
+            }
+        }
         else if (action == "engine_settings")
             native = app.open_settings_action();
         else if (action == "private_window")
@@ -779,8 +805,12 @@ void KyoAdapter::execute(QVariantMap const& effect)
                     QJsonParseError error;
                     auto document = QJsonDocument::fromJson(file.readAll(), &error);
                     auto entries = document.isArray() ? document.array() : document.object().value("bookmarks").toArray();
-                    if (error.error != QJsonParseError::NoError || entries.isEmpty())
+                    auto folders = document.isObject() ? document.object().value("folders").toArray() : QJsonArray {};
+                    bool unsupported = document.isObject() && document.object().value("format").toString() == "kyo-bookmarks" && document.object().value("version").toInt() != 1;
+                    if (error.error != QJsonParseError::NoError || unsupported || (entries.isEmpty() && folders.isEmpty()))
                         m_shell->backend().fail(tr("Choose a valid Kyo bookmark JSON file."));
+                    else if (document.isObject() && document.object().value("format").toString() == "kyo-bookmarks" && document.object().value("version").toInt() == 1)
+                        m_shell->backend().command({ { "type", "import_bookmark_tree" }, { "entries", entries.toVariantList() }, { "folders", folders.toVariantList() } });
                     else
                         m_shell->backend().command({ { "type", "import_bookmarks" }, { "entries", entries.toVariantList() } });
                 }
@@ -792,13 +822,29 @@ void KyoAdapter::execute(QVariantMap const& effect)
                 auto bookmarks = m_shell->backend().state().value("bookmarks").toList();
                 QByteArray bytes;
                 if (QFileInfo(path).suffix().compare("json", Qt::CaseInsensitive) == 0)
-                    bytes = QJsonDocument(QJsonArray::fromVariantList(bookmarks)).toJson();
+                    bytes = QJsonDocument(QJsonObject { { "format", "kyo-bookmarks" }, { "version", 1 }, { "bookmarks", QJsonArray::fromVariantList(bookmarks) }, { "folders", QJsonArray::fromVariantList(m_shell->backend().state().value("bookmark_folders").toList()) } }).toJson();
                 else {
                     QString html = "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<meta charset=\"UTF-8\">\n<title>Kyo bookmarks</title>\n<h1>Kyo bookmarks</h1>\n<DL><p>\n";
-                    for (auto const& entry : bookmarks) {
-                        auto item = entry.toMap();
-                        html += "<DT><A HREF=\"" + item.value("url").toString().toHtmlEscaped() + "\">" + item.value("title").toString().toHtmlEscaped() + "</A>\n";
-                    }
+                    auto folders = m_shell->backend().state().value("bookmark_folders").toList();
+                    auto appendFolder = [&](auto&& append, QVariant const& parent, int depth) -> void {
+                        if (depth > 64)
+                            return;
+                        for (auto const& value : folders) {
+                            auto folder = value.toMap();
+                            if (folder.value("parent") != parent && !(folder.value("parent").isNull() && parent.isNull()))
+                                continue;
+                            html += "<DT><H3>" + folder.value("name").toString().toHtmlEscaped() + "</H3>\n<DL><p>\n";
+                            append(append, folder.value("id"), depth + 1);
+                            html += "</DL><p>\n";
+                        }
+                        for (auto const& entry : bookmarks) {
+                            auto item = entry.toMap();
+                            if (item.value("folder") != parent && !(item.value("folder").isNull() && parent.isNull()))
+                                continue;
+                            html += "<DT><A HREF=\"" + item.value("url").toString().toHtmlEscaped() + "\">" + item.value("title").toString().toHtmlEscaped() + "</A>\n";
+                        }
+                    };
+                    appendFolder(appendFolder, QVariant {}, 0);
                     html += "</DL><p>\n";
                     bytes = html.toUtf8();
                 }

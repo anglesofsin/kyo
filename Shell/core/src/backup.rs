@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 //! Explicit configuration backups. Never includes browsing sessions or secrets.
-use crate::{Bookmark, Folder, Preferences, Space, State};
+use crate::{Bookmark, BookmarkFolder, Folder, Preferences, Space, State};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize)]
@@ -12,6 +12,8 @@ struct Backup {
     spaces: Vec<Space>,
     folders: Vec<Folder>,
     bookmarks: Vec<Bookmark>,
+    #[serde(default)]
+    bookmark_folders: Vec<BookmarkFolder>,
 }
 
 pub fn export(state: &State) -> Result<String, String> {
@@ -25,6 +27,7 @@ pub fn export(state: &State) -> Result<String, String> {
         spaces: state.spaces.clone(),
         folders: state.folders.clone(),
         bookmarks: state.bookmarks.clone(),
+        bookmark_folders: state.bookmark_folders.clone(),
     })
     .map_err(|e| e.to_string())
 }
@@ -42,6 +45,7 @@ pub fn restore(state: &mut State, input: &str) -> Result<(), String> {
         || backup.spaces.is_empty()
         || backup.spaces.len() > 256
         || backup.bookmarks.len() > 100_000
+        || backup.bookmark_folders.len() > 512
     {
         return Err("Unsupported or invalid Kyo backup".into());
     }
@@ -52,6 +56,7 @@ pub fn restore(state: &mut State, input: &str) -> Result<(), String> {
         .map(|x| x.id)
         .chain(backup.folders.iter().map(|x| x.id))
         .chain(backup.bookmarks.iter().map(|x| x.id))
+        .chain(backup.bookmark_folders.iter().map(|x| x.id))
     {
         if id == 0 || !seen.insert(id) {
             return Err("Invalid backup identifiers".into());
@@ -73,14 +78,33 @@ pub fn restore(state: &mut State, input: &str) -> Result<(), String> {
         folder.id = candidate.next_id;
         candidate.next_id = candidate.next_id.checked_add(1).ok_or("Identifier overflow")?;
     }
+    let mut bookmark_folder_remap = std::collections::HashMap::new();
+    for folder in &backup.bookmark_folders {
+        let id = candidate.next_id;
+        candidate.next_id = candidate.next_id.checked_add(1).ok_or("Identifier overflow")?;
+        bookmark_folder_remap.insert(folder.id, id);
+    }
+    let mut bookmark_folders = backup.bookmark_folders;
+    for folder in &mut bookmark_folders {
+        folder.id = bookmark_folder_remap[&folder.id];
+        folder.parent = folder
+            .parent
+            .map(|id| bookmark_folder_remap.get(&id).copied().ok_or("Unknown bookmark parent"))
+            .transpose()?;
+    }
     let mut bookmarks = backup.bookmarks;
     for bookmark in &mut bookmarks {
+        bookmark.folder = bookmark
+            .folder
+            .map(|id| bookmark_folder_remap.get(&id).copied().ok_or("Unknown bookmark folder"))
+            .transpose()?;
         bookmark.id = candidate.next_id;
         candidate.next_id = candidate.next_id.checked_add(1).ok_or("Identifier overflow")?;
     }
     candidate.spaces = spaces;
     candidate.folders = folders;
     candidate.bookmarks = bookmarks;
+    candidate.bookmark_folders = bookmark_folders;
     candidate.active_space = candidate.spaces[0].id;
     // Configuration restoration preserves every open page; group assignments
     // from an unrelated session must not retain dangling references.

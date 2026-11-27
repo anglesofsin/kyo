@@ -11,16 +11,83 @@ Rectangle {
     radius: 14
     objectName: "collectionPanel-" + kind
     property var menuEntry: ({})
+    property var currentFolder: shell.bookmarkFolder || null
+    property bool editingFolder: false
+    readonly property var folders: shell.browserState.bookmark_folders || []
+    readonly property var folderRecord: folders.find(f => f.id === currentFolder)
+    Component.onCompleted: {
+        if (currentFolder !== null && !folders.some(f => f.id === currentFolder))
+            currentFolder = null;
+    }
+    Connections {
+        target: backend
+        function onStateChanged() {
+            if (panel.currentFolder !== null && !(backend.state.bookmark_folders || []).some(f => f.id === panel.currentFolder))
+                panel.currentFolder = null;
+        }
+    }
+    property int openCount: 0
+    function openFolder() {
+        const descendants = [currentFolder];
+        let changed = true;
+        while (changed && descendants.length <= 512) {
+            changed = false;
+            for (const folder of folders) {
+                if ((currentFolder === null || descendants.includes(folder.parent)) && !descendants.includes(folder.id)) {
+                    descendants.push(folder.id);
+                    changed = true;
+                }
+            }
+        }
+        openCount = new Set((shell.browserState.bookmarks || []).filter(b => currentFolder === null || descendants.includes(b.folder)).map(b => b.url)).size;
+        if (openCount > 15)
+            openConfirm.open();
+        else
+            openFolderNow();
+    }
+    function openFolderNow() {
+        shell.send({type: "open_bookmark_folder", folder: currentFolder});
+        shell.panel = "";
+    }
+    function folderPath(id) {
+        let parts = [];
+        let seen = [];
+        while (id !== null && id !== undefined && seen.length < 64 && !seen.includes(id)) {
+            seen.push(id);
+            const folder = folders.find(f => f.id === id);
+            if (!folder) break;
+            parts.unshift(folder.name);
+            id = folder.parent;
+        }
+        return parts.join(" / ");
+    }
+    function newFolder() {
+        editingFolder = true;
+        menuEntry = {id: 0};
+        editTitle.text = "";
+        editor.open();
+        editTitle.forceActiveFocus();
+    }
     function openEntry(entry, newTab = false, background = false) {
+        if (entry.isFolder) {
+            currentFolder = entry.id;
+            filter.text = "";
+            return;
+        }
         shell.send({type: background ? "open_background" : newTab ? "new_tab" : "navigate", input: entry.url});
         if (!background)
             shell.panel = "";
     }
     function removeEntry(entry) {
+        if (entry.isFolder) {
+            shell.send({type: "delete_bookmark_folder", id: entry.id});
+            return;
+        }
         shell.send(panel.kind === "history" ? {type: "remove_history", url: entry.url} : {type: "remove_bookmark", id: entry.id});
     }
     function editEntry(entry) {
         panel.menuEntry = entry;
+        editingFolder = !!entry.isFolder;
         editTitle.text = entry.title;
         editUrl.text = entry.url;
         editor.open();
@@ -47,6 +114,47 @@ Rectangle {
                 text: qsTr("Close panel")
                 dark: shell.dark
                 onClicked: shell.panel = ""
+            }
+        }
+        RowLayout {
+            visible: panel.kind === "bookmarks"
+            Layout.fillWidth: true
+            KyoButton {
+                symbol: "‹"
+                dark: shell.dark
+                reducedMotion: shell.look.reduced_motion
+                text: qsTr("Parent folder")
+                enabled: panel.currentFolder !== null
+                onClicked: panel.currentFolder = panel.folderRecord ? panel.folderRecord.parent : null
+            }
+            Text {
+                text: panel.currentFolder === null ? qsTr("Bookmarks") : panel.folderPath(panel.currentFolder)
+                textFormat: Text.PlainText
+                color: shell.muted
+                font.family: kyoFontFamily
+                font.pixelSize: 12
+                elide: Text.ElideMiddle
+                Layout.fillWidth: true
+            }
+            KyoButton {
+                symbol: "+"
+                text: qsTr("Bookmark current page here")
+                dark: shell.dark
+                reducedMotion: shell.look.reduced_motion
+                enabled: /^https?:/.test(shell.activeUrl)
+                onClicked: shell.send({type: "bookmark_to_folder", folder: panel.currentFolder})
+            }
+            KyoAction {
+                text: qsTr("Open all")
+                dark: shell.dark
+                reducedMotion: shell.look.reduced_motion
+                onClicked: panel.openFolder()
+            }
+            KyoAction {
+                text: qsTr("New folder…")
+                dark: shell.dark
+                reducedMotion: shell.look.reduced_motion
+                onClicked: panel.newFolder()
             }
         }
         TextField {
@@ -80,7 +188,14 @@ Rectangle {
             Layout.fillHeight: true
             clip: true
             reuseItems: true
-            model: (panel.kind === "history" ? (shell.browserState.history || []).map(item => Object.assign({}, item, {day: Qt.formatDate(new Date(item.at * 1000), Qt.DefaultLocaleLongDate)})) : (shell.browserState.bookmarks || [])).filter(item => (item.title + item.url).toLowerCase().includes(filter.text.toLowerCase()))
+            model: {
+                const query = filter.text.toLowerCase();
+                if (panel.kind === "history")
+                    return (shell.browserState.history || []).filter(item => (item.title + item.url).toLowerCase().includes(query)).map(item => Object.assign({}, item, {day: Qt.formatDate(new Date(item.at * 1000), Qt.DefaultLocaleLongDate)}));
+                const folders = panel.folders.filter(f => (query.length > 0 || (f.parent || null) === panel.currentFolder) && f.name.toLowerCase().includes(query)).map(f => ({id: f.id, title: f.name, url: "", isFolder: true}));
+                const entries = (shell.browserState.bookmarks || []).filter(item => (query.length > 0 || (item.folder || null) === panel.currentFolder) && (item.title + item.url).toLowerCase().includes(query));
+                return folders.concat(entries);
+            }
             section.property: panel.kind === "history" ? "day" : ""
             section.criteria: ViewSection.FullString
             section.delegate: Text {
@@ -113,7 +228,7 @@ Rectangle {
                 contentItem: RowLayout {
                     spacing: 10
                     Image {
-                        source: "icons/" + (shell.dark ? "dark/" : "") + (panel.kind === "history" ? "history" : "bookmark") + ".svg"
+                        source: "icons/" + (shell.dark ? "dark/" : "") + (entryRow.modelData.isFolder ? "folder" : panel.kind === "history" ? "history" : "bookmark") + ".png"
                         sourceSize.width: 14
                         sourceSize.height: 14
                         Layout.preferredWidth: 14
@@ -220,26 +335,88 @@ Rectangle {
         }
         KyoMenuItem {
             text: qsTr("Open in new tab")
+            visible: !panel.menuEntry.isFolder
+            height: visible ? implicitHeight : 0
             onTriggered: panel.openEntry(panel.menuEntry, true)
         }
         KyoMenuItem {
             text: qsTr("Open in background tab")
+            visible: !panel.menuEntry.isFolder
+            height: visible ? implicitHeight : 0
             onTriggered: panel.openEntry(panel.menuEntry, false, true)
         }
         KyoMenuItem {
             text: qsTr("Copy link")
+            visible: !panel.menuEntry.isFolder
+            height: visible ? implicitHeight : 0
             onTriggered: shell.send({type: "copy_link", url: panel.menuEntry.url})
         }
         KyoMenuItem {
-            text: qsTr("Edit bookmark…")
+            text: panel.menuEntry.isFolder ? qsTr("Rename folder…") : qsTr("Edit bookmark…")
             visible: panel.kind === "bookmarks"
             height: visible ? implicitHeight : 0
             onTriggered: panel.editEntry(panel.menuEntry)
         }
+        KyoMenu {
+            title: qsTr("Move to folder")
+            dark: shell.dark
+            reducedMotion: shell.look.reduced_motion
+            visible: panel.kind === "bookmarks"
+            KyoMenuItem {
+                text: qsTr("Bookmarks root")
+                onTriggered: shell.send(panel.menuEntry.isFolder ? {type: "move_bookmark_folder", id: panel.menuEntry.id, parent: null} : {type: "move_bookmark", id: panel.menuEntry.id, folder: null})
+            }
+            Repeater {
+                model: panel.folders
+                delegate: KyoMenuItem {
+                    required property var modelData
+                    text: panel.folderPath(modelData.id)
+                    enabled: !panel.menuEntry.isFolder || panel.menuEntry.id !== modelData.id
+                    onTriggered: shell.send(panel.menuEntry.isFolder ? {type: "move_bookmark_folder", id: panel.menuEntry.id, parent: modelData.id} : {type: "move_bookmark", id: panel.menuEntry.id, folder: modelData.id})
+                }
+            }
+        }
         KyoMenuSeparator {}
         KyoMenuItem {
-            text: panel.kind === "history" ? qsTr("Remove from history") : qsTr("Remove bookmark")
+            text: panel.menuEntry.isFolder ? qsTr("Remove folder and keep contents") : panel.kind === "history" ? qsTr("Remove from history") : qsTr("Remove bookmark")
             onTriggered: panel.removeEntry(panel.menuEntry)
+        }
+    }
+    Popup {
+        id: openConfirm
+        parent: Overlay.overlay
+        x: (parent.width - width) / 2
+        y: (parent.height - height) / 2
+        width: Math.min(380, parent.width - 32)
+        padding: 20
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape
+        background: Rectangle { radius: 14; color: shell.dark ? "#2b282f" : "#faf9fb"; border.width: 1; border.color: shell.dark ? "#30ffffff" : "#22000000" }
+        contentItem: ColumnLayout {
+            spacing: 14
+            Text {
+                text: qsTr("Open %1 tabs?").arg(panel.openCount)
+                textFormat: Text.PlainText
+                color: shell.ink
+                font.family: kyoFontFamily
+                font.pixelSize: 17
+                font.weight: Font.DemiBold
+            }
+            RowLayout {
+                KyoAction {
+                    text: qsTr("Cancel")
+                    dark: shell.dark
+                    reducedMotion: shell.look.reduced_motion
+                    onClicked: openConfirm.close()
+                }
+                KyoAction {
+                    text: qsTr("Open tabs")
+                    dark: shell.dark
+                    reducedMotion: shell.look.reduced_motion
+                    onClicked: panel.openFolderNow()
+                }
+            }
         }
     }
     Popup {
@@ -262,7 +439,7 @@ Rectangle {
         contentItem: ColumnLayout {
             spacing: 12
             Text {
-                text: qsTr("Edit bookmark")
+                text: panel.editingFolder ? (panel.menuEntry.id ? qsTr("Rename folder") : qsTr("New folder")) : qsTr("Edit bookmark")
                 font.family: kyoFontFamily
                 font.pixelSize: 17
                 font.weight: Font.DemiBold
@@ -287,6 +464,7 @@ Rectangle {
             }
             TextField {
                 id: editUrl
+                visible: !panel.editingFolder
                 objectName: "bookmarkEditUrl"
                 Layout.fillWidth: true
                 placeholderText: qsTr("Address")
@@ -315,10 +493,13 @@ Rectangle {
                     reducedMotion: shell.look.reduced_motion
                     objectName: "bookmarkSave"
                     text: qsTr("Save")
-                    enabled: editUrl.text.trim().length > 0
+                    enabled: panel.editingFolder ? editTitle.text.trim().length > 0 : editUrl.text.trim().length > 0
                     dark: shell.dark
                     onClicked: {
-                        shell.send({type: "update_bookmark", id: panel.menuEntry.id, title: editTitle.text, url: editUrl.text});
+                        if (panel.editingFolder)
+                            shell.send(panel.menuEntry.id ? {type: "rename_bookmark_folder", id: panel.menuEntry.id, name: editTitle.text} : {type: "new_bookmark_folder", parent: panel.currentFolder, name: editTitle.text});
+                        else
+                            shell.send({type: "update_bookmark", id: panel.menuEntry.id, title: editTitle.text, url: editUrl.text});
                         editor.close();
                     }
                 }

@@ -28,6 +28,56 @@ static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 class ShellTest : public QObject {
     Q_OBJECT
 private slots:
+    void bookmarkFoldersAndBarFollowPersistedState()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        shell.backend().command({ { "type", "new_bookmark_folder" }, { "name", "Research" } });
+        QTRY_COMPARE(shell.backend().state().value("bookmark_folders").toList().size(), 1);
+        auto folder = shell.backend().state().value("bookmark_folders").toList().first().toMap().value("id");
+        shell.backend().command({ { "type", "navigate" }, { "input", "https://example.org/" } });
+        shell.backend().command({ { "type", "bookmark_to_folder" }, { "folder", folder } });
+        QTRY_COMPARE(shell.backend().state().value("bookmarks").toList().size(), 1);
+        auto prefs = shell.backend().state().value("preferences").toMap();
+        prefs["bookmarks_bar"] = "always";
+        shell.backend().command({ { "type", "preferences" }, { "preferences", prefs } });
+        auto* root = shell.quick().rootObject();
+        QTRY_VERIFY(root->property("bookmarksBarVisible").toBool());
+        auto* bar = findVisualItem(root, "bookmarksBar");
+        QVERIFY(bar);
+        QVERIFY(bar->height() > 0);
+        root->setProperty("panel", "bookmarks");
+        QQuickItem* panel = nullptr;
+        QTRY_VERIFY((panel = findVisualItem(root, "collectionPanel-bookmarks")));
+        QQuickItem* row = nullptr;
+        QTRY_VERIFY((row = findVisualItem(root, "collectionRow-bookmarks-0")));
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, row->mapToScene(QPointF(80, 18)).toPoint());
+        QTRY_COMPARE(panel->property("currentFolder"), folder);
+        QDir().mkpath("output/kyo-bookmark-tree");
+        QTest::qWait(120);
+        QVERIFY(shell.quick().grab().save("output/kyo-bookmark-tree/folder.png"));
+        QVERIFY(shell.backend().error().isEmpty());
+    }
+    void downloadsPanelUsesChromeBridge()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        shell.backend().setDownloads({ QVariantMap { { "id", "18446744073709551614" }, { "name", "Example.bin" }, { "status", "paused" }, { "description", "Paused" }, { "progress", 0.5 }, { "knownSize", true }, { "canResume", true } } });
+        QSignalSpy requests(&shell.backend(), &ShellBackend::downloadRequested);
+        auto* root = shell.quick().rootObject();
+        root->setProperty("panel", "downloads");
+        QQuickItem* panel = nullptr;
+        QTRY_VERIFY((panel = findVisualItem(root, "downloadsPanel")));
+        QVERIFY(panel->isVisible());
+        QVERIFY(shell.backend().error().isEmpty());
+        shell.backend().downloadCommand("resume", "18446744073709551614");
+        QCOMPARE(requests.count(), 1);
+        QCOMPARE(requests.first().at(1).toString(), QString("18446744073709551614"));
+    }
     void settingsCategoriesAndPortugueseRemainUsable()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);
