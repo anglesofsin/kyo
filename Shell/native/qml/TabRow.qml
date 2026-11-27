@@ -159,6 +159,10 @@ Item {
             onTriggered: shell.send({type: row.tab.sleeping ? "select_tab" : "request_sleep", id: row.tab.id})
         }
         KyoMenuItem {
+            text: qsTr("Move to new window")
+            onTriggered: shell.send({type: "detach_tab", id: row.tab.id})
+        }
+        KyoMenuItem {
             text: qsTr("Duplicate tab")
             onTriggered: shell.send({
                 type: "duplicate",
@@ -174,7 +178,7 @@ Item {
         }
         KyoMenuItem {
             text: qsTr("Split beside current tab")
-            enabled: !row.active
+            enabled: !row.active && row.tab.url !== "about:newtab" && shell.activeUrl !== "about:newtab"
             onTriggered: shell.send({
                 type: "split",
                 id: row.tab.id
@@ -182,7 +186,7 @@ Item {
         }
         KyoMenuItem {
             text: qsTr("Split below current tab")
-            enabled: !row.active
+            enabled: !row.active && row.tab.url !== "about:newtab" && shell.activeUrl !== "about:newtab"
             onTriggered: shell.send({
                 type: "split",
                 id: row.tab.id,

@@ -12,6 +12,8 @@ mod calculator;
 mod collections;
 pub use collections::{BookmarkFolder, BookmarkRemoval};
 mod groups;
+mod splits;
+pub use splits::SplitLayout;
 mod routing;
 pub use routing::HostRoute;
 pub mod shortcuts;
@@ -102,6 +104,8 @@ pub struct Folder {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Tab {
     pub id: Id,
+    #[serde(default)]
+    pub session_history: Option<String>,
     #[serde(default)]
     pub opener: Option<Id>,
     pub space: Id,
@@ -360,6 +364,8 @@ pub struct State {
     pub history: Vec<Visit>,
     pub preferences: Preferences,
     pub split: Vec<Id>,
+    pub split_sizes: Vec<u32>,
+    pub split_layouts: Vec<SplitLayout>,
     pub split_vertical: bool,
     #[serde(skip)]
     pub private: bool,
@@ -378,6 +384,7 @@ impl Default for State {
             active_space: 1,
             tabs: vec![Tab {
                 id: 2,
+                session_history: None,
                 opener: None,
                 space: 1,
                 folder: None,
@@ -400,6 +407,8 @@ impl Default for State {
             history: vec![],
             preferences: Preferences::default(),
             split: vec![],
+            split_sizes: vec![],
+            split_layouts: vec![],
             split_vertical: false,
             private: false,
         }
@@ -486,6 +495,27 @@ pub enum Command {
         id: Id,
         #[serde(default)]
         color: Option<String>,
+    },
+    SetSplitSizes {
+        ids: Vec<Id>,
+        sizes: Vec<u32>,
+    },
+    ForgetTab {
+        id: Id,
+    },
+    DetachTab {
+        id: Id,
+    },
+    EngineFlags {
+        id: Id,
+        pinned: bool,
+        muted: bool,
+        #[serde(default)]
+        pinned_url: Option<String>,
+    },
+    EngineSession {
+        id: Id,
+        history: String,
     },
     ClearSpaceTabs,
     CloseOthers {
@@ -842,6 +872,7 @@ impl State {
         let id = self.allocate()?;
         self.tabs.push(Tab {
             id,
+            session_history: None,
             opener: None,
             space,
             folder: None,
@@ -850,7 +881,7 @@ impl State {
             pinned: false,
             pinned_url: None,
             muted: false,
-            loading: false,
+            loading: url != NEW_TAB && url != "about:blank",
             sleeping: false,
             last_used: now,
         });
@@ -871,6 +902,8 @@ impl State {
         self.tabs.insert(position, created);
         self.active_tab = id;
         self.active_space = space;
+        self.split.clear();
+        self.split_sizes.clear();
         effects.push(json!({"type":"open", "id":id, "url":url}));
         if url == NEW_TAB && self.preferences.new_tab_opens == "command" {
             effects.push(json!({"type":"show_command"}));
@@ -925,8 +958,13 @@ impl State {
         self.tabs[i].sleeping = false;
         if !self.split.contains(&id) {
             self.split.clear();
+            self.split_sizes.clear();
         }
+        let restore_split = self.activate_saved_split(id);
         effects.push(json!({"type":"activate", "id":id}));
+        if restore_split {
+            effects.push(json!({"type":"split", "ids":self.split, "vertical":self.split_vertical}));
+        }
         Ok(())
     }
     fn close(&mut self, id: Id, now: u64, effects: &mut Vec<Value>) -> Result<(), String> {
@@ -950,9 +988,12 @@ impl State {
         self.split.retain(|t| *t != id);
         if self.split.len() < 2 {
             self.split.clear();
+            self.split_sizes.clear();
         }
+        self.prune_split_layouts();
         effects.push(json!({"type":"close", "id":id}));
-        if self.active_tab == id {
+        let closed_active = self.active_tab == id;
+        if closed_active {
             if let Some(next) = self
                 .tabs
                 .iter()
@@ -983,6 +1024,10 @@ impl State {
             } else {
                 self.open(NEW_TAB.into(), now, effects)?;
             }
+        }
+        if !closed_active && self.split.len() >= 2 {
+            self.activate_saved_split(self.active_tab);
+            effects.push(json!({"type":"split", "ids":self.split, "vertical":self.split_vertical}));
         }
         Ok(())
     }
@@ -1109,6 +1154,8 @@ impl State {
                 }
                 let active = self.active_tab;
                 let active_space = self.active_space;
+                let split = self.split.clone();
+                let split_sizes = self.split_sizes.clone();
                 let family_end = self.background_family_end(active);
                 let opener_folder = self.tabs[self.tab_index(active)?].folder;
                 self.open(url, now, effects)?;
@@ -1122,6 +1169,8 @@ impl State {
                 }
                 self.active_tab = active;
                 self.active_space = active_space;
+                self.split = split;
+                self.split_sizes = split_sizes;
                 if let Some(effect) = effects.last_mut() {
                     effect["background"] = json!(true);
                 }
@@ -1170,6 +1219,49 @@ impl State {
                 }
             }
             Command::CloseTab { id } => self.close(id, now, effects)?,
+            Command::EngineSession { id, history } => {
+                if self.private {
+                    return Ok(());
+                }
+                if history.len() > 19
+                    || !history.bytes().all(|b| b.is_ascii_digit())
+                    || history.parse::<i64>().ok().is_none_or(|id| id <= 0)
+                {
+                    return Err("Invalid engine session history identifier".into());
+                }
+                if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) {
+                    tab.session_history = Some(history);
+                }
+            }
+            Command::ForgetTab { id } => {
+                self.close(id, now, effects)?;
+                self.closed.retain(|tab| tab.id != id);
+                effects.retain(|effect| !(effect["type"] == "close" && effect["id"] == id));
+            }
+            Command::DetachTab { id } => {
+                self.tab_index(id)?;
+                effects.push(json!({"type":"detach_tab", "id":id}));
+            }
+            Command::EngineFlags {
+                id,
+                pinned,
+                muted,
+                pinned_url,
+            } => {
+                let Some(i) = self.tabs.iter().position(|tab| tab.id == id) else {
+                    return Ok(());
+                };
+                if let Some(url) = &pinned_url {
+                    self.preferences.resolve(url)?;
+                }
+                self.tabs[i].pinned = pinned;
+                self.tabs[i].muted = muted;
+                self.tabs[i].pinned_url = if pinned {
+                    pinned_url.or_else(|| Some(self.tabs[i].url.clone()))
+                } else {
+                    None
+                };
+            }
             Command::Reopen => {
                 if let Some(mut tab) = self.closed.pop() {
                     if self.space_index(tab.space).is_err() {
@@ -1257,10 +1349,13 @@ impl State {
                 self.tabs[i].space = space;
                 self.tabs[i].folder = folder;
                 self.reveal_group(folder);
+                self.prune_split_layouts();
                 if self.active_tab == id {
                     self.active_space = space;
                 }
                 self.split.clear();
+                self.split_sizes.clear();
+                effects.push(json!({"type":"unsplit"}));
             }
             Command::Reorder { id, before } => {
                 if id == before {
@@ -1302,12 +1397,14 @@ impl State {
                 });
                 self.active_space = id;
                 self.split.clear();
+                self.split_sizes.clear();
                 self.open(NEW_TAB.into(), now, effects)?;
             }
             Command::SelectSpace { id } => {
                 self.space_index(id)?;
                 self.active_space = id;
                 self.split.clear();
+                self.split_sizes.clear();
                 if let Some(tab) = self.tabs.iter().filter(|t| t.space == id).max_by_key(|t| t.last_used) {
                     self.select(tab.id, now, effects)?;
                 } else {
@@ -1340,10 +1437,12 @@ impl State {
                     }
                 }
                 self.folders.retain(|f| f.space != id);
+                self.prune_split_layouts();
                 if self.active_space == id {
                     self.active_space = target;
                 }
                 self.split.clear();
+                self.split_sizes.clear();
             }
             Command::NewFolder { name } => {
                 let name = label(&name)?;
@@ -1636,22 +1735,32 @@ impl State {
                     effects.push(json!({"type":"native", "action":"clear_history"}));
                 }
             }
+            Command::SetSplitSizes { ids, sizes } => self.resize_split(ids, sizes)?,
             Command::Split { id, vertical } => {
                 let i = self.tab_index(id)?;
-                if id == self.active_tab || self.tabs[i].space != self.active_space {
-                    return Err("Choose another tab in the same space".into());
+                if id == self.active_tab
+                    || self.tabs[i].space != self.active_space
+                    || self.tabs[i].url == NEW_TAB
+                    || self.tabs[self.tab_index(self.active_tab)?].url == NEW_TAB
+                {
+                    return Err("Choose two loaded page addresses in the same space".into());
                 }
                 if self.split.is_empty() {
                     self.split.push(self.active_tab);
                 }
                 if !self.split.contains(&id) && self.split.len() < 3 {
                     self.split.push(id);
+                    self.split_sizes.clear();
                 }
                 self.split_vertical = vertical;
+                self.remember_split();
                 effects.push(json!({"type":"split", "ids":self.split, "vertical":vertical}));
             }
             Command::Unsplit => {
+                self.split_layouts
+                    .retain(|layout| !layout.tabs.contains(&self.active_tab));
                 self.split.clear();
+                self.split_sizes.clear();
                 effects.push(json!({"type":"unsplit"}));
             }
             Command::CleanTabs { before } => {
@@ -1687,7 +1796,11 @@ impl State {
                 // Otherwise a redirect could save a session that cannot be reopened.
                 let url = self.preferences.resolve(&url)?;
                 if self.tabs[i].url == "about:blank" || self.tabs[i].url == NEW_TAB {
+                    let was_split = !self.split.is_empty();
                     self.route_initial_navigation(id, &url);
+                    if was_split && self.split.is_empty() {
+                        effects.push(json!({"type":"unsplit"}));
+                    }
                 }
                 let completed_navigation = self.tabs[i].url != url || self.tabs[i].loading;
                 self.tabs[i].url = url.clone();
@@ -1698,7 +1811,7 @@ impl State {
                 }
                 if !loading
                     && !self.private
-                    && (completed_navigation || !self.history.iter().any(|h| h.url == url))
+                    && completed_navigation
                     && (url.starts_with("https://") || url.starts_with("http://"))
                 {
                     self.history.retain(|h| h.url != url);
@@ -1880,13 +1993,16 @@ impl State {
         self.split.retain(|id| self.tabs.iter().any(|tab| tab.id == *id));
         if self.split.len() < 2 {
             self.split.clear();
+            self.split_sizes.clear();
         }
+        self.prune_split_layouts();
     }
     /// Validate persisted state before exposing it to the shell or native engine.
     pub fn validate(&self) -> Result<(), String> {
         self.validate_collections()?;
         self.validate_routes()?;
         self.validate_groups()?;
+        self.validate_splits()?;
         shortcuts::validate_all(&self.preferences.custom_bindings)?;
         self.preferences.validate_accessibility()?;
         if self.next_id >= (1u64 << 53)
@@ -1976,11 +2092,20 @@ impl State {
                 return Err("Invalid folder".into());
             }
             self.preferences.resolve(&t.url)?;
+            if let Some(history) = &t.session_history
+                && (history.len() > 19
+                    || !history.bytes().all(|b| b.is_ascii_digit())
+                    || history.parse::<i64>().ok().is_none_or(|id| id <= 0))
+            {
+                return Err("Invalid persisted engine history identifier".into());
+            }
             if let Some(home) = &t.pinned_url {
                 self.preferences.resolve(home)?;
             }
         }
         if self.split.len() > 3
+            || self.split.len() == 1
+            || self.split.iter().collect::<std::collections::HashSet<_>>().len() != self.split.len()
             || self
                 .split
                 .iter()
@@ -2427,6 +2552,12 @@ mod tests {
     #[test]
     fn closing_split_tab_returns_to_single_pane() {
         let mut s = State::default();
+        send(
+            &mut s,
+            Command::Navigate {
+                input: "https://first-split.example/".into(),
+            },
+        );
         send(
             &mut s,
             Command::NewTab {
@@ -3064,6 +3195,15 @@ mod deferred_tab_presence_tests {
             1,
         );
         let background = state.active_tab;
+        state.dispatch(
+            Command::EngineUpdate {
+                id: background,
+                url: "https://background.example/".into(),
+                title: "Background".into(),
+                loading: false,
+            },
+            2,
+        );
         state.dispatch(Command::SelectTab { id: 2 }, 2);
         let response = state.dispatch(Command::RequestSleep { id: background }, 3);
         assert_eq!(response.effects[0]["type"], "request_sleep");
@@ -3260,5 +3400,44 @@ mod deferred_tab_presence_tests {
                 .iter()
                 .any(|tab| tab.space == other && tab.url == "https://other.example/")
         );
+    }
+    #[test]
+    fn title_updates_do_not_recreate_cleared_history_without_navigation() {
+        let mut state = State::default();
+        state.dispatch(
+            Command::NewTab {
+                input: "https://history.example/".into(),
+            },
+            1,
+        );
+        let id = state.active_tab;
+        assert!(state.tabs.iter().find(|tab| tab.id == id).unwrap().loading);
+        let update = |title: &str| Command::EngineUpdate {
+            id,
+            url: "https://history.example/".into(),
+            title: title.into(),
+            loading: false,
+        };
+        state.dispatch(update("Original"), 2);
+        assert_eq!(state.history.len(), 1);
+        state.dispatch(Command::ClearHistory, 3);
+        state.dispatch(update("Changed title"), 4);
+        assert!(state.history.is_empty());
+    }
+    #[test]
+    fn moving_a_tab_out_does_not_create_a_closed_tab_or_engine_close_effect() {
+        let mut state = State::default();
+        state.dispatch(
+            Command::Navigate {
+                input: "https://moved.example/".into(),
+            },
+            1,
+        );
+        let response = state.dispatch(Command::ForgetTab { id: 2 }, 2);
+        assert!(response.error.is_none());
+        assert!(state.closed.is_empty());
+        assert!(!response.effects.iter().any(|effect| effect["type"] == "close"));
+        assert_eq!(state.tabs.len(), 1);
+        state.validate().unwrap();
     }
 }

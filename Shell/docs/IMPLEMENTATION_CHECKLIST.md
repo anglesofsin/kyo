@@ -64,8 +64,8 @@ implementation pass is complete. Do not describe source additions below as teste
 - Peek and compact-window lifecycle/adoption, link routing policies (Air Traffic).
 - Broader opener policies (pinned-family grouping, explicit opener supplied by
   the page engine), moves between windows; validate new tab multiselect/batch controls.
-- Complete split composition persistence; validate new nested groups and group colors.
-- Full session navigation history/recovery; beforeunload cancellation and rapid
+- Validate saved split compositions/proportions and nested groups/colors across native lifecycles.
+- Validate engine-backed navigation history recovery; beforeunload cancellation and rapid
   close queues; investigate the previously intermittent native-close assertion.
 - Native rendering/OpenGL mixed-path issue and navigation flash.
 - Consolidated page/site/context menus and recovery/permission dialogs.
@@ -137,3 +137,30 @@ footer layouts across both references.
 - Rust regression sources added for routes, backups, group cycles, stale tab
   batches and whole-batch undo. Compilation, execution and visual verification
   remain pending; no claim that these sources are functionally validated.
+
+## Session and split maturation: source pending final validation
+
+- Saved split compositions (up to 128 groups of 2–3 pages) retain orientation and
+  pane proportions. Selecting a member restores its composition; new foreground
+  tabs leave the split without deleting its saved group. Closing/moving panes
+  reconciles membership; explicit unsplit removes the saved composition.
+- Split resize events are coalesced and carry pane identities. Stale resize
+  acknowledgements cannot overwrite a different composition. Native startup now
+  restores the active split; splitter handles use neutral hover styling.
+- Home cannot be used as a native split pane: it is a QML surface rather than a
+  Ladybird page. Split menus disable that invalid action rather than showing an
+  engine new-tab page inside a pane.
+- Native transfers hand off shell identity and imported pinned/muted/home flags,
+  disconnect the old adapter and forget the source record without native closure
+  or a spurious recently-closed entry. Added Move to new window using Ladybird's
+  existing live-view move operation; private/non-private crossing remains blocked.
+- Shell tab records retain string engine-session references. Loaded/reopened tabs
+  attempt Ladybird's existing navigation snapshot restoration, checking the
+  current snapshot URL against the shell URL and falling back to a URL load.
+  No page history snapshots or secrets are copied into settings backups.
+- New page records start as loading; title-only updates no longer recreate
+  deliberately cleared history. Unchanged metadata/session/presence messages skip
+  redundant filesystem saves. This is source optimization, not measured latency.
+- Regression sources cover split recovery/stale sizes, source transfer forgetting
+  and history-clearing semantics. Runtime, crash recovery, transfer, beforeunload,
+  frame histories and platform compositing still need final build/test execution.

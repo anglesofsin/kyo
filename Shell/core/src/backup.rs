@@ -130,6 +130,8 @@ pub fn restore(state: &mut State, input: &str) -> Result<(), String> {
     }
     candidate.closed.clear();
     candidate.split.clear();
+    candidate.split_sizes.clear();
+    candidate.split_layouts.clear();
     candidate.split_vertical = false;
     candidate.validate()?;
     *state = candidate;

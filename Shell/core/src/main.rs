@@ -118,6 +118,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         state.tabs.clear();
         state.closed.clear();
         state.split.clear();
+        state.split_sizes.clear();
+        state.split_layouts.clear();
         state.active_tab = 0;
         let response = state.dispatch(Command::NewTab { input: String::new() }, 0);
         if let Some(error) = response.error {
@@ -173,6 +175,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 let persist = match &command {
                     Command::Query { .. }
                     | Command::RequestClose { .. }
+                    | Command::DetachTab { .. }
                     | Command::CloseTabs { .. }
                     | Command::SleepTabs { .. }
                     | Command::ClearSpaceTabs
@@ -180,9 +183,22 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     | Command::Native { .. }
                     | Command::CopyValue { .. }
                     | Command::CopyLink { .. } => false,
-                    Command::CloseTab { id }
-                    | Command::EngineUpdate { id, .. }
-                    | Command::EnginePresence { id, .. } => state.tabs.iter().any(|tab| tab.id == *id),
+                    Command::EngineSession { id, history } => state
+                        .tabs
+                        .iter()
+                        .any(|tab| tab.id == *id && tab.session_history.as_deref() != Some(history.as_str())),
+                    Command::EngineUpdate {
+                        id,
+                        url,
+                        title,
+                        loading,
+                    } => state.tabs.iter().any(|tab| {
+                        tab.id == *id && (tab.url != *url || tab.title != *title || tab.loading != *loading)
+                    }),
+                    Command::EnginePresence { id, sleeping } => {
+                        state.tabs.iter().any(|tab| tab.id == *id && tab.sleeping != *sleeping)
+                    }
+                    Command::CloseTab { id } => state.tabs.iter().any(|tab| tab.id == *id),
                     _ => true,
                 };
                 let mut response = state.dispatch(command, now);

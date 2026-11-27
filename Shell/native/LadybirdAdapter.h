@@ -20,6 +20,8 @@ public:
     ~KyoAdapter() override;
     void tabAdded(Tab&);
     void tabRemoved(Tab&);
+    void tabDetached(Tab&);
+    bool canAdoptNativeTab() const;
     void tabReplaced(Tab&, Tab&);
     void tabSelected(Tab&);
     void metadataChanged(Tab&, bool immediate = false);
@@ -34,6 +36,7 @@ private:
     void restoreCachedIcons(QVariantList const&, qsizetype offset = 0);
     void execute(QVariantMap const&);
     void attach(qulonglong, Tab&);
+    bool restoreHistory(Tab&, QVariantMap const&);
     void flushMetadata();
     void activate(qulonglong);
     void restoreSplit();
@@ -47,6 +50,7 @@ private:
     QHash<qulonglong, QVariantMap> m_metadataUpdates;
     QTimer m_metadataTimer;
     struct SplitView {
+        qulonglong id;
         QPointer<QWidget> view;
         QPointer<QWidget> parent;
     };

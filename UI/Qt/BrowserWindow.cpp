@@ -1040,10 +1040,18 @@ void BrowserWindow::move_tab_to_window(int index, BrowserWindow& target_window, 
 
     if (is_private() != target_window.is_private())
         return;
+#ifdef KYO_NATIVE_SHELL
+    if (target_window.m_kyo_adapter && !target_window.m_kyo_adapter->canAdoptNativeTab())
+        return;
+#endif
 
     cancel_window_close_preflight();
 
     auto* tab = m_tabs_container->tab(index);
+#ifdef KYO_NATIVE_SHELL
+    if (m_kyo_adapter)
+        m_kyo_adapter->tabDetached(*tab);
+#endif
     if (tab->is_loaded())
         tab->view().prepare_for_window_move();
     uninitialize_tab(tab);

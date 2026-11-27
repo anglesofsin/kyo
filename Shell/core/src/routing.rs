@@ -113,8 +113,10 @@ impl State {
             if self.active_tab == id {
                 self.active_space = space;
                 self.split.clear();
+                self.split_sizes.clear();
             }
         }
+        self.prune_split_layouts();
     }
 }
 
