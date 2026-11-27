@@ -173,6 +173,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 let persist = match &command {
                     Command::Query { .. }
                     | Command::RequestClose { .. }
+                    | Command::ClearSpaceTabs
                     | Command::RequestSleep { .. }
                     | Command::Native { .. }
                     | Command::CopyValue { .. }

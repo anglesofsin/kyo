@@ -226,8 +226,8 @@ Rectangle {
                                     key: "restore_session"
                                 },
                                 {
-                                    title: settings.tr("Show the sidebar", "Mostrar barra lateral"),
-                                    detail: settings.tr("Keep your tabs within reach.", "Mantenha suas guias por perto."),
+                                    title: settings.tr("Keep sidebar visible", "Manter barra lateral visível"),
+                                    detail: settings.tr("Turn off for a page-only view; hover at the side to reveal floating tabs.", "Desative para ver só a página; passe o mouse na borda para revelar a barra flutuante."),
                                     key: "sidebar_visible"
                                 }
                             ] : settings.category === "privacy" ? [

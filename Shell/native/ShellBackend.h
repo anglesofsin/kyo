@@ -10,6 +10,7 @@ class ShellBackend final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap state READ state NOTIFY stateChanged)
     Q_PROPERTY(QVariantList downloads READ downloads NOTIFY downloadsChanged)
+    Q_PROPERTY(bool chromeMenusOpen READ chromeMenusOpen NOTIFY chromeMenusChanged)
     Q_PROPERTY(bool canUndoBookmark READ canUndoBookmark NOTIFY stateChanged)
     Q_PROPERTY(QString buildInfo READ buildInfo CONSTANT)
     Q_PROPERTY(QVariantList shortcutCatalog READ shortcutCatalog NOTIFY stateChanged)
@@ -26,6 +27,11 @@ class ShellBackend final : public QObject {
 public:
     explicit ShellBackend(QString binary, QString session, bool privateMode, QObject* parent = nullptr);
     ~ShellBackend() override;
+    bool chromeMenusOpen() const { return m_chromeMenuCount > 0; }
+    Q_INVOKABLE void trackChromeMenu(bool opened) {
+        m_chromeMenuCount = qMax(0, m_chromeMenuCount + (opened ? 1 : -1));
+        emit chromeMenusChanged();
+    }
     QVariantList shortcutCatalog() const { return m_shortcutCatalog; }
     bool shortcutRecording() const { return m_shortcutRecording; }
     QString buildInfo() const;
@@ -60,6 +66,7 @@ public:
     Q_INVOKABLE void resizeWindow(int edges) { emit resizeWindowRequested(edges); }
     void fail(QString const& message);
 signals:
+    void chromeMenusChanged();
     void downloadsChanged();
     void downloadRequested(QString const& action, QString const& id);
     void shortcutRecordingChanged();
@@ -79,6 +86,7 @@ signals:
     void nativeTabRejected(QString const& token);
 
 private:
+    int m_chromeMenuCount { 0 };
     QVariantList m_shortcutCatalog;
     bool m_shortcutRecording { false };
     QProcess m_worker;

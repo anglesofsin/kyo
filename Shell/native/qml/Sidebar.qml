@@ -6,6 +6,8 @@ import QtQuick.Layouts
 Item {
     id: sidebar
     required property var shell
+    property bool floating: false
+    readonly property bool toolbarInSidebar: floating || shell.look.toolbar_in_sidebar
     readonly property bool hasPins: shell.visibleTabs.some(tab => tab.pinned)
     Component {
         id: newTabAction
@@ -19,7 +21,7 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 41
             spacing: 5
-            Layout.leftMargin: 12
+            Layout.leftMargin: sidebar.width < 220 ? 6 : 12
             Layout.rightMargin: 1
             WindowControls {
                 visible: !shell.sidebarOnRight
@@ -27,7 +29,7 @@ Item {
             }
             Item {
                 Layout.fillWidth: true
-                visible: !shell.look.toolbar_in_sidebar
+                visible: !sidebar.toolbarInSidebar
             }
             KyoButton {
                 reducedMotion: shell.look.reduced_motion
@@ -35,7 +37,7 @@ Item {
                 iconMirrored: shell.sidebarOnRight
                 text: qsTr("Toggle sidebar")
                 dark: shell.dark
-                visible: shell.look.toolbar_in_sidebar
+                visible: sidebar.toolbarInSidebar
                 onClicked: shell.send({
                     type: "toggle_sidebar"
                 })
@@ -46,20 +48,29 @@ Item {
                 text: qsTr("Back")
                 enabled: backend.canGoBack
                 dark: shell.dark
-                visible: shell.look.toolbar_in_sidebar
+                visible: sidebar.toolbarInSidebar
                 onClicked: shell.nativeAction("back")
+            }
+            KyoButton {
+                reducedMotion: shell.look.reduced_motion
+                symbol: "›"
+                text: qsTr("Forward")
+                enabled: backend.canGoForward
+                dark: shell.dark
+                visible: sidebar.toolbarInSidebar && sidebar.width >= 240
+                onClicked: shell.nativeAction("forward")
             }
             KyoButton {
                 reducedMotion: shell.look.reduced_motion
                 symbol: shell.activeTab && shell.activeTab.loading ? "×" : "↻"
                 text: qsTr("Reload")
                 dark: shell.dark
-                visible: shell.look.toolbar_in_sidebar
+                visible: sidebar.toolbarInSidebar
                 onClicked: shell.nativeAction(shell.activeTab && shell.activeTab.loading ? "stop" : "reload")
             }
         }
         Button {
-            visible: shell.look.toolbar_in_sidebar
+            visible: sidebar.toolbarInSidebar
             Layout.fillWidth: true
             Layout.topMargin: -4.5
             implicitHeight: 34
@@ -149,6 +160,72 @@ Item {
                 }
             }
         }
+        Button {
+            id: spaceHeader
+            objectName: "spaceHeader"
+            Layout.fillWidth: true
+            implicitHeight: 29
+            padding: 7
+            hoverEnabled: true
+            Accessible.name: qsTr("Space options for %1").arg(shell.space ? shell.space.name : "")
+            contentItem: RowLayout {
+                spacing: 8
+                Image {
+                    source: "icons/" + (shell.dark ? "dark/" : "") + (shell.space ? shell.space.symbol : "circle") + ".png"
+                    sourceSize.width: 28
+                    sourceSize.height: 28
+                    Layout.preferredWidth: 14
+                    Layout.preferredHeight: 14
+                }
+                Text {
+                    text: shell.space ? shell.space.name : ""
+                    textFormat: Text.PlainText
+                    color: shell.sidebarInk
+                    font.family: kyoFontFamily
+                    font.pixelSize: shell.fontSize - 1
+                    font.weight: Font.Medium
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                }
+            }
+            background: Rectangle {
+                radius: 7
+                color: spaceHeader.down ? (shell.dark ? "#24ffffff" : "#18000000") : spaceHeader.hovered ? (shell.dark ? "#10ffffff" : "#08000000") : "transparent"
+            }
+            onClicked: spaceMenu.popup()
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            Layout.rightMargin: 5
+            spacing: 6
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: shell.dark ? "#25ffffff" : "#20000000"
+            }
+            Button {
+                id: clearButton
+                objectName: "clearSpaceTabsButton"
+                text: qsTr("Clear")
+                enabled: shell.visibleTabs.some(tab => !tab.pinned && tab.url !== "about:newtab")
+                hoverEnabled: true
+                implicitHeight: 22
+                leftPadding: 3
+                rightPadding: 3
+                Accessible.name: qsTr("Close unpinned tabs in this space")
+                contentItem: Text {
+                    text: clearButton.text
+                    font.family: kyoFontFamily
+                    font.pixelSize: 10 * shell.uiScale
+                    color: clearButton.down || clearButton.hovered || clearButton.visualFocus ? shell.sidebarInk : shell.sidebarMuted
+                    opacity: clearButton.enabled ? 1 : 0.45
+                    verticalAlignment: Text.AlignVCenter
+                }
+                background: Item {}
+                onClicked: shell.send({type: "clear_space_tabs"})
+            }
+        }
         Loader {
             Layout.fillWidth: true
             Layout.preferredHeight: active ? shell.rowHeight : 0
@@ -157,7 +234,7 @@ Item {
         }
         ScrollView {
             Layout.fillWidth: true
-            Layout.topMargin: !shell.look.toolbar_in_sidebar && !sidebar.hasPins ? 1 : 0
+            Layout.topMargin: !sidebar.toolbarInSidebar && !sidebar.hasPins ? 1 : 0
             Layout.fillHeight: true
             clip: true
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
@@ -266,109 +343,108 @@ Item {
             }
         }
         RowLayout {
+            objectName: "sidebarFooter"
             Layout.fillWidth: true
-            KyoCombo {
-                id: spaces
-                dark: shell.dark
-                Layout.fillWidth: true
-                model: shell.browserState.spaces || []
-                textRole: "name"
-                valueRole: "id"
-                currentIndex: Math.max(0, (shell.browserState.spaces || []).findIndex(s => s.id === shell.browserState.active_space))
-                onActivated: shell.send({
-                    type: "select_space",
-                    id: currentValue
-                })
-                font.family: kyoFontFamily
-                font.pixelSize: Math.max(11, shell.fontSize - 1)
-                font.weight: Font.DemiBold
-                background: Rectangle {
-                    color: "transparent"
-                    radius: 7
-                }
-                contentItem: Text {
-                    textFormat: Text.PlainText
-                    text: spaces.displayText
-                    color: shell.sidebarInk
-                    verticalAlignment: Text.AlignVCenter
-                    leftPadding: 5
-                    font: spaces.font
-                    elide: Text.ElideRight
-                }
-            }
+            Layout.preferredHeight: 30
+            spacing: 4
             KyoButton {
-                reducedMotion: shell.look.reduced_motion
-                symbol: "···"
-                text: qsTr("Space options")
+                objectName: "sidebarHomeButton"
+                symbol: "home"
+                text: qsTr("Home and browser library")
+                hintEnabled: false
                 dark: shell.dark
-                onClicked: spaceMenu.popup()
-            }
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            KyoButton {
                 reducedMotion: shell.look.reduced_motion
-                symbol: "↓"
-                text: qsTr("Downloads")
-                dark: shell.dark
-                onClicked: shell.nativeAction("downloads")
-            }
-            KyoButton {
-                reducedMotion: shell.look.reduced_motion
-                symbol: "◷"
-                text: qsTr("History")
-                dark: shell.dark
-                onClicked: shell.nativeAction("history")
-            }
-            KyoButton {
-                reducedMotion: shell.look.reduced_motion
-                symbol: "☆"
-                text: qsTr("Bookmarks")
-                dark: shell.dark
-                onClicked: shell.nativeAction("bookmarks")
+                size: 28
+                onClicked: homeMenu.popup()
+                onPressAndHold: homeMenu.popup()
+                Keys.onMenuPressed: homeMenu.popup()
+                TapHandler { acceptedButtons: Qt.RightButton; onTapped: homeMenu.popup() }
             }
             Item {
                 Layout.fillWidth: true
-            }
-            KyoButton {
-                reducedMotion: shell.look.reduced_motion
-                objectName: "customizeButton"
-                symbol: "⚙"
-                text: qsTr("Customize Kyo")
-                dark: shell.dark
-                onClicked: shell.panel = "appearance"
-            }
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            Repeater {
-                model: shell.browserState.spaces || []
-                delegate: KyoButton {
-     reducedMotion: shell.look.reduced_motion
-                    required property var modelData
-                    symbol: modelData.symbol
-                    text: modelData.name
-                    size: 24
-                    dark: shell.dark
-                    selected: shell.browserState.active_space === modelData.id
-                    onClicked: shell.send({
-                        type: "select_space",
-                        id: modelData.id
-                    })
+                Layout.fillHeight: true
+                Flickable {
+                    id: spaceStrip
+                    readonly property int activeIndex: (shell.browserState.spaces || []).findIndex(space => space.id === shell.browserState.active_space)
+                    function keepActiveVisible() {
+                        const left = activeIndex * 32;
+                        if (left < contentX) contentX = left;
+                        else if (left + 28 > contentX + width) contentX = left + 28 - width;
+                        contentX = Math.max(0, Math.min(contentX, Math.max(0, contentWidth - width)));
+                    }
+                    onActiveIndexChanged: Qt.callLater(keepActiveVisible)
+                    onWidthChanged: Qt.callLater(keepActiveVisible)
+                    onContentWidthChanged: Qt.callLater(keepActiveVisible)
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width, spaceIcons.width)
+                    height: 28
+                    contentWidth: spaceIcons.width
+                    contentHeight: 28
+                    boundsBehavior: Flickable.StopAtBounds
+                    flickableDirection: Flickable.HorizontalFlick
+                    clip: true
+                    WheelHandler {
+                        target: null
+                        onWheel: event => {
+                            const delta = event.pixelDelta.x || event.pixelDelta.y || event.angleDelta.x / 3 || event.angleDelta.y / 3;
+                            if (spaceStrip.contentWidth > spaceStrip.width) {
+                                spaceStrip.contentX = Math.max(0, Math.min(spaceStrip.contentWidth - spaceStrip.width, spaceStrip.contentX - delta));
+                                event.accepted = true;
+                            }
+                        }
+                    }
+                    Row {
+                        id: spaceIcons
+                        spacing: 4
+                        Repeater {
+                            model: shell.browserState.spaces || []
+                            delegate: KyoButton {
+                                required property var modelData
+                                objectName: "spaceSwitch-" + modelData.id
+                                symbol: modelData.symbol
+                                text: modelData.name
+                                hintEnabled: false
+                                size: 28
+                                dark: shell.dark
+                                reducedMotion: shell.look.reduced_motion
+                                selected: shell.browserState.active_space === modelData.id
+                                Accessible.selected: selected
+                                onClicked: shell.send({type: "select_space", id: modelData.id})
+                                TapHandler {
+                                    acceptedButtons: Qt.RightButton
+                                    onTapped: {
+                                        shell.send({type: "select_space", id: modelData.id});
+                                        spaceMenu.popup();
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
-            Item {
-                Layout.fillWidth: true
-            }
             KyoButton {
-                reducedMotion: shell.look.reduced_motion
+                objectName: "addSpaceButton"
                 symbol: "+"
                 text: qsTr("New space")
                 dark: shell.dark
-                size: 24
+                reducedMotion: shell.look.reduced_motion
+                size: 28
                 onClicked: shell.askName("space")
             }
         }
+    }
+    KyoMenu {
+        id: homeMenu
+        dark: shell.dark
+        reducedMotion: shell.look.reduced_motion
+        KyoMenuItem { text: qsTr("Home"); onTriggered: shell.send({type: "new_tab"}) }
+        KyoMenuSeparator {}
+        KyoMenuItem { text: qsTr("Downloads"); onTriggered: shell.nativeAction("downloads") }
+        KyoMenuItem { text: qsTr("History"); onTriggered: shell.nativeAction("history") }
+        KyoMenuItem { text: qsTr("Bookmarks"); onTriggered: shell.nativeAction("bookmarks") }
+        KyoMenuSeparator {}
+        KyoMenuItem { text: qsTr("Settings and appearance…"); onTriggered: shell.panel = "appearance" }
+        KyoMenuItem { text: qsTr("Browser menu…"); onTriggered: shell.openBrowserMenu() }
     }
     KyoMenu {
         reducedMotion: shell.look.reduced_motion

@@ -28,6 +28,35 @@ static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 class ShellTest : public QObject {
     Q_OBJECT
 private slots:
+    void immersiveSidebarKeepsNativeContentAndRevealsInAWindow()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        auto* page = new QWidget;
+        shell.setContent(page);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        shell.backend().command({ { "type", "navigate" }, { "input", "https://example.org/" } });
+        auto preferences = shell.backend().state().value("preferences").toMap();
+        preferences["sidebar_visible"] = false;
+        shell.backend().command({ { "type", "preferences" }, { "preferences", preferences } });
+        auto* root = shell.quick().rootObject();
+        QTRY_VERIFY(root->property("immersive").toBool());
+        QCOMPARE(root->property("sidebarWidth").toInt(), 0);
+        QVERIFY(!root->property("horizontalTabs").toBool());
+        QTRY_COMPARE(page->geometry().y(), 6);
+        QTRY_VERIFY(page->isVisible());
+        QTest::mouseMove(&shell.quick(), QPoint(2, 200));
+        auto* popup = root->findChild<QObject*>("floatingSidebarPopup");
+        QVERIFY(popup);
+        QTRY_VERIFY(popup->property("visible").toBool());
+        QVERIFY(page->isVisible());
+        QCOMPARE(page->geometry().y(), 6);
+        QVERIFY(root->property("panel").toString().isEmpty());
+        QMetaObject::invokeMethod(popup, "close");
+        QTRY_VERIFY(!popup->property("visible").toBool());
+        QVERIFY(page->isVisible());
+    }
     void nativeAdoptionRejectionKeepsItsToken()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);
@@ -393,13 +422,13 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
         QTRY_COMPARE_WITH_TIMEOUT(shell.quick().status(), QQuickWidget::Ready, 10000);
         auto* root = shell.quick().rootObject();
-        auto* customize = findVisualItem(root, "customizeButton");
+        auto* customize = findVisualItem(root, "addSpaceButton");
         QVERIFY(customize);
         QVERIFY(!customize->property("hintEnabled").toBool());
         QCOMPARE(customize->property("focusPolicy").toInt(), int(Qt::TabFocus));
         auto position = customize->mapToScene(QPointF(15, 15)).toPoint();
         QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, position);
-        QTRY_COMPARE(root->property("panel").toString(), QString("appearance"));
+        QTRY_COMPARE(root->property("panel").toString(), QString("name"));
         QVERIFY(!customize->property("visualFocus").toBool());
         QVERIFY(!customize->hasActiveFocus());
         customize->forceActiveFocus(Qt::TabFocusReason);
@@ -708,10 +737,8 @@ private slots:
         QTRY_COMPARE(root->property("panel").toString(), QString("command"));
         QTest::keyClick(&shell.quick(), Qt::Key_Escape);
         QTRY_COMPARE(root->property("panel").toString(), QString());
-        auto customize = root->findChild<QQuickItem*>("customizeButton");
-        QVERIFY(customize);
-        center = customize->mapToItem(root, QPointF(customize->width() / 2, customize->height() / 2)).toPoint();
-        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, center);
+        shell.quick().setFocus();
+        QTest::keyClick(&shell.quick(), Qt::Key_Comma, Qt::ControlModifier);
         QTRY_COMPARE(root->property("panel").toString(), QString("appearance"));
         auto appearance = root->findChild<QObject*>("appearancePanel");
         QVERIFY(appearance);

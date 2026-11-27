@@ -247,7 +247,7 @@ impl Default for Preferences {
             selected_tab_glow: "full".into(),
             fade_unloaded_tabs: true,
             strike_sleeping_tabs: false,
-            new_tab_button_position: "bottom".into(),
+            new_tab_button_position: "top".into(),
             tab_layout: "vertical".into(),
             new_tab_position: "bottom".into(),
             after_closing_tab: "recent".into(),
@@ -440,6 +440,7 @@ pub enum Command {
     UpdatePinnedHome {
         id: Id,
     },
+    ClearSpaceTabs,
     CloseOthers {
         id: Id,
         #[serde(default)]
@@ -1161,6 +1162,13 @@ impl State {
                     return Err("This tab is not pinned".into());
                 }
                 self.tabs[i].pinned_url = Some(self.tabs[i].url.clone());
+            }
+            Command::ClearSpaceTabs => {
+                for tab in &self.tabs {
+                    if tab.space == self.active_space && !tab.pinned && tab.url != NEW_TAB {
+                        effects.push(json!({"type":"request_close", "id":tab.id}));
+                    }
+                }
             }
             Command::CloseOthers { id, right_only } => {
                 let source = self.tab_index(id)?;
@@ -3098,5 +3106,50 @@ mod deferred_tab_presence_tests {
         assert_eq!(response.rejected_native_tab.as_deref(), Some("native-rejected"));
         assert!(response.effects.is_empty());
         assert_eq!(serde_json::to_value(&state).unwrap(), before);
+    }
+    #[test]
+    fn clear_space_requests_native_close_without_removing_pins_or_other_spaces() {
+        let mut state = State::default();
+        state.dispatch(
+            Command::Navigate {
+                input: "https://pinned.example/".into(),
+            },
+            1,
+        );
+        let pinned = state.active_tab;
+        state.dispatch(Command::Pin { id: pinned }, 2);
+        state.dispatch(
+            Command::NewTab {
+                input: "https://regular.example/".into(),
+            },
+            3,
+        );
+        let regular = state.active_tab;
+        let before = serde_json::to_value(&state).unwrap();
+        let response = state.dispatch(Command::ClearSpaceTabs, 4);
+        assert!(response.error.is_none());
+        assert_eq!(response.effects.len(), 1);
+        assert_eq!(response.effects[0]["type"], "request_close");
+        assert_eq!(response.effects[0]["id"], regular);
+        assert_eq!(serde_json::to_value(&state).unwrap(), before);
+        state.dispatch(Command::CloseTab { id: regular }, 5);
+        assert!(state.tabs.iter().any(|tab| tab.id == pinned));
+        state.dispatch(Command::NewSpace { name: "Other".into() }, 6);
+        let other = state.active_space;
+        state.dispatch(
+            Command::Navigate {
+                input: "https://other.example/".into(),
+            },
+            7,
+        );
+        state.dispatch(Command::SelectSpace { id: 1 }, 8);
+        let response = state.dispatch(Command::ClearSpaceTabs, 9);
+        assert!(response.effects.is_empty());
+        assert!(
+            state
+                .tabs
+                .iter()
+                .any(|tab| tab.space == other && tab.url == "https://other.example/")
+        );
     }
 }

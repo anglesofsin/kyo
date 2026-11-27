@@ -4,6 +4,14 @@ import QtQuick.Controls.Basic
 
 Menu {
     id: menu
+    property bool trackedOpen: false
+    onAboutToShow: {
+        if (!trackedOpen) { trackedOpen = true; backend.trackChromeMenu(true); }
+    }
+    onAboutToHide: {
+        if (trackedOpen) { trackedOpen = false; backend.trackChromeMenu(false); }
+    }
+    Component.onDestruction: if (trackedOpen) backend.trackChromeMenu(false)
     ChromeColors { id: colors; dark: menu.dark }
     popupType: backend.nativeContent ? Popup.Window : Popup.Item
     property bool dark: false

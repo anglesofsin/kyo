@@ -38,7 +38,8 @@ Item {
     readonly property color sidebarMuted: sidebarHighContrast ? (dark ? "#dddddd" : "#303030") : muted
     readonly property int fontSize: Math.round((look.density === "comfortable" ? 14 : look.density === "compact" ? 12 : 13) * uiScale * sidebarTextFactor)
     readonly property int rowHeight: Math.max(Math.round((look.density === "comfortable" ? 38 : look.density === "compact" ? 28 : 34) * uiScale), fontSize + Math.round(14 * uiScale))
-    readonly property bool horizontalTabs: !!browserState.preferences && browserState.preferences.tab_layout === "horizontal"
+    readonly property bool immersive: !!browserState.preferences && !browserState.preferences.sidebar_visible
+    readonly property bool horizontalTabs: !immersive && !!browserState.preferences && browserState.preferences.tab_layout === "horizontal"
     property int resizingSidebarWidth: -1
     readonly property int sidebarWidth: !horizontalTabs && browserState.preferences && browserState.preferences.sidebar_visible ? (resizingSidebarWidth >= 0 ? resizingSidebarWidth : look.sidebar_width) : 0
     readonly property bool sidebarOnRight: !!browserState.preferences && browserState.preferences.sidebar_side === "right"
@@ -49,7 +50,7 @@ Item {
     readonly property var activeTab: (browserState.tabs || []).find(t => t.id === browserState.active_tab)
     readonly property string activeUrl: activeTab ? activeTab.url : "about:newtab"
     readonly property bool newTab: activeUrl === "about:newtab"
-    readonly property bool bookmarksBarVisible: !!browserState.preferences && (browserState.preferences.bookmarks_bar === "always" || (browserState.preferences.bookmarks_bar === "newTab" && newTab))
+    readonly property bool bookmarksBarVisible: !immersive && !!browserState.preferences && (browserState.preferences.bookmarks_bar === "always" || (browserState.preferences.bookmarks_bar === "newTab" && newTab))
     readonly property int bookmarksBarHeight: bookmarksBarVisible ? Math.round(30 * uiScale) : 0
     property var bookmarkFolder: null
     function openBookmarks(folder = null) {
@@ -186,7 +187,7 @@ Item {
                 appShell.openCommand();
         }
     }
-    onPanelChanged: publishViewport()
+    onPanelChanged: { floatingSidebar.close(); publishViewport(); }
     onNewTabChanged: publishViewport()
     onWidthChanged: publishViewport()
     onHeightChanged: publishViewport()
@@ -308,7 +309,7 @@ Item {
         height: appShell.height - 12
         radius: appShell.look.radius
         color: appShell.dark ? "#202224" : "#f9faf9"
-        visible: !appShell.look.toolbar_in_sidebar && !appShell.horizontalTabs
+        visible: !appShell.immersive && !appShell.look.toolbar_in_sidebar && !appShell.horizontalTabs
     }
     Sidebar {
         id: sidebar
@@ -319,6 +320,79 @@ Item {
         visible: sidebarWidth > 0
         clip: true
     }
+    MouseArea {
+        id: revealEdge
+        objectName: "floatingSidebarRevealEdge"
+        x: appShell.sidebarOnRight ? appShell.width - width : 0
+        y: 0
+        width: 6
+        height: appShell.height
+        visible: appShell.immersive && appShell.panel === ""
+        hoverEnabled: true
+        acceptedButtons: Qt.NoButton
+        onEntered: revealDelay.restart()
+        onExited: revealDelay.stop()
+    }
+    Timer {
+        id: revealDelay
+        interval: 100
+        onTriggered: if (revealEdge.containsMouse && appShell.immersive && appShell.panel === "") floatingSidebar.open()
+    }
+    Timer {
+        id: dismissFloatingSidebar
+        interval: 260
+        onTriggered: {
+            if (!floatingHover.hovered && !revealEdge.containsMouse && !backend.chromeMenusOpen)
+                floatingSidebar.close();
+            else if (!floatingHover.hovered)
+                restart();
+        }
+    }
+    Popup {
+        id: floatingSidebar
+        objectName: "floatingSidebarPopup"
+        popupType: backend.nativeContent ? Popup.Window : Popup.Item
+        parent: Overlay.overlay
+        x: appShell.sidebarOnRight ? appShell.width - width - 8 : 8
+        y: 8
+        width: Math.min(appShell.look.sidebar_width, appShell.width - 32)
+        height: appShell.height - 16
+        padding: 0
+        modal: false
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            radius: 14
+            color: appShell.dark ? "#f02a2a2a" : "#f0f4f5f4"
+            border.width: 1
+            border.color: appShell.dark ? "#35ffffff" : "#70ffffff"
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                opacity: appShell.look.reduced_transparency ? 0 : 0.3
+                gradient: Gradient {
+                    GradientStop { position: 0; color: appShell.look.colors[0] }
+                    GradientStop { position: 1; color: appShell.look.colors[2] || appShell.look.colors[0] }
+                }
+            }
+        }
+        contentItem: Item {
+            clip: true
+            HoverHandler {
+                id: floatingHover
+                onHoveredChanged: {
+                    if (hovered) dismissFloatingSidebar.stop();
+                    else dismissFloatingSidebar.restart();
+                }
+            }
+            Sidebar { shell: appShell; floating: true; anchors.fill: parent }
+        }
+        onOpened: dismissFloatingSidebar.restart()
+        onClosed: dismissFloatingSidebar.stop()
+        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: appShell.look.reduced_motion ? 0 : 100 } }
+        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: appShell.look.reduced_motion ? 0 : 80 } }
+    }
+    onImmersiveChanged: if (!immersive) floatingSidebar.close()
     MouseArea {
         objectName: "sidebarResizeHandle"
         x: appShell.sidebarOnRight ? appShell.width - appShell.sidebarWidth - 3 : appShell.sidebarWidth - 3
@@ -361,7 +435,7 @@ Item {
         shell: appShell
         x: 18
         y: 13
-        visible: appShell.sidebarOnRight && appShell.sidebarWidth > 0 && appShell.look.toolbar_in_sidebar
+        visible: !appShell.immersive && appShell.sidebarOnRight && appShell.sidebarWidth > 0 && appShell.look.toolbar_in_sidebar
     }
     RowLayout {
         id: toolbar
@@ -370,7 +444,7 @@ Item {
         width: parent.width - sidebarWidth - 12
         height: 41
         spacing: 2
-        visible: !look.toolbar_in_sidebar || sidebarWidth === 0
+        visible: !immersive && (!look.toolbar_in_sidebar || sidebarWidth === 0)
         WindowControls {
             shell: appShell
             visible: sidebarWidth === 0 || sidebarOnRight
@@ -559,7 +633,7 @@ Item {
     Rectangle {
         id: page
         x: appShell.pageX
-        y: (horizontalTabs ? 86 : look.toolbar_in_sidebar && sidebarWidth > 0 && !sidebarOnRight ? 6 : 47) + bookmarksBarHeight
+        y: (immersive ? 6 : horizontalTabs ? 86 : look.toolbar_in_sidebar && sidebarWidth > 0 && !sidebarOnRight ? 6 : 47) + bookmarksBarHeight
         width: Math.max(0, appShell.pageWidth)
         height: Math.max(0, appShell.height - y - 6)
         radius: look.radius

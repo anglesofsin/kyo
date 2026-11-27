@@ -90,3 +90,29 @@ warnings. Unqualified-access (1,238) and unused-import (2) warnings remain;
 this is not a clean lint result or a runtime/visual pass. Rust sources were
 formatted/parsed with the installed rustfmt and Python test sources parsed
 with ast.parse. git diff --check passed. No compilation or tests executed.
+
+## Arc-style sidebar revision
+
+Source references inspected: Yab Sources/Fast/KeptViews.swift (plain Clear text
+beside an interrupted divider), Side.swift (space heading/menu), and Ardia
+components/sidebar/Sidebar.tsx (separate footer/dots/downloads composition).
+This revision follows the supplied Arc screenshot rather than claiming identical
+footer layouts across both references.
+
+- Footer contains only a home/library menu, centered space icons and add-space;
+  overflowing spaces scroll horizontally and keep the active icon in view.
+- Downloads, history, bookmarks, appearance/settings and browser menu moved into
+  the home menu. Space heading and right-click space icons open space actions.
+- Space heading sits above the interrupted divider and background-free Clear.
+- Clear requests protected native closure of all unpinned pages in the current
+  space, preserving pinned pages and other spaces. It does not force beforeunload.
+- New-tab placement defaults to the top; explicit saved placement remains honored.
+- Hidden-sidebar mode reserves no address/tab strip, uses a six-pixel reveal edge
+  and opens a rounded independent Qt Quick popup window over native page content.
+- Floating sidebar includes navigation/address controls even when the docked
+  toolbar is separate. Menu tracking prevents hover dismissal during menu use.
+- Window popup compositing, transitions, platform behavior and screenshots remain
+  unvalidated until the final compilation. Tinted translucency is not evidence of
+  real backdrop blur on every compositor.
+- Added native-content geometry/reveal and Clear regression sources, updated the
+  settings shortcut and footer focus test; none executed in this revision.
