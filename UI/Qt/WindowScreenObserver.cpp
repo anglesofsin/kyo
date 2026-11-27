@@ -124,7 +124,7 @@ bool WindowScreenObserver::connect_window_screen_changed_signal()
     disconnect_window_screen_changed_signal();
 
     m_window_screen_changed_signal_window = window;
-    QObject::connect(window, &QWindow::screenChanged, this, [this](QScreen* screen) {
+    m_window_screen_changed_connection = QObject::connect(window, &QWindow::screenChanged, this, [this](QScreen* screen) {
         screen_changed(screen);
     });
     screen_changed(window->screen());
@@ -133,10 +133,8 @@ bool WindowScreenObserver::connect_window_screen_changed_signal()
 
 void WindowScreenObserver::disconnect_window_screen_changed_signal()
 {
-    if (!m_window_screen_changed_signal_window)
-        return;
-
-    QObject::disconnect(m_window_screen_changed_signal_window, &QWindow::screenChanged, this, nullptr);
+    QObject::disconnect(m_window_screen_changed_connection);
+    m_window_screen_changed_connection = {};
     m_window_screen_changed_signal_window = nullptr;
 }
 

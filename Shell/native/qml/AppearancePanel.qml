@@ -426,99 +426,31 @@ Rectangle {
                         onToggled: panel.patch(modelData.key, checked)
                     }
                 }
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: 1
-                    color: shell.dark ? "#18ffffff" : "#16000000"
-                }
                 Text {
-                    textFormat: Text.PlainText
-                    text: qsTr("BROWSING")
+                    text: qsTr("SAVE & RESTORE")
                     color: shell.muted
                     font.family: kyoFontFamily
                     font.pixelSize: 10
                     font.weight: Font.DemiBold
                     font.letterSpacing: 0.5
                 }
-                RowLayout {
-                    Text {
-                        textFormat: Text.PlainText
-                        text: qsTr("Search engine")
-                        color: shell.ink
-                        font.family: kyoFontFamily
-                        font.pixelSize: 12
-                        Layout.fillWidth: true
-                    }
-                    KyoCombo {
-                        dark: shell.dark
-                        model: ["duckduckgo", "brave", "google"]
-                        currentIndex: model.indexOf(shell.browserState.preferences.search)
-                        onActivated: {
-                            let preferences = JSON.parse(JSON.stringify(shell.browserState.preferences));
-                            preferences.search = currentText;
-                            shell.send({
-                                type: "preferences",
-                                preferences: preferences
-                            });
-                        }
-                    }
-                }
-                KyoSwitch {
-                    dark: shell.dark
-                    text: qsTr("Restore tabs when Kyo starts")
-                    checked: shell.browserState.preferences.restore_session
-                    onToggled: {
-                        let preferences = JSON.parse(JSON.stringify(shell.browserState.preferences));
-                        preferences.restore_session = checked;
-                        shell.send({
-                            type: "preferences",
-                            preferences: preferences
-                        });
-                    }
-                }
-                KyoSwitch {
-                    dark: shell.dark
-                    text: qsTr("Remove tracking from copied links")
-                    checked: shell.browserState.preferences.clean_copied_links
-                    palette.windowText: shell.ink
-                    onToggled: {
-                        let preferences = JSON.parse(JSON.stringify(shell.browserState.preferences));
-                        preferences.clean_copied_links = checked;
-                        shell.send({
-                            type: "preferences",
-                            preferences: preferences
-                        });
-                    }
-                }
-                RowLayout {
-                    Text {
-                        textFormat: Text.PlainText
-                        text: qsTr("Sleep background tabs after")
-                        color: shell.ink
-                        font.family: kyoFontFamily
-                        font.pixelSize: 12
-                        Layout.fillWidth: true
-                    }
-                    KyoCombo {
-                        dark: shell.dark
-                        model: [qsTr("Never"), qsTr("5 min"), qsTr("15 min"), qsTr("30 min"), qsTr("60 min")]
-                        currentIndex: [0, 5, 15, 30, 60].indexOf(shell.browserState.preferences.sleep_minutes)
-                        onActivated: {
-                            let preferences = JSON.parse(JSON.stringify(shell.browserState.preferences));
-                            preferences.sleep_minutes = [0, 5, 15, 30, 60][currentIndex];
-                            shell.send({
-                                type: "preferences",
-                                preferences: preferences
-                            });
-                        }
-                    }
-                }
-                Button {
-                    text: qsTr("Privacy, permissions and advanced settings →")
+                Flow {
                     Layout.fillWidth: true
-                    onClicked: {
-                        shell.panel = "";
-                        shell.nativeAction("engine_settings");
+                    spacing: 8
+                    KyoAction {
+                        text: qsTr("Import appearance…")
+                        dark: shell.dark
+                        onClicked: shell.nativeAction("import_theme")
+                    }
+                    KyoAction {
+                        text: qsTr("Export appearance…")
+                        dark: shell.dark
+                        onClicked: shell.nativeAction("export_theme")
+                    }
+                    KyoAction {
+                        text: qsTr("Reset this space")
+                        dark: shell.dark
+                        onClicked: shell.send({type: "reset_appearance"})
                     }
                 }
                 Text {

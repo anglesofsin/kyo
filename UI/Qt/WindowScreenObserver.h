@@ -12,6 +12,7 @@
 #include <AK/kmalloc.h>
 
 #include <QObject>
+#include <QPointer>
 
 class QScreen;
 class QWidget;
@@ -47,7 +48,8 @@ private:
 
     QWidget& m_window;
     QScreen* m_current_screen { nullptr };
-    QWindow* m_window_screen_changed_signal_window { nullptr };
+    QPointer<QWindow> m_window_screen_changed_signal_window;
+    QMetaObject::Connection m_window_screen_changed_connection;
     Optional<u64> m_display_id;
     double m_device_pixel_ratio { 0 };
     double m_refresh_rate { 60.0 };

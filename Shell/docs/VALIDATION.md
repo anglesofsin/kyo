@@ -50,3 +50,9 @@ Both full build16 and incremental build17 completed successfully (exit0). Build1
 The real updated browser stayed alive and rendered a loopback fixture with three pins and multiple tabs (`output/kyo-ardia-runtime-verified/window.png`). The capture used a disposable profile and Xvfb. Its script deliberately terminates the browser process group after capture; worker-exit messages from teardown are not a successful graceful-shutdown test.
 
 Current graphical smoke passed redirect/navigation/back/forward/reload, localStorage/cookie, DOM click/title and viewport screenshot (`Build/engine-smoke-06.log`, `output/kyo-engine-smoke-06/result.json`). Full-browser Qt OpenGL crashed with signal11 in this environment; the launcher now defaults to software Qt rendering plus CPU page painting. Standalone Qt OpenGL evidence does not establish full-browser GPU stability. Native macOS materials and full reference feature parity remain incomplete.
+
+## Rendering and controls correction
+
+The prior full-browser OpenGL crash is fixed: WindowScreenObserver no longer dereferences a destroyed QWindow when Qt recreates the native surface. Builds18,19and20 passed. OpenGL real-window checks passed twice (`Build/render-fixed.log`, `Build/review-real.log`); the launcher enables OpenGL chrome by default, with an explicit software fallback. Vulkan web-page painting is separate and remains opt-in.
+
+The current review passed40 Rust tests,12 Qt interaction cases and17 source-hash-validated OpenGL scenes (`Build/review-core-tests.log`, `Build/review-final-ui-interactions.log`, `output/kyo-review-final-ui`). Individual window-control hover and native popup window creation have regression coverage. Appearance file-dialog round trips and wider platform coverage remain pending; see REVIEW.md.

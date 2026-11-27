@@ -556,7 +556,38 @@ void KyoAdapter::execute(QVariantMap const& effect)
             native = app.zoom_out_action();
         else if (action == "zoom_reset")
             native = app.reset_zoom_action();
-        else if (action == "import_bookmarks") {
+        else if (action == "import_theme") {
+            auto path = QFileDialog::getOpenFileName(&m_window, tr("Import space appearance"), {}, tr("Kyo appearance (*.json)"));
+            if (!path.isEmpty()) {
+                QFile file(path);
+                if (!file.open(QIODevice::ReadOnly) || file.size() > 32 * 1024) {
+                    m_shell->backend().fail(tr("Choose a Kyo appearance file smaller than 32 KiB."));
+                } else {
+                    QJsonParseError error;
+                    auto document = QJsonDocument::fromJson(file.readAll(), &error);
+                    auto root = document.object();
+                    if (error.error != QJsonParseError::NoError || root.value("format").toString() != "kyo-appearance" || root.value("version").toInt() != 1 || !root.value("look").isObject())
+                        m_shell->backend().fail(tr("This file is not a supported Kyo appearance."));
+                    else
+                        m_shell->backend().command({ { "type", "appearance" }, { "look", root.value("look").toObject().toVariantMap() } });
+                }
+            }
+        } else if (action == "export_theme") {
+            auto path = QFileDialog::getSaveFileName(&m_window, tr("Export space appearance"), "kyo-appearance.json", tr("Kyo appearance (*.json)"));
+            if (!path.isEmpty()) {
+                auto state = m_shell->backend().state();
+                for (auto const& entry : state.value("spaces").toList()) {
+                    auto space = entry.toMap();
+                    if (space.value("id") != state.value("active_space"))
+                        continue;
+                    QSaveFile file(path);
+                    auto bytes = QJsonDocument(QJsonObject { { "format", "kyo-appearance" }, { "version", 1 }, { "look", QJsonObject::fromVariantMap(space.value("look").toMap()) } }).toJson();
+                    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
+                        m_shell->backend().fail(tr("The appearance could not be exported."));
+                    break;
+                }
+            }
+        } else if (action == "import_bookmarks") {
             auto path = QFileDialog::getOpenFileName(&m_window, tr("Import bookmarks"), {}, tr("Bookmarks (*.html *.htm *.json)"));
             if (!path.isEmpty()) {
                 QFile file(path);

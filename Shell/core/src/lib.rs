@@ -265,6 +265,7 @@ pub enum Command {
     Appearance {
         look: Look,
     },
+    ResetAppearance,
     Preferences {
         preferences: Preferences,
     },
@@ -709,6 +710,10 @@ impl State {
                 let i = self.space_index(self.active_space)?;
                 self.spaces[i].look = look;
             }
+            Command::ResetAppearance => {
+                let i = self.space_index(self.active_space)?;
+                self.spaces[i].look = Look::default();
+            }
             Command::Preferences { preferences } => {
                 if !["vertical", "horizontal"].contains(&preferences.tab_layout.as_str())
                     || !["duckduckgo", "google", "brave"].contains(&preferences.search.as_str())
@@ -911,6 +916,8 @@ impl State {
                     "maximize",
                     "close_window",
                     "site_settings",
+                    "import_theme",
+                    "export_theme",
                     "import_bookmarks",
                     "export_bookmarks",
                     "picture_in_picture",
@@ -1043,6 +1050,20 @@ mod tests {
             resolve("localhost:8000", "duckduckgo").unwrap(),
             "http://localhost:8000/"
         );
+    }
+    #[test]
+    fn reset_appearance_only_changes_the_active_space() {
+        let mut state = State::default();
+        let mut look = Look::default();
+        look.sidebar_width = 300;
+        send(&mut state, Command::Appearance { look });
+        send(&mut state, Command::NewSpace { name: "Work".into() });
+        let mut work = Look::default();
+        work.mode = "dark".into();
+        send(&mut state, Command::Appearance { look: work });
+        send(&mut state, Command::ResetAppearance);
+        assert_eq!(state.spaces[0].look.sidebar_width, 300);
+        assert_eq!(state.spaces[1].look, Look::default());
     }
     #[test]
     fn space_icons_are_allowlisted_and_transactional() {

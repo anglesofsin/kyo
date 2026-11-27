@@ -229,6 +229,23 @@ Rectangle {
                             visible: settings.category === "Tabs & spaces"
                             Layout.fillWidth: true
                             Text {
+                                text: qsTr("Search engine")
+                                color: shell.ink
+                                font.family: kyoFontFamily
+                                font.pixelSize: 13
+                                Layout.fillWidth: true
+                            }
+                            KyoCombo {
+                                dark: shell.dark
+                                model: ["DuckDuckGo", "Brave", "Google"]
+                                currentIndex: ["duckduckgo", "brave", "google"].indexOf(shell.browserState.preferences.search)
+                                onActivated: settings.preference("search", ["duckduckgo", "brave", "google"][currentIndex])
+                            }
+                        }
+                        RowLayout {
+                            visible: settings.category === "Tabs & spaces"
+                            Layout.fillWidth: true
+                            Text {
                                 text: qsTr("Space icon")
                                 color: shell.ink
                                 font.family: kyoFontFamily
@@ -278,9 +295,9 @@ Rectangle {
                             }
                             KyoCombo {
                                 dark: shell.dark
-                                model: ["Never", "After 15 minutes", "After 30 minutes", "After 1 hour"]
-                                currentIndex: [0, 15, 30, 60].indexOf(shell.browserState.preferences.sleep_minutes)
-                                onActivated: settings.preference("sleep_minutes", [0, 15, 30, 60][currentIndex])
+                                model: ["Never", "After 5 minutes", "After 15 minutes", "After 30 minutes", "After 1 hour"]
+                                currentIndex: [0, 5, 15, 30, 60].indexOf(shell.browserState.preferences.sleep_minutes)
+                                onActivated: settings.preference("sleep_minutes", [0, 5, 15, 30, 60][currentIndex])
                             }
                         }
                         Repeater {
@@ -321,14 +338,14 @@ Rectangle {
                             font.pixelSize: 12
                             wrapMode: Text.WordWrap
                         }
-                        KyoButton {
+                        KyoAction {
                             visible: settings.category === "Privacy"
                             Layout.preferredWidth: 190
                             text: qsTr("Site permissions & blocking…")
                             dark: shell.dark
                             onClicked: shell.nativeAction("engine_settings")
                         }
-                        KyoButton {
+                        KyoAction {
                             visible: settings.category === "Privacy"
                             Layout.preferredWidth: 150
                             text: qsTr("New private window")

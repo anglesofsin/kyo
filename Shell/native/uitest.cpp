@@ -27,6 +27,45 @@ static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 class ShellTest : public QObject {
     Q_OBJECT
 private slots:
+    void nativePageMenusStayAboveContent()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        auto* page = new QWidget;
+        shell.setContent(page);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(shell.quick().status(), QQuickWidget::Ready, 10000);
+        QVERIFY(shell.backend().nativeContent());
+        auto* root = shell.quick().rootObject();
+        QVERIFY(QMetaObject::invokeMethod(root, "openBrowserMenu"));
+        auto* menu = root->findChild<QObject*>("browserMenu");
+        QVERIFY(menu);
+        QTRY_VERIFY(menu->property("visible").toBool());
+        QCOMPARE(menu->property("popupType").toInt(), 1);
+        QTRY_VERIFY(QGuiApplication::topLevelWindows().size() >= 2);
+        QVERIFY(QMetaObject::invokeMethod(menu, "close"));
+    }
+    void windowControlsHoverIndividually()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(shell.quick().status(), QQuickWidget::Ready, 10000);
+        auto* scene = shell.quick().quickWindow()->contentItem();
+        for (int hovered = 0; hovered < 3; ++hovered) {
+            auto* target = findVisualItem(scene, "windowControl-" + QString::number(hovered));
+            QVERIFY(target);
+            QTest::mouseMove(&shell.quick(), target->mapToScene(QPointF(7, 7)).toPoint());
+            QTRY_VERIFY(target->property("hovered").toBool());
+            for (int index = 0; index < 3; ++index) {
+                auto* button = findVisualItem(scene, "windowControl-" + QString::number(index));
+                QVERIFY(button);
+                QCOMPARE(button->property("glyphVisible").toBool(), index == hovered);
+            }
+        }
+    }
     void nativeViewportCorners()
     {
         QWidget surface;

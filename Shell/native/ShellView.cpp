@@ -148,6 +148,7 @@ void ShellView::applyViewportMask(QWidget* widget, int radius)
 void ShellView::setContent(QWidget* content)
 {
     m_content = content;
+    m_backend->setNativeContent();
     content->setParent(this);
     content->hide();
 }

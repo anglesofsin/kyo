@@ -56,6 +56,7 @@ ComboBox {
         highlighted: control.highlightedIndex === index
     }
     popup: Popup {
+        popupType: backend.nativeContent ? Popup.Window : Popup.Item
         y: control.height + 4
         width: control.width
         padding: 4

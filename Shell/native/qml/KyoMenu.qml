@@ -4,7 +4,7 @@ import QtQuick.Controls.Basic
 
 Menu {
     id: menu
-    popupType: Popup.Item
+    popupType: backend.nativeContent ? Popup.Window : Popup.Item
     property bool dark: false
     topPadding: 5
     bottomPadding: 5

@@ -6,8 +6,6 @@ import QtQuick.Layouts
 RowLayout {
     id: lights
     objectName: "windowControls"
-    readonly property bool groupHovered: groupHover.hovered
-    HoverHandler { id: groupHover }
     required property var shell
     spacing: 9
     implicitWidth: 60
@@ -16,8 +14,10 @@ RowLayout {
         model: ["#ff5f57", "#febc2e", "#28c840"]
         delegate: Button {
             id: windowButton
+            objectName: "windowControl-" + index
             required property string modelData
             required property int index
+            readonly property bool glyphVisible: hovered || activeFocus
             implicitWidth: 14
             implicitHeight: 14
             padding: 0
@@ -32,7 +32,7 @@ RowLayout {
                 Text {
                     anchors.fill: parent
                     textFormat: Text.PlainText
-                    text: (lights.groupHovered || windowButton.activeFocus) && windowButton.index !== 2 ? ["×", "−"][windowButton.index] : ""
+                    text: windowButton.glyphVisible && windowButton.index !== 2 ? ["×", "−"][windowButton.index] : ""
                     font.pixelSize: 10
                     font.family: kyoFontFamily
                     verticalAlignment: Text.AlignVCenter
@@ -46,7 +46,7 @@ RowLayout {
                     sourceSize.width: 16
                     sourceSize.height: 16
                     source: "icons/window-maximize.svg"
-                    visible: windowButton.index === 2 && (lights.groupHovered || windowButton.activeFocus)
+                    visible: windowButton.index === 2 && windowButton.glyphVisible
                     opacity: 0.6
                 }
             }

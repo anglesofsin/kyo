@@ -32,6 +32,17 @@ Rectangle {
         }
         TextField {
             id: filter
+            implicitHeight: 34
+            font.family: kyoFontFamily
+            font.pixelSize: 13
+            placeholderTextColor: shell.muted
+            leftPadding: 10
+            background: Rectangle {
+                radius: 8
+                color: shell.dark ? "#353039" : "#eeebf1"
+                border.width: 1
+                border.color: filter.activeFocus ? "#8097b8" : "transparent"
+            }
             Layout.fillWidth: true
             placeholderText: qsTr("Search locally…")
             color: shell.ink
@@ -98,7 +109,7 @@ Rectangle {
                 textFormat: Text.PlainText
                 anchors.centerIn: parent
                 visible: list.count === 0
-                text: panel.kind === "history" ? qsTr("Your history will appear here.") : qsTr("Keep a page with ⌘D or Ctrl+D.")
+                text: filter.text.length ? qsTr("No matching pages.") : panel.kind === "history" ? qsTr("Your history will appear here.") : qsTr("Keep a page with ⌘D or Ctrl+D.")
                 color: shell.muted
                 font.family: kyoFontFamily
                 font.pixelSize: 12
@@ -106,14 +117,16 @@ Rectangle {
         }
         RowLayout {
             visible: panel.kind === "bookmarks"
-            Button {
+            KyoAction {
+                dark: shell.dark
                 text: qsTr("Import bookmarks…")
                 onClicked: shell.send({
                     type: "native",
                     action: "import_bookmarks"
                 })
             }
-            Button {
+            KyoAction {
+                dark: shell.dark
                 text: qsTr("Export bookmarks…")
                 onClicked: shell.send({
                     type: "native",
@@ -121,22 +134,68 @@ Rectangle {
                 })
             }
         }
-        Button {
+        KyoAction {
+            dark: shell.dark
+            destructive: true
             visible: panel.kind === "history"
             text: qsTr("Clear browsing history…")
             onClicked: confirm.open()
         }
     }
-    Dialog {
+    Popup {
         id: confirm
-        anchors.centerIn: parent
-        title: qsTr("Clear browsing history?")
-        standardButtons: Dialog.Cancel | Dialog.Ok
-        Label {
-            text: qsTr("History and recently closed tabs will be removed.")
+        parent: Overlay.overlay
+        x: (parent.width - width) / 2
+        y: (parent.height - height) / 2
+        width: Math.min(380, parent.width - 32)
+        height: contentItem.implicitHeight + 40
+        padding: 20
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape
+        background: Rectangle {
+            radius: 14
+            color: shell.dark ? "#2b282f" : "#faf9fb"
+            border.width: 1
+            border.color: shell.dark ? "#30ffffff" : "#22000000"
         }
-        onAccepted: shell.send({
-            type: "clear_history"
-        })
+        contentItem: ColumnLayout {
+            spacing: 14
+            Text {
+                text: qsTr("Clear browsing history?")
+                color: shell.ink
+                font.family: kyoFontFamily
+                font.pixelSize: 17
+                font.weight: Font.DemiBold
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                text: qsTr("History and recently closed tabs will be removed from this profile.")
+                color: shell.muted
+                font.family: kyoFontFamily
+                font.pixelSize: 12
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                KyoAction {
+                    text: qsTr("Cancel")
+                    dark: shell.dark
+                    onClicked: confirm.close()
+                }
+                KyoAction {
+                    text: qsTr("Clear history")
+                    dark: shell.dark
+                    destructive: true
+                    onClicked: {
+                        shell.send({type: "clear_history"});
+                        confirm.close();
+                    }
+                }
+            }
+        }
     }
 }

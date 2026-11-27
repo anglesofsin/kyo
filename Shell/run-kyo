@@ -14,8 +14,8 @@ if [[ -d /nix/store && -r "$kyo_shell_dir/../Build/release/kyo-runtime-library-p
     export LD_LIBRARY_PATH="$kyo_runtime_paths${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 # Qt chrome uses OpenGL independently of Ladybird's Vulkan page painter.
-# Software is the verified default for this development build.
-if [[ ${KYO_UI_GPU:-0} != 1 || ${KYO_SAFE_RENDERING:-0} == 1 ]]; then
+# OpenGL chrome is supported; software remains an explicit recovery option.
+if [[ ${KYO_UI_GPU:-1} != 1 || ${KYO_SAFE_RENDERING:-0} == 1 ]]; then
     export QT_QUICK_BACKEND=software
 elif [[ -d /nix/store && -z ${QT_QUICK_BACKEND:-} ]]; then
     export QSG_RHI_BACKEND="${QSG_RHI_BACKEND:-opengl}"

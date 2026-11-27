@@ -12,6 +12,7 @@ class ShellBackend final : public QObject {
     Q_PROPERTY(QVariantMap icons READ icons NOTIFY iconsChanged)
     Q_PROPERTY(QVariantList suggestions READ suggestions NOTIFY suggestionsChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+    Q_PROPERTY(bool nativeContent READ nativeContent NOTIFY nativeContentChanged)
     Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
     Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY navigationChanged)
     Q_PROPERTY(bool canGoForward READ canGoForward NOTIFY navigationChanged)
@@ -24,6 +25,8 @@ public:
     void iconUpdated(qulonglong id, bool present);
     QVariantList suggestions() const { return m_suggestions; }
     QString error() const { return m_error; }
+    bool nativeContent() const { return m_nativeContent; }
+    void setNativeContent() { m_nativeContent = true; emit nativeContentChanged(); }
     bool ready() const { return m_ready; }
     bool canGoBack() const { return m_canGoBack; }
     bool canGoForward() const { return m_canGoForward; }
@@ -49,6 +52,7 @@ signals:
     void suggestionsChanged();
     void errorChanged();
     void readyChanged();
+    void nativeContentChanged();
     void navigationChanged();
     void effect(QVariantMap const& effect);
 
@@ -61,6 +65,7 @@ private:
     QVariantList m_suggestions;
     QString m_error;
     bool m_ready { false };
+    bool m_nativeContent { false };
     bool m_canGoBack { false };
     bool m_canGoForward { false };
     bool m_private { false };
