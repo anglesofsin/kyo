@@ -1807,8 +1807,16 @@ void Application::offer_to_restore_unexpectedly_closed_tabs(BrowserWindow& windo
     window.show_page_card(BrowserWindow::PageCardSlot::RestoreSession, "Ladybird quit unexpectedly", question, AK::move(buttons));
 }
 
-void Application::open_startup_tabs(BrowserWindow& window, Vector<URL::URL> const& urls)
+void Application::open_startup_tabs(BrowserWindow& window, Vector<URL::URL> const& requested_urls)
 {
+    auto urls = requested_urls;
+#ifdef KYO_NATIVE_SHELL
+    // Kyo owns its first-run/new-tab surface. Do not load Ladybird's welcome
+    // document underneath it and reveal that document on the first navigation.
+    urls.remove_all_matching([](auto const& url) { return url == URL::about_welcome(); });
+    if (urls.is_empty())
+        urls.append(URL::about_newtab());
+#endif
     auto const& new_tab_page_url = Application::settings().new_tab_page_url();
     for (size_t i = 0; i < urls.size(); ++i) {
         auto& tab = window.new_tab_from_url(urls[i], i == 0 ? Web::HTML::ActivateTab::Yes : Web::HTML::ActivateTab::No, BrowserWindow::TabLocation::end());

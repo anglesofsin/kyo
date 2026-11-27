@@ -1769,6 +1769,16 @@ void BrowserWindow::place_popup_window(Web::HTML::WebViewHints const& hints, QSc
     move(rect_fitted_into({ position, frameGeometry().size() }, available_geometry).topLeft());
 }
 
+#ifdef KYO_NATIVE_SHELL
+bool BrowserWindow::focus_kyo_address()
+{
+    if (!m_kyo_adapter)
+        return false;
+    m_kyo_adapter->focusAddress();
+    return true;
+}
+#endif
+
 void BrowserWindow::enter_fullscreen()
 {
     m_tabs_container->set_tab_bar_visible(false);

@@ -283,6 +283,9 @@ public slots:
     void move_focus_between_chrome_and_page();
     void open_file();
     void show_find_in_page();
+#ifdef KYO_NATIVE_SHELL
+    bool focus_kyo_address();
+#endif
     void enter_fullscreen();
     void exit_fullscreen();
 

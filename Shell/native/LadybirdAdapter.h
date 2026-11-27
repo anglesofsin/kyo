@@ -23,6 +23,7 @@ public:
     void tabSelected(Tab&);
     void metadataChanged(Tab&, bool immediate = false);
     void showCommandBar();
+    void focusAddress();
 
 protected:
     bool eventFilter(QObject*, QEvent*) override;

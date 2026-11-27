@@ -4,6 +4,7 @@
 #include "ShellView.h"
 #include <AK/String.h>
 #include <LibURL/Parser.h>
+#include <LibURL/InternalURLs.h>
 #include <LibWebView/HistoryStore.h>
 #include <LibWebView/Profile.h>
 #include <LibWebView/Settings.h>
@@ -218,9 +219,9 @@ void KyoAdapter::attach(qulonglong id, Tab& t)
 {
     t.setProperty("kyoId", QVariant::fromValue(id));
     m_tabs.insert(id, &t);
-    if (!t.tab_icon().isNull())
+    if (!t.tab_icon().isNull() && t.url() != URL::about_newtab() && t.url() != URL::about_welcome())
         m_shell->setTabIcon(id, t.tab_icon());
-    connect(&t, &Tab::favicon_changed, this, [this, &t, id] {if(tab(id)==&t)m_shell->setTabIcon(id,t.tab_icon()); });
+    connect(&t, &Tab::favicon_changed, this, [this, &t, id] { if (tab(id) == &t) m_shell->setTabIcon(id, t.url() == URL::about_newtab() || t.url() == URL::about_welcome() ? QIcon {} : t.tab_icon()); });
     connect(&t, &Tab::title_changed, this, [this, &t] { metadataChanged(t); });
     connect(&t, &Tab::loading_changed, this, [this, &t] { metadataChanged(t, true); });
     connect(&t, &QObject::destroyed, this, [this, id, pointer = &t] {if(!m_tabs.value(id)||m_tabs.value(id).data()==pointer){m_tabs.remove(id);m_shell->setTabIcon(id,{});} });
@@ -260,7 +261,7 @@ void KyoAdapter::initialize()
         auto url = QString::fromUtf8(bytes.characters(), static_cast<qsizetype>(bytes.length()));
         auto defaultBytes = Application::settings().new_tab_page_url().serialize().to_byte_string();
         auto defaultUrl = QString::fromUtf8(defaultBytes.characters(), static_cast<qsizetype>(defaultBytes.length()));
-        if (!url.isEmpty() && url != "about:blank" && url != "about:newtab" && url != defaultUrl) {
+        if (!url.isEmpty() && url != "about:blank" && url != "about:newtab" && url != "about:welcome" && url != defaultUrl) {
             // Preserve URLs opened from the command line, external links, and
             // bootstrap restore instead of silently replacing them with home.
             t->setProperty("kyoPending", true);
@@ -353,7 +354,9 @@ void KyoAdapter::metadataChanged(Tab& t, bool immediate)
                 displayUrl = "about:newtab";
         }
     }
-    m_metadataUpdates.insert(id, { { "type", "engine_update" }, { "id", QVariant::fromValue(id) }, { "url", displayUrl }, { "title", t.title().left(512) }, { "loading", t.is_loading() } });
+    if (displayUrl == "about:newtab")
+        m_shell->setTabIcon(id, {});
+    m_metadataUpdates.insert(id, { { "type", "engine_update" }, { "id", QVariant::fromValue(id) }, { "url", displayUrl }, { "title", displayUrl == "about:newtab" ? tr("New Tab") : t.title().left(512) }, { "loading", t.is_loading() } });
     if (immediate) {
         // Preserve load start/completion even for a navigation faster than the
         // debounce interval; history depends on observing this transition.
@@ -405,6 +408,18 @@ void KyoAdapter::tabSelected(Tab& t)
         if (id && m_shell->backend().state().value("active_tab").toULongLong() != id)
             m_shell->backend().command({ { "type", "select_tab" }, { "id", QVariant::fromValue(id) } });
     }
+}
+void KyoAdapter::focusAddress()
+{
+    auto* root = m_shell->quick().rootObject();
+    if (root && root->property("newTab").toBool()) {
+        if (auto* input = root->findChild<QQuickItem*>("newTabSearch")) {
+            m_shell->quick().setFocus(Qt::ShortcutFocusReason);
+            input->forceActiveFocus(Qt::ShortcutFocusReason);
+        }
+        return;
+    }
+    showCommandBar();
 }
 void KyoAdapter::showCommandBar()
 {

@@ -1056,6 +1056,10 @@ void Tab::clear_session_tab_id()
 
 void Tab::focus_location_editor(FocusRingTransition focus_ring_transition)
 {
+#ifdef KYO_NATIVE_SHELL
+    if (m_window->focus_kyo_address())
+        return;
+#endif
     if (!is_loaded())
         return;
 

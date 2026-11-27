@@ -721,6 +721,7 @@ ErrorOr<void> Application::initialize(Main::Arguments const& arguments)
     m_content_blocker_lists_directory = LexicalPath::join(profile().paths().data, "ContentBlocking/Lists"sv).string();
     rebuild_content_blocker_list_paths();
 
+#ifndef KYO_NATIVE_SHELL
     if (!m_settings->first_run_complete() && !m_browser_options.headless_mode.has_value()
         && !m_browser_options.webdriver_browser_endpoint.has_value()) {
         if (m_browser_options.raw_urls.is_empty())
@@ -728,6 +729,12 @@ ErrorOr<void> Application::initialize(Main::Arguments const& arguments)
         else if (!m_browser_options.urls.contains_slow(URL::about_welcome()))
             m_browser_options.urls.prepend(URL::about_welcome());
     }
+#else
+    // A fresh Kyo profile still needs an initial browsing context; its visible
+    // new-tab UI belongs to the shell, not Ladybird's welcome page.
+    if (m_browser_options.urls.is_empty())
+        m_browser_options.urls.append(URL::about_newtab());
+#endif
 
     m_font_service = FontService::create(m_browser_options.additional_font_directories);
 

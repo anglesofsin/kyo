@@ -315,6 +315,7 @@ endif()
 
 option(KYO_NATIVE_SHELL "Use Kyo's Rust/Qt Quick browser shell" ON)
 if (KYO_NATIVE_SHELL)
+    target_compile_definitions(LibWebView PRIVATE KYO_NATIVE_SHELL)
     add_subdirectory("${LADYBIRD_SOURCE_DIR}/Shell" "${CMAKE_CURRENT_BINARY_DIR}/KyoShell")
     target_sources(ladybird_impl PRIVATE "${LADYBIRD_SOURCE_DIR}/Shell/native/LadybirdAdapter.cpp")
     target_link_libraries(ladybird_impl PUBLIC kyo-shell)
