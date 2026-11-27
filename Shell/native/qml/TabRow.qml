@@ -10,6 +10,7 @@ Item {
     objectName: "tabRow-" + tab.id
     readonly property var iconRevision: backend.icons[String(tab.id)] || 0
     readonly property string selectionStyle: (shell.browserState.preferences || {}).selected_tab_glow || "full"
+    readonly property bool selected: shell.selectedTabIds.includes(tab.id)
     property bool active: shell.browserState.active_tab === tab.id
     implicitHeight: shell.rowHeight
     HoverHandler { id: rowHover }
@@ -25,8 +26,8 @@ Item {
                 duration: shell.look.reduced_motion ? 0 : 100
             }
         }
-        border.width: row.activeFocus ? 2 : row.active ? 1 : 0
-        border.color: row.activeFocus ? "#809f99" : shell.dark ? "#1fffffff" : "#40ffffff"
+        border.width: row.activeFocus ? 2 : row.active || row.selected ? 1 : 0
+        border.color: row.activeFocus || row.selected ? "#809fbb" : shell.dark ? "#1fffffff" : "#40ffffff"
     }
     MouseArea {
         id: hit
@@ -44,10 +45,7 @@ Item {
                     id: row.tab.id
                 });
             else
-                shell.send({
-                    type: "select_tab",
-                    id: row.tab.id
-                });
+                shell.clickTab(row.tab.id, mouse.modifiers);
         }
         drag.target: dragHandle
         onReleased: mouse => {
@@ -128,6 +126,32 @@ Item {
             visible: row.tab.pinned
             height: visible ? implicitHeight : 0
             onTriggered: shell.send({type: "update_pinned_home", id: row.tab.id})
+        }
+        KyoMenuItem {
+            visible: shell.selectedTabIds.length > 0
+            height: visible ? implicitHeight : 0
+            text: qsTr("Close %1 selected tabs").arg(shell.selectedTabIds.length)
+            onTriggered: shell.send({type: "close_tabs", ids: shell.selectedTabIds})
+        }
+        KyoMenuItem {
+            visible: shell.selectedTabIds.length > 0
+            height: visible ? implicitHeight : 0
+            text: qsTr("Sleep selected inactive tabs")
+            onTriggered: shell.send({type: "sleep_tabs", ids: shell.selectedTabIds})
+        }
+        KyoMenu {
+            title: qsTr("Move selected tabs to space")
+            enabled: shell.selectedTabIds.length > 0
+            dark: shell.dark
+            reducedMotion: shell.look.reduced_motion
+            Repeater {
+                model: shell.browserState.spaces || []
+                delegate: KyoMenuItem {
+                    required property var modelData
+                    text: modelData.name
+                    onTriggered: shell.send({type: "move_tabs", ids: shell.selectedTabIds, space: modelData.id, folder: null})
+                }
+            }
         }
         KyoMenuItem {
             text: row.tab.sleeping ? qsTr("Wake tab") : qsTr("Put tab to sleep")
@@ -229,12 +253,13 @@ Item {
     }
     Accessible.role: Accessible.PageTab
     Accessible.name: tab.title
-    Accessible.selected: active
+    Accessible.selected: active || selected
     Accessible.onPressAction: shell.send({
         type: "select_tab",
         id: row.tab.id
     })
     activeFocusOnTab: true
+    Keys.onSpacePressed: event => shell.clickTab(row.tab.id, event.modifiers | Qt.ControlModifier)
     Keys.onReturnPressed: shell.send({
         type: "select_tab",
         id: row.tab.id

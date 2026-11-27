@@ -47,6 +47,52 @@ Item {
     readonly property int pageX: sidebarWidth > 0 && !sidebarOnRight ? sidebarWidth : 6
     readonly property int pageWidth: width - sidebarWidth - (sidebarWidth > 0 ? 6 : 12)
     readonly property var visibleTabs: (browserState.tabs || []).filter(t => t.space === browserState.active_space)
+    property var selectedTabIds: []
+    property var selectionAnchor: 0
+    onVisibleTabsChanged: {
+        const ids = visibleTabs.map(tab => tab.id);
+        selectedTabIds = selectedTabIds.filter(id => ids.includes(id));
+        if (!ids.includes(selectionAnchor)) selectionAnchor = 0;
+    }
+    function clickTab(id, modifiers) {
+        if (modifiers & (Qt.ControlModifier | Qt.MetaModifier)) {
+            selectedTabIds = selectedTabIds.includes(id) ? selectedTabIds.filter(value => value !== id) : selectedTabIds.concat([id]);
+            selectionAnchor = id;
+        } else if ((modifiers & Qt.ShiftModifier) && selectionAnchor) {
+            const from = visibleTabs.findIndex(tab => tab.id === selectionAnchor);
+            const to = visibleTabs.findIndex(tab => tab.id === id);
+            selectedTabIds = visibleTabs.slice(Math.min(from, to), Math.max(from, to) + 1).map(tab => tab.id);
+        } else {
+            selectedTabIds = [];
+            selectionAnchor = id;
+            send({type: "select_tab", id: id});
+        }
+    }
+    function canReparentGroup(id, parent) {
+        const groups = browserState.folders || [];
+        let visited = [];
+        while (parent !== null && parent !== undefined && visited.length < 32) {
+            if (parent === id || visited.includes(parent)) return false;
+            visited.push(parent);
+            const group = groups.find(g => g.id === parent);
+            parent = group ? group.parent : null;
+        }
+        return true;
+    }
+    readonly property var groupRows: {
+        const groups = (browserState.folders || []).filter(group => group.space === browserState.active_space);
+        let result = [], visited = [];
+        function append(parent, depth, hidden) {
+            for (const group of groups) {
+                if ((group.parent || null) !== parent || visited.includes(group.id)) continue;
+                visited.push(group.id);
+                result.push(Object.assign({}, group, {depth: depth, ancestorHidden: hidden}));
+                if (depth < 32) append(group.id, depth + 1, hidden || group.collapsed);
+            }
+        }
+        append(null, 0, false);
+        return result;
+    }
     readonly property var activeTab: (browserState.tabs || []).find(t => t.id === browserState.active_tab)
     readonly property string activeUrl: activeTab ? activeTab.url : "about:newtab"
     readonly property bool newTab: activeUrl === "about:newtab"
@@ -127,7 +173,7 @@ Item {
         panel = "name";
     }
     function submitName(text) {
-        send(namePurpose === "rename_folder" ? {
+        send(namePurpose === "subfolder" ? {type: "new_nested_folder", parent: nameTarget, name: text} : namePurpose === "rename_folder" ? {
             type: "rename_folder",
             id: nameTarget,
             name: text
@@ -747,7 +793,7 @@ Item {
                 spacing: 16
                 Text {
                     textFormat: Text.PlainText
-                    text: appShell.namePurpose === "rename_folder" ? qsTr("Rename folder") : appShell.namePurpose === "profile" ? qsTr("Open a separate profile") : appShell.namePurpose === "folder" ? qsTr("New folder") : appShell.namePurpose === "rename" ? qsTr("Rename space") : qsTr("A space for something new")
+                    text: appShell.namePurpose === "rename_folder" ? qsTr("Rename folder") : appShell.namePurpose === "profile" ? qsTr("Open a separate profile") : (appShell.namePurpose === "folder" || appShell.namePurpose === "subfolder") ? qsTr("New folder") : appShell.namePurpose === "rename" ? qsTr("Rename space") : qsTr("A space for something new")
                     color: appShell.ink
                     font.family: kyoFontFamily
                     font.pixelSize: 18

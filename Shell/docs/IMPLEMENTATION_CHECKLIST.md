@@ -60,11 +60,11 @@ implementation pass is complete. Do not describe source additions below as teste
 
 ## Remaining implementation work
 
-- Bookmark drag/drop and broader import sources; whole-batch undo improvements.
+- Broader bookmark import sources and final drag/drop/batch-undo usability coverage.
 - Peek and compact-window lifecycle/adoption, link routing policies (Air Traffic).
 - Broader opener policies (pinned-family grouping, explicit opener supplied by
-  the page engine), tab multiselect and moves between windows.
-- Nested tab groups, group looks and complete split composition persistence.
+  the page engine), moves between windows; validate new tab multiselect/batch controls.
+- Complete split composition persistence; validate new nested groups and group colors.
 - Full session navigation history/recovery; beforeunload cancellation and rapid
   close queues; investigate the previously intermittent native-close assertion.
 - Native rendering/OpenGL mixed-path issue and navigation flash.
@@ -116,3 +116,24 @@ footer layouts across both references.
   real backdrop blur on every compositor.
 - Added native-content geometry/reveal and Clear regression sources, updated the
   settings shortcut and footer focus test; none executed in this revision.
+
+## Maturation pass: source additions awaiting execution
+
+- Local host-to-space routing: canonical hostnames, optional subdomains, longest
+  matching domain wins, domain-boundary checks, enable/disable/removal, settings
+  controls and backup remapping. New pages route; ongoing navigation stays put.
+  This does not yet implement all Ardia source-app/profile/group routing policies.
+- Nested tab groups with parent/cycle/depth/same-space validation, automatic
+  ancestor expansion on selection, safe parent removal, group tint choices and
+  backup remapping. Sidebar displays hierarchy without recursively creating items.
+- Ctrl/Command-click, Shift range and keyboard Space select tabs; batch close,
+  sleep and space moves validate selections transactionally. Close waits for the
+  native engine; sleep skips protected/active/pinned/loading/split pages.
+- Bookmark drag/reorder and folder drops with autoscroll; deletion undo now restores
+  a whole batch in prior order, bounded to 20 operations/10,000 records in memory.
+- Full session validation now also validates bookmark hierarchy (previously only
+  checked during collection mutations). Corrected submenu visibility bindings
+  which could inadvertently open menus instead of hiding their menu entries.
+- Rust regression sources added for routes, backups, group cycles, stale tab
+  batches and whole-batch undo. Compilation, execution and visual verification
+  remain pending; no claim that these sources are functionally validated.

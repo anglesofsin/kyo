@@ -216,6 +216,10 @@ Rectangle {
                     clip: true
                     ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                     ColumnLayout {
+                        RoutesPanel {
+                            shell: settings.shell
+                            visible: settings.category === "navigation"
+                        }
                         width: settingsScroll.availableWidth
                         spacing: 12
                         Repeater {

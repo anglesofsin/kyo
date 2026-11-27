@@ -12,6 +12,29 @@ Rectangle {
     objectName: "collectionPanel-" + kind
     property var menuEntry: ({})
     property var currentFolder: shell.bookmarkFolder || null
+    property int dropIndex: -1
+    property bool bookmarkDragging: false
+    property real dragY: 0
+    function dropBookmark(source, index) {
+        if (index < 0 || index >= list.model.length) return;
+        const target = list.model[index];
+        if (source.id === target.id) return;
+        if (target.isFolder) {
+            shell.send(source.isFolder ? {type: "move_bookmark_folder", id: source.id, parent: target.id} : {type: "move_bookmark", id: source.id, folder: target.id});
+        } else if (!source.isFolder) {
+            shell.send({type: "reorder_bookmark", id: source.id, before: target.id});
+        }
+    }
+    Timer {
+        interval: 30
+        repeat: true
+        running: panel.bookmarkDragging
+        onTriggered: {
+            const distance = panel.dragY < 28 ? -8 : panel.dragY > list.height - 28 ? 8 : 0;
+            list.contentY = Math.max(0, Math.min(Math.max(0, list.contentHeight - list.height), list.contentY + distance));
+            panel.dropIndex = list.indexAt(8, list.contentY + panel.dragY);
+        }
+    }
     property bool editingFolder: false
     property bool selecting: false
     property var selectedIds: []
@@ -290,7 +313,55 @@ Rectangle {
                     color: panel.selectedIds.includes(entryRow.modelData.id) ? (shell.dark ? "#304d7195" : "#204d7195") : entryRow.hovered || entryRow.visualFocus ? (shell.dark ? "#18ffffff" : "#0d000000") : "transparent"
                     Behavior on color { ColorAnimation { duration: shell.look.reduced_motion ? 0 : 100 } }
                 }
+                MouseArea {
+                    id: bookmarkPointer
+                    anchors.fill: parent
+                    enabled: panel.kind === "bookmarks"
+                    acceptedButtons: Qt.LeftButton
+                    property bool didDrag: false
+                    property point pressedAt: Qt.point(0, 0)
+                    drag.target: bookmarkDragHandle
+                    preventStealing: drag.active
+                    onPressed: mouse => {
+                        didDrag = false;
+                        pressedAt = Qt.point(mouse.x, mouse.y);
+                        entryRow.forceActiveFocus(Qt.MouseFocusReason);
+                    }
+                    onPositionChanged: mouse => {
+                        if (pressed && Math.abs(mouse.x - pressedAt.x) + Math.abs(mouse.y - pressedAt.y) >= 12 && !panel.selecting) {
+                            didDrag = true;
+                            panel.bookmarkDragging = true;
+                            const point = mapToItem(list, mouse.x, mouse.y);
+                            panel.dragY = point.y;
+                            panel.dropIndex = list.indexAt(point.x + list.contentX, point.y + list.contentY);
+                        }
+                    }
+                    onReleased: mouse => {
+                        if (panel.bookmarkDragging) panel.dropBookmark(entryRow.modelData, panel.dropIndex);
+                        panel.bookmarkDragging = false;
+                        panel.dropIndex = -1;
+                        bookmarkDragHandle.x = 0;
+                        bookmarkDragHandle.y = 0;
+                    }
+                    onCanceled: { panel.bookmarkDragging = false; panel.dropIndex = -1; }
+                    onClicked: {
+                        if (didDrag) return;
+                        if (panel.selecting && !entryRow.modelData.isFolder) panel.toggleSelection(entryRow.modelData.id);
+                        else panel.openEntry(entryRow.modelData);
+                    }
+                }
+                Item { id: bookmarkDragHandle }
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    height: entryRow.modelData.isFolder ? parent.height : 2
+                    radius: 5
+                    visible: panel.dropIndex === entryRow.index
+                    color: entryRow.modelData.isFolder ? "#304d7195" : "#809fbb"
+                }
                 contentItem: RowLayout {
+                    z: 1
                     spacing: 10
                     Image {
                         source: "icons/" + (shell.dark ? "dark/" : "") + (entryRow.modelData.isFolder ? "folder" : panel.kind === "history" ? "history" : "bookmark") + ".png"
@@ -348,7 +419,19 @@ Rectangle {
                     acceptedButtons: Qt.MiddleButton
                     onTapped: panel.openEntry(entryRow.modelData, false, true)
                 }
-                Keys.onDeletePressed: panel.removeEntry(modelData)
+                Keys.onDeletePressed: {
+                    if (panel.selectedIds.length > 0) {
+                        shell.send({type: "remove_bookmarks", ids: panel.selectedIds});
+                        panel.selectedIds = [];
+                    } else panel.removeEntry(modelData);
+                }
+                Keys.onPressed: event => {
+                    if (panel.kind === "bookmarks" && event.key === Qt.Key_A && (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) {
+                        panel.selecting = true;
+                        panel.selectedIds = list.model.filter(item => !item.isFolder).map(item => item.id);
+                        event.accepted = true;
+                    }
+                }
                 Keys.onMenuPressed: {
                     panel.menuEntry = modelData;
                     entryMenu.popup();
@@ -365,7 +448,7 @@ Rectangle {
             }
         }
         KyoAction {
-            text: qsTr("Undo bookmark removal")
+            text: qsTr("Undo last removal")
             visible: panel.kind === "bookmarks" && backend.canUndoBookmark
             dark: shell.dark
             reducedMotion: shell.look.reduced_motion
@@ -455,7 +538,7 @@ Rectangle {
             title: qsTr("Move to folder")
             dark: shell.dark
             reducedMotion: shell.look.reduced_motion
-            visible: panel.kind === "bookmarks"
+            enabled: panel.kind === "bookmarks"
             KyoMenuItem {
                 text: qsTr("Bookmarks root")
                 onTriggered: shell.send(panel.menuEntry.isFolder ? {type: "move_bookmark_folder", id: panel.menuEntry.id, parent: null} : {type: "move_bookmark", id: panel.menuEntry.id, folder: null})

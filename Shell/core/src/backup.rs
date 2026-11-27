@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Backup {
+    #[serde(default)]
+    routes: Vec<crate::HostRoute>,
     format: String,
     version: u32,
     preferences: Preferences,
@@ -21,6 +23,7 @@ pub fn export(state: &State) -> Result<String, String> {
         return Err("Backups are unavailable in private windows".into());
     }
     serde_json::to_string_pretty(&Backup {
+        routes: state.routes.clone(),
         format: "kyo-settings".into(),
         version: 1,
         preferences: state.preferences.clone(),
@@ -73,11 +76,23 @@ pub fn restore(state: &mut State, input: &str) -> Result<(), String> {
         remap.insert(space.id, id);
         space.id = id;
     }
+    candidate.routes = backup.routes;
+    for route in &mut candidate.routes {
+        route.space = *remap.get(&route.space).ok_or("Unknown route space")?;
+    }
+    let mut folder_remap = std::collections::HashMap::new();
+    for folder in &backup.folders {
+        let id = candidate.allocate()?;
+        folder_remap.insert(folder.id, id);
+    }
     let mut folders = backup.folders;
     for folder in &mut folders {
         folder.space = *remap.get(&folder.space).ok_or("Unknown backup space")?;
-        folder.id = candidate.next_id;
-        candidate.next_id = candidate.next_id.checked_add(1).ok_or("Identifier overflow")?;
+        folder.id = folder_remap[&folder.id];
+        folder.parent = folder
+            .parent
+            .map(|id| folder_remap.get(&id).copied().ok_or("Unknown group parent"))
+            .transpose()?;
     }
     let mut bookmark_folder_remap = std::collections::HashMap::new();
     for folder in &backup.bookmark_folders {

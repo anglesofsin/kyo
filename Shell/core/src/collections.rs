@@ -12,7 +12,23 @@ pub struct BookmarkFolder {
     pub parent: Option<Id>,
 }
 
+#[derive(Clone, Debug)]
+pub struct BookmarkRemoval {
+    pub bookmark: Bookmark,
+    pub index: usize,
+}
+
 impl State {
+    pub(crate) fn remember_bookmark_removal(&mut self, batch: Vec<BookmarkRemoval>) {
+        if batch.is_empty() {
+            return;
+        }
+        self.deleted_bookmarks.push(batch);
+        while self.deleted_bookmarks.len() > 20 || self.deleted_bookmarks.iter().map(Vec::len).sum::<usize>() > 10000 {
+            self.deleted_bookmarks.remove(0);
+        }
+    }
+
     pub(crate) fn validate_collections(&self) -> Result<(), String> {
         if self.bookmark_folders.len() > 512 {
             return Err("Bookmark folder limit reached".into());
@@ -182,16 +198,16 @@ impl State {
             Command::RemoveBookmarks { ids } => {
                 let ids = self.selected_bookmarks(ids)?;
                 let mut remaining = Vec::with_capacity(self.bookmarks.len());
-                for bookmark in self.bookmarks.drain(..) {
+                let mut removed = Vec::new();
+                for (index, bookmark) in self.bookmarks.drain(..).enumerate() {
                     if ids.contains(&bookmark.id) {
-                        self.deleted_bookmarks.push(bookmark);
+                        removed.push(BookmarkRemoval { bookmark, index });
                     } else {
                         remaining.push(bookmark);
                     }
                 }
                 self.bookmarks = remaining;
-                let excess = self.deleted_bookmarks.len().saturating_sub(100);
-                self.deleted_bookmarks.drain(..excess);
+                self.remember_bookmark_removal(removed);
             }
             Command::ImportBookmarkTree { folders, entries } => {
                 if folders.len() + self.bookmark_folders.len() > 512 || entries.len() + self.bookmarks.len() > 10000 {
@@ -479,5 +495,33 @@ mod tests {
         assert_ne!(state.bookmark_folders[0].id, 42);
         assert_eq!(state.bookmarks[0].folder, Some(state.bookmark_folders[0].id));
         assert!(state.validate().is_ok());
+    }
+}
+
+#[cfg(test)]
+mod batch_undo_tests {
+    use super::*;
+    #[test]
+    fn one_undo_restores_a_whole_batch_in_its_previous_order() {
+        let mut state = State::default();
+        for input in [
+            "https://first.example/",
+            "https://middle.example/",
+            "https://last.example/",
+        ] {
+            state.dispatch(Command::Navigate { input: input.into() }, 0);
+            state.dispatch(Command::Bookmark, 0);
+        }
+        let before: Vec<_> = state.bookmarks.iter().map(|b| b.id).collect();
+        state.dispatch(
+            Command::RemoveBookmarks {
+                ids: vec![before[0], before[2]],
+            },
+            1,
+        );
+        assert_eq!(state.bookmarks.len(), 1);
+        state.dispatch(Command::RestoreBookmark, 2);
+        assert_eq!(state.bookmarks.iter().map(|b| b.id).collect::<Vec<_>>(), before);
+        assert!(state.deleted_bookmarks.is_empty());
     }
 }

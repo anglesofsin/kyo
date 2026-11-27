@@ -242,12 +242,14 @@ Item {
                 width: sidebar.width - 12
                 spacing: 3
                 Repeater {
-                    model: (shell.browserState.folders || []).filter(f => f.space === shell.browserState.active_space)
+                    model: shell.groupRows
                     delegate: Column {
                         id: folder
                         spacing: 3
                         required property var modelData
-                        width: parent.width
+                        visible: !modelData.ancestorHidden
+                        x: Math.min(modelData.depth, 6) * 10
+                        width: parent.width - x
                         Button {
                             id: folderButton
                             property var folderInfo: folder.modelData
@@ -285,8 +287,14 @@ Item {
                                 }
                             }
                             background: Rectangle {
-                                color: folderButton.hovered ? "#10000000" : "transparent"
+                                color: folderButton.hovered ? (shell.dark ? "#16ffffff" : "#10000000") : "transparent"
                                 radius: 7
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 7
+                                    color: folder.modelData.color || "transparent"
+                                    opacity: 0.14
+                                }
                             }
                             onPressAndHold: folderMenu.popup()
                             TapHandler {
@@ -305,6 +313,41 @@ Item {
                             KyoMenuItem {
                                 text: qsTr("Rename folder…")
                                 onTriggered: shell.askName("rename_folder", folder.modelData.id, folder.modelData.name)
+                            }
+                            KyoMenuItem {
+                                text: qsTr("New subgroup…")
+                                onTriggered: shell.askName("subfolder", folder.modelData.id)
+                            }
+                            KyoMenu {
+                                title: qsTr("Move group into")
+                                dark: shell.dark
+                                reducedMotion: shell.look.reduced_motion
+                                KyoMenuItem {
+                                    text: qsTr("Space root")
+                                    onTriggered: shell.send({type: "move_folder_parent", id: folder.modelData.id, parent: null})
+                                }
+                                Repeater {
+                                    model: shell.groupRows
+                                    delegate: KyoMenuItem {
+                                        required property var modelData
+                                        text: modelData.name
+                                        enabled: shell.canReparentGroup(folder.modelData.id, modelData.id)
+                                        onTriggered: shell.send({type: "move_folder_parent", id: folder.modelData.id, parent: modelData.id})
+                                    }
+                                }
+                            }
+                            KyoMenu {
+                                title: qsTr("Group color")
+                                dark: shell.dark
+                                reducedMotion: shell.look.reduced_motion
+                                Repeater {
+                                    model: [{name: qsTr("Default"), color: null}, {name: qsTr("Blue"), color: "#7096c2"}, {name: qsTr("Green"), color: "#7ba78d"}, {name: qsTr("Rose"), color: "#bf879c"}, {name: qsTr("Amber"), color: "#b99b67"}]
+                                    delegate: KyoMenuItem {
+                                        required property var modelData
+                                        text: modelData.name
+                                        onTriggered: shell.send({type: "folder_color", id: folder.modelData.id, color: modelData.color})
+                                    }
+                                }
                             }
                             KyoMenuItem {
                                 text: qsTr("Remove folder and keep tabs")

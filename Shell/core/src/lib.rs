@@ -10,7 +10,10 @@ use url::Url;
 pub mod backup;
 mod calculator;
 mod collections;
-pub use collections::BookmarkFolder;
+pub use collections::{BookmarkFolder, BookmarkRemoval};
+mod groups;
+mod routing;
+pub use routing::HostRoute;
 pub mod shortcuts;
 pub type Id = u64;
 const NEW_TAB: &str = "about:newtab";
@@ -87,6 +90,10 @@ pub struct Space {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Folder {
+    #[serde(default)]
+    pub parent: Option<Id>,
+    #[serde(default)]
+    pub color: Option<String>,
     pub id: Id,
     pub space: Id,
     pub name: String,
@@ -344,11 +351,12 @@ pub struct State {
     pub tabs: Vec<Tab>,
     pub active_tab: Id,
     pub folders: Vec<Folder>,
+    pub routes: Vec<HostRoute>,
     pub closed: Vec<Tab>,
     pub bookmarks: Vec<Bookmark>,
     pub bookmark_folders: Vec<BookmarkFolder>,
     #[serde(skip)]
-    pub deleted_bookmarks: Vec<Bookmark>,
+    pub deleted_bookmarks: Vec<Vec<BookmarkRemoval>>,
     pub history: Vec<Visit>,
     pub preferences: Preferences,
     pub split: Vec<Id>,
@@ -384,6 +392,7 @@ impl Default for State {
             }],
             active_tab: 2,
             folders: vec![],
+            routes: vec![],
             closed: vec![],
             bookmarks: vec![],
             bookmark_folders: vec![],
@@ -439,6 +448,44 @@ pub enum Command {
     },
     UpdatePinnedHome {
         id: Id,
+    },
+    UpsertRoute {
+        host: String,
+        space: Id,
+        subdomains: bool,
+    },
+    RemoveRoute {
+        host: String,
+    },
+    EnableRoute {
+        host: String,
+        enabled: bool,
+    },
+    CloseTabs {
+        ids: Vec<Id>,
+    },
+    MoveTabs {
+        ids: Vec<Id>,
+        space: Id,
+        #[serde(default)]
+        folder: Option<Id>,
+    },
+    SleepTabs {
+        ids: Vec<Id>,
+    },
+    NewNestedFolder {
+        name: String,
+        parent: Id,
+    },
+    MoveFolderParent {
+        id: Id,
+        #[serde(default)]
+        parent: Option<Id>,
+    },
+    FolderColor {
+        id: Id,
+        #[serde(default)]
+        color: Option<String>,
     },
     ClearSpaceTabs,
     CloseOthers {
@@ -791,11 +838,12 @@ impl State {
         if self.tabs.len() >= MAX_TABS {
             return Err("Tab limit reached".into());
         }
+        let space = self.route_space(&url).unwrap_or(self.active_space);
         let id = self.allocate()?;
         self.tabs.push(Tab {
             id,
             opener: None,
-            space: self.active_space,
+            space,
             folder: None,
             title: if url == NEW_TAB { "New Tab".into() } else { url.clone() },
             url: url.clone(),
@@ -811,9 +859,9 @@ impl State {
             "top" => self
                 .tabs
                 .iter()
-                .position(|t| t.space == self.active_space && !t.pinned)
+                .position(|t| t.space == space && !t.pinned)
                 .unwrap_or(self.tabs.len()),
-            "next" => self
+            "next" if space == self.active_space => self
                 .tabs
                 .iter()
                 .position(|t| t.id == self.active_tab)
@@ -822,6 +870,7 @@ impl State {
         };
         self.tabs.insert(position, created);
         self.active_tab = id;
+        self.active_space = space;
         effects.push(json!({"type":"open", "id":id, "url":url}));
         if url == NEW_TAB && self.preferences.new_tab_opens == "command" {
             effects.push(json!({"type":"show_command"}));
@@ -869,6 +918,7 @@ impl State {
     }
     fn select(&mut self, id: Id, now: u64, effects: &mut Vec<Value>) -> Result<(), String> {
         let i = self.tab_index(id)?;
+        self.reveal_group(self.tabs[i].folder);
         self.active_tab = id;
         self.active_space = self.tabs[i].space;
         self.tabs[i].last_used = now;
@@ -1058,18 +1108,20 @@ impl State {
                     return Ok(());
                 }
                 let active = self.active_tab;
+                let active_space = self.active_space;
                 let family_end = self.background_family_end(active);
                 let opener_folder = self.tabs[self.tab_index(active)?].folder;
                 self.open(url, now, effects)?;
                 let created = self.active_tab;
                 let index = self.tab_index(created)?;
                 self.tabs[index].opener = Some(active);
-                if self.preferences.new_tab_position == "next" {
+                if self.preferences.new_tab_position == "next" && self.tabs[index].space == active_space {
                     let mut tab = self.tabs.remove(index);
                     tab.folder = opener_folder;
                     self.tabs.insert(family_end.min(self.tabs.len()), tab);
                 }
                 self.active_tab = active;
+                self.active_space = active_space;
                 if let Some(effect) = effects.last_mut() {
                     effect["background"] = json!(true);
                 }
@@ -1080,6 +1132,9 @@ impl State {
             Command::Navigate { input } => {
                 let url = self.preferences.resolve(&input)?;
                 let i = self.tab_index(self.active_tab)?;
+                if self.tabs[i].url == NEW_TAB || self.tabs[i].url == "about:blank" {
+                    self.route_initial_navigation(self.active_tab, &url);
+                }
                 self.tabs[i].url = url.clone();
                 self.tabs[i].title = if url == NEW_TAB { "New Tab".into() } else { url.clone() };
                 self.tabs[i].loading = url != NEW_TAB;
@@ -1163,6 +1218,9 @@ impl State {
                 }
                 self.tabs[i].pinned_url = Some(self.tabs[i].url.clone());
             }
+            route @ (Command::UpsertRoute { .. } | Command::RemoveRoute { .. } | Command::EnableRoute { .. }) => {
+                self.apply_route(route)?
+            }
             Command::ClearSpaceTabs => {
                 for tab in &self.tabs {
                     if tab.space == self.active_space && !tab.pinned && tab.url != NEW_TAB {
@@ -1198,6 +1256,7 @@ impl State {
                 let i = self.tab_index(id)?;
                 self.tabs[i].space = space;
                 self.tabs[i].folder = folder;
+                self.reveal_group(folder);
                 if self.active_tab == id {
                     self.active_space = space;
                 }
@@ -1272,6 +1331,7 @@ impl State {
                     return Err("Keep at least one space".into());
                 }
                 self.spaces.retain(|s| s.id != id);
+                self.routes.retain(|route| route.space != id);
                 let target = self.spaces[0].id;
                 for tab in &mut self.tabs {
                     if tab.space == id {
@@ -1292,11 +1352,47 @@ impl State {
                 }
                 let id = self.allocate()?;
                 self.folders.push(Folder {
+                    parent: None,
+                    color: None,
                     id,
                     space: self.active_space,
                     name,
                     collapsed: false,
                 });
+            }
+            Command::NewNestedFolder { name, parent } => {
+                let space = self
+                    .folders
+                    .iter()
+                    .find(|f| f.id == parent)
+                    .ok_or("Parent group no longer exists")?
+                    .space;
+                if space != self.active_space {
+                    return Err("Choose a parent in the current space".into());
+                }
+                self.apply(Command::NewFolder { name }, now, effects, suggestions)?;
+                self.folders.last_mut().ok_or("Group creation failed")?.parent = Some(parent);
+                self.reveal_group(Some(parent));
+                self.validate_groups()?;
+            }
+            Command::MoveFolderParent { id, parent } => {
+                self.folders
+                    .iter_mut()
+                    .find(|f| f.id == id)
+                    .ok_or("Group no longer exists")?
+                    .parent = parent;
+                self.validate_groups()?;
+            }
+            Command::FolderColor { id, color } => {
+                self.folders
+                    .iter_mut()
+                    .find(|f| f.id == id)
+                    .ok_or("Group no longer exists")?
+                    .color = color;
+                self.validate_groups()?;
+            }
+            batch @ (Command::CloseTabs { .. } | Command::MoveTabs { .. } | Command::SleepTabs { .. }) => {
+                self.apply_tab_batch(batch, now, effects, suggestions)?
             }
             Command::RenameFolder { id, name } => {
                 let name = label(&name)?;
@@ -1319,10 +1415,16 @@ impl State {
                 if !self.folders.iter().any(|f| f.id == id) {
                     return Err("Folder no longer exists".into());
                 }
+                let parent = self.folders.iter().find(|f| f.id == id).and_then(|f| f.parent);
                 self.folders.retain(|f| f.id != id);
+                for child in &mut self.folders {
+                    if child.parent == Some(id) {
+                        child.parent = parent;
+                    }
+                }
                 for tab in &mut self.tabs {
                     if tab.folder == Some(id) {
-                        tab.folder = None;
+                        tab.folder = parent;
                     }
                 }
             }
@@ -1486,24 +1588,25 @@ impl State {
             }
             Command::RemoveBookmark { id } => {
                 if let Some(index) = self.bookmarks.iter().position(|b| b.id == id) {
-                    self.deleted_bookmarks.push(self.bookmarks.remove(index));
-                    if self.deleted_bookmarks.len() > 100 {
-                        self.deleted_bookmarks.remove(0);
-                    }
+                    let bookmark = self.bookmarks.remove(index);
+                    self.remember_bookmark_removal(vec![BookmarkRemoval { bookmark, index }]);
                 }
             }
             Command::RestoreBookmark => {
-                if let Some(mut bookmark) = self.deleted_bookmarks.pop() {
-                    if self.bookmarks.len() >= 10000 {
+                if let Some(batch) = self.deleted_bookmarks.pop() {
+                    if self.bookmarks.len() + batch.len() > 10000 {
                         return Err("Bookmark limit reached".into());
                     }
-                    if bookmark
-                        .folder
-                        .is_some_and(|id| !self.bookmark_folders.iter().any(|f| f.id == id))
-                    {
-                        bookmark.folder = None;
+                    for removal in batch {
+                        let mut bookmark = removal.bookmark;
+                        if bookmark
+                            .folder
+                            .is_some_and(|id| !self.bookmark_folders.iter().any(|f| f.id == id))
+                        {
+                            bookmark.folder = None;
+                        }
+                        self.bookmarks.insert(removal.index.min(self.bookmarks.len()), bookmark);
                     }
-                    self.bookmarks.push(bookmark);
                 }
             }
             Command::UpdateBookmark { id, title, url } => {
@@ -1583,6 +1686,9 @@ impl State {
                 // Engine metadata must satisfy the same restore policy as saved tabs.
                 // Otherwise a redirect could save a session that cannot be reopened.
                 let url = self.preferences.resolve(&url)?;
+                if self.tabs[i].url == "about:blank" || self.tabs[i].url == NEW_TAB {
+                    self.route_initial_navigation(id, &url);
+                }
                 let completed_navigation = self.tabs[i].url != url || self.tabs[i].loading;
                 self.tabs[i].url = url.clone();
                 self.tabs[i].title = title.chars().filter(|c| !c.is_control()).take(512).collect();
@@ -1778,6 +1884,9 @@ impl State {
     }
     /// Validate persisted state before exposing it to the shell or native engine.
     pub fn validate(&self) -> Result<(), String> {
+        self.validate_collections()?;
+        self.validate_routes()?;
+        self.validate_groups()?;
         shortcuts::validate_all(&self.preferences.custom_bindings)?;
         self.preferences.validate_accessibility()?;
         if self.next_id >= (1u64 << 53)
