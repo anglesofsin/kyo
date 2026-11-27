@@ -1054,12 +1054,16 @@ mod tests {
     #[test]
     fn reset_appearance_only_changes_the_active_space() {
         let mut state = State::default();
-        let mut look = Look::default();
-        look.sidebar_width = 300;
+        let look = Look {
+            sidebar_width: 300,
+            ..Look::default()
+        };
         send(&mut state, Command::Appearance { look });
         send(&mut state, Command::NewSpace { name: "Work".into() });
-        let mut work = Look::default();
-        work.mode = "dark".into();
+        let work = Look {
+            mode: "dark".into(),
+            ..Look::default()
+        };
         send(&mut state, Command::Appearance { look: work });
         send(&mut state, Command::ResetAppearance);
         assert_eq!(state.spaces[0].look.sidebar_width, 300);
