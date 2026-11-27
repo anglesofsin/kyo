@@ -40,6 +40,8 @@ private slots:
         QCOMPARE(viewport.count(), 1);
         auto* content = new QWidget;
         shell.setContent(content);
+        QVERIFY(content->testAttribute(Qt::WA_NativeWindow));
+        QVERIFY(content->testAttribute(Qt::WA_DontCreateNativeAncestors));
         QCOMPARE(viewport.count(), 2);
         QCOMPARE(content->geometry(), QRect(240, 6, 954, 788));
         QVERIFY(!content->isHidden());

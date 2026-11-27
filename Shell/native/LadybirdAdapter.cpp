@@ -151,6 +151,7 @@ KyoAdapter::KyoAdapter(BrowserWindow& window)
     stack->setProperty("kyoContent", true);
     m_shell->setContent(stack);
     m_splitter = new QSplitter(m_shell);
+    ShellView::isolateNativeContent(m_splitter);
     m_splitter->setChildrenCollapsible(false);
     m_splitter->setHandleWidth(6);
     m_splitter->setStyleSheet("QSplitter::handle { background: transparent; } QSplitter::handle:hover { background: rgba(128, 128, 128, 40); }");

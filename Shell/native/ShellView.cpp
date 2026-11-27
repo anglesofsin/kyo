@@ -151,11 +151,21 @@ void ShellView::applyViewportMask(QWidget* widget, int radius)
     path.addRoundedRect(QRectF(widget->rect()), radius, radius);
     widget->setMask(QRegion(path.toFillPolygon().toPolygon()));
 }
+void ShellView::isolateNativeContent(QWidget* content)
+{
+    // A Quick widget's RHI texture is composed by the top-level backing store.
+    // Give the page container its own child surface so raster page widgets and
+    // native GPU page windows do not depend on sibling Quick composition order.
+    // AA_DontCreateNativeWidgetSiblings is set by the browser entry point.
+    content->setAttribute(Qt::WA_DontCreateNativeAncestors);
+    content->setAttribute(Qt::WA_NativeWindow);
+}
 void ShellView::setContent(QWidget* content)
 {
     m_content = content;
     m_backend->setNativeContent();
     content->setParent(this);
+    isolateNativeContent(content);
     content->hide();
     m_backend->replayViewport();
 }

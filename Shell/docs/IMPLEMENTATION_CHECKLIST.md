@@ -239,3 +239,14 @@ navigation-flash issues are still open and are not claimed fixed by this work.
 - Added energy-policy regression source. QML source analysis (35 files) reports
   unqualified-access/unused-import warnings; it is not a runtime validation.
   The new generated header/IPC/C++ paths have not been compiled yet.
+
+## Native composition isolation (unverified source fix)
+
+Page and split containers now use separate native child surfaces with
+WA_DontCreateNativeAncestors and WA_NativeWindow, so Qt Quick's RHI-backed
+chrome texture does not share the page container's QWidget backing store.
+This targets the observed mixed OpenGL/raster/native presentation failure.
+It does not constitute evidence that the black-page or navigation flash issue
+is resolved: GPU/software, X11/Wayland, popup stacking, masks and split reparenting
+must be exercised in the final graphical build. The source geometry regression
+now checks the native-container attributes; it has not been executed.
