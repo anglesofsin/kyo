@@ -485,26 +485,34 @@ void KyoAdapter::execute(QVariantMap const& effect)
     if (type == "open_profile") {
         if (!QProcess::startDetached(QCoreApplication::applicationFilePath(), { "--profile=" + effect.value("name").toString() }))
             m_shell->backend().fail(tr("The profile could not be opened."));
+    } else if (type == "remove_history") {
+        if (m_window.is_private() == WebView::IsPrivate::No)
+            Application::history_store().remove_entry_for_url(parsedURL(effect.value("url").toString()));
     } else if (type == "copy_text")
         QApplication::clipboard()->setText(effect.value("value").toString());
     else if (type == "open") {
-        restoreSplit();
+        bool background = effect.value("background").toBool();
+        if (!background)
+            restoreSplit();
         Tab* pending = nullptr;
         for (int i = 0; i < m_window.m_tabs_container->count(); ++i)
             if (m_window.m_tabs_container->tab(i)->property("kyoPending").toBool()) {
                 pending = m_window.m_tabs_container->tab(i);
                 break;
             }
-        auto& t = pending ? *pending : m_window.new_tab_from_url(parsedURL(effect.value("url").toString()), Web::HTML::ActivateTab::Yes, BrowserWindow::TabLocation::end());
+        auto& t = pending ? *pending : m_window.new_tab_from_url(parsedURL(effect.value("url").toString()), background ? Web::HTML::ActivateTab::No : Web::HTML::ActivateTab::Yes, BrowserWindow::TabLocation::end());
         t.setProperty("kyoPending", false);
         attach(id, t);
-        activate(id);
+        if (!background)
+            activate(id);
     } else if (type == "navigate") {
         restoreSplit();
         m_metadataUpdates.remove(id);
         m_shell->setTabIcon(id, {});
-        if (auto* t = tab(id))
+        if (auto* t = tab(id)) {
+            t->ensure_loaded();
             t->navigate(parsedURL(effect.value("url").toString()));
+        }
     } else if (type == "activate") {
         auto ids = m_shell->backend().state().value("split").toList();
         if (ids.isEmpty())

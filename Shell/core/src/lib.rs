@@ -200,6 +200,9 @@ pub enum Command {
     Navigate {
         input: String,
     },
+    OpenBackground {
+        input: String,
+    },
     SelectTab {
         id: Id,
     },
@@ -278,6 +281,14 @@ pub enum Command {
     },
     RemoveBookmark {
         id: Id,
+    },
+    UpdateBookmark {
+        id: Id,
+        title: String,
+        url: String,
+    },
+    RemoveHistory {
+        url: String,
     },
     ClearHistory,
     Split {
@@ -498,8 +509,19 @@ impl State {
             if let Some(next) = self
                 .tabs
                 .iter()
-                .filter(|t| t.space == self.active_space)
-                .max_by_key(|t| t.last_used)
+                .enumerate()
+                .filter(|(_, t)| t.space == self.active_space)
+                // Match Ardia's preference for an awake, recently used page;
+                // equal timestamps keep the nearest next/previous neighbour.
+                .max_by_key(|(index, t)| {
+                    (
+                        !t.sleeping,
+                        t.last_used,
+                        std::cmp::Reverse(index.abs_diff(i)),
+                        *index >= i,
+                    )
+                })
+                .map(|(_, t)| t)
             {
                 self.select(next.id, now, effects)?;
             } else {
@@ -535,10 +557,27 @@ impl State {
     ) -> Result<(), String> {
         match command {
             Command::NewTab { input } => self.open(resolve(&input, &self.preferences.search)?, now, effects)?,
+            Command::OpenBackground { input } => {
+                let url = resolve(&input, &self.preferences.search)?;
+                if url == NEW_TAB {
+                    return Ok(());
+                }
+                let active = self.active_tab;
+                self.open(url, now, effects)?;
+                self.active_tab = active;
+                if let Some(effect) = effects.last_mut() {
+                    effect["background"] = json!(true);
+                }
+                if let Some(tab) = self.tabs.last_mut() {
+                    tab.last_used = 0;
+                }
+            }
             Command::Navigate { input } => {
                 let url = resolve(&input, &self.preferences.search)?;
                 let i = self.tab_index(self.active_tab)?;
                 self.tabs[i].url = url.clone();
+                self.tabs[i].title = if url == NEW_TAB { "New Tab".into() } else { url.clone() };
+                self.tabs[i].loading = url != NEW_TAB;
                 self.tabs[i].sleeping = false;
                 effects.push(json!({"type":"navigate", "id":self.active_tab, "url":url}));
             }
@@ -797,6 +836,26 @@ impl State {
                 }
             }
             Command::RemoveBookmark { id } => self.bookmarks.retain(|b| b.id != id),
+            Command::UpdateBookmark { id, title, url } => {
+                let url = resolve(&url, &self.preferences.search)?;
+                if url.starts_with("about:") {
+                    return Err("Browser pages cannot be bookmarked".into());
+                }
+                let title: String = title.chars().filter(|c| !c.is_control()).take(512).collect();
+                let bookmark = self
+                    .bookmarks
+                    .iter_mut()
+                    .find(|b| b.id == id)
+                    .ok_or("Bookmark no longer exists")?;
+                bookmark.title = if title.trim().is_empty() { url.clone() } else { title };
+                bookmark.url = url;
+            }
+            Command::RemoveHistory { url } => {
+                self.history.retain(|visit| visit.url != url);
+                if !self.private {
+                    effects.push(json!({"type":"remove_history", "url":url}));
+                }
+            }
             Command::ClearHistory => {
                 self.history.clear();
                 self.closed.clear();
@@ -1599,5 +1658,132 @@ mod html_bookmark_tests {
         let html="<script>fetch('https://example.com/')</script><img src='file:///etc/passwd'><a href='https://example.org/'>Safe</a>".into();
         assert!(state.dispatch(Command::ImportBookmarkHtml { html }, 0).error.is_none());
         assert_eq!(state.bookmarks.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod browser_flow_tests {
+    use super::*;
+
+    #[test]
+    fn background_link_keeps_focus_and_marks_engine_effect() {
+        let mut s = State::default();
+        let active = s.active_tab;
+        let response = s.dispatch(
+            Command::OpenBackground {
+                input: "https://example.org/".into(),
+            },
+            1,
+        );
+        assert!(response.error.is_none());
+        assert_eq!(s.active_tab, active);
+        assert_eq!(s.tabs.len(), 2);
+        assert_eq!(response.effects[0]["background"], true);
+        assert_eq!(response.effects[0]["type"], "open");
+    }
+
+    #[test]
+    fn bookmark_edits_are_transactional_and_history_removal_is_selective() {
+        let mut s = State::default();
+        s.dispatch(
+            Command::Navigate {
+                input: "https://example.com/".into(),
+            },
+            1,
+        );
+        s.dispatch(Command::Bookmark, 2);
+        let id = s.bookmarks[0].id;
+        let invalid = s.dispatch(
+            Command::UpdateBookmark {
+                id,
+                title: "Unsafe".into(),
+                url: "javascript:alert(1)".into(),
+            },
+            3,
+        );
+        assert!(invalid.error.is_some());
+        assert_eq!(s.bookmarks[0].url, "https://example.com/");
+        assert!(
+            s.dispatch(
+                Command::UpdateBookmark {
+                    id,
+                    title: "My\npage".into(),
+                    url: "https://example.org/".into()
+                },
+                4
+            )
+            .error
+            .is_none()
+        );
+        assert_eq!(s.bookmarks[0].title, "Mypage");
+        s.history = vec![
+            Visit {
+                title: "One".into(),
+                url: "https://example.com/".into(),
+                at: 1,
+            },
+            Visit {
+                title: "Two".into(),
+                url: "https://example.org/".into(),
+                at: 2,
+            },
+        ];
+        s.dispatch(
+            Command::RemoveHistory {
+                url: "https://example.com/".into(),
+            },
+            5,
+        );
+        assert_eq!(s.history.len(), 1);
+        assert_eq!(s.history[0].url, "https://example.org/");
+        assert_eq!(s.bookmarks.len(), 1);
+        s.private = true;
+        assert!(
+            s.dispatch(
+                Command::RemoveHistory {
+                    url: "https://example.org/".into()
+                },
+                6
+            )
+            .effects
+            .is_empty()
+        );
+    }
+
+    #[test]
+    fn navigating_does_not_bookmark_the_previous_page_title() {
+        let mut s = State::default();
+        s.tabs[0].title = "Old page".into();
+        s.dispatch(
+            Command::Navigate {
+                input: "https://example.org/".into(),
+            },
+            1,
+        );
+        s.dispatch(Command::Bookmark, 2);
+        assert_eq!(s.bookmarks[0].title, "https://example.org/");
+        assert!(s.tabs[0].loading);
+    }
+
+    #[test]
+    fn close_prefers_awake_page_and_breaks_timestamp_ties_by_distance() {
+        let mut s = State::default();
+        for host in ["one", "two", "three", "four"] {
+            s.dispatch(
+                Command::NewTab {
+                    input: format!("https://{host}.example/"),
+                },
+                1,
+            );
+        }
+        let closing = s.tabs[2].id;
+        let next = s.tabs[3].id;
+        s.active_tab = closing;
+        s.dispatch(Command::CloseTab { id: closing }, 2);
+        assert_eq!(s.active_tab, next);
+        s.tabs.last_mut().unwrap().sleeping = true;
+        s.tabs.last_mut().unwrap().last_used = 100;
+        s.dispatch(Command::CloseTab { id: next }, 3);
+        assert!(!s.tabs.iter().find(|t| t.id == s.active_tab).unwrap().sleeping);
     }
 }
