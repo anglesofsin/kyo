@@ -154,6 +154,7 @@ pub struct Preferences {
     pub custom_search_engines: Vec<SearchEngine>,
     pub restore_session: bool,
     pub sleep_minutes: u32,
+    pub awake_hosts: Vec<String>,
     pub clean_copied_links: bool,
     pub sidebar_visible: bool,
     pub sidebar_side: String,
@@ -179,6 +180,19 @@ pub struct Preferences {
     pub reader_size: u8,
 }
 impl Preferences {
+    fn validate_sleep_policy(&self) -> Result<(), String> {
+        if self.sleep_minutes > 1440 || self.awake_hosts.len() > 128 {
+            return Err("Invalid sleep policy dimensions".into());
+        }
+        let mut seen = std::collections::HashSet::new();
+        for host in &self.awake_hosts {
+            if routing::host_key(host)? != *host || !seen.insert(host) {
+                return Err("Invalid or duplicate keep-awake hostname".into());
+            }
+        }
+        Ok(())
+    }
+
     fn validate_start_page(&self) -> Result<(), String> {
         if self.new_tab_url.is_empty() {
             return Ok(());
@@ -250,6 +264,7 @@ impl Default for Preferences {
             custom_search_engines: vec![],
             restore_session: true,
             sleep_minutes: 30,
+            awake_hosts: vec![],
             clean_copied_links: true,
             sidebar_visible: true,
             sidebar_side: "left".into(),
@@ -516,6 +531,15 @@ pub enum Command {
     EngineSession {
         id: Id,
         history: String,
+    },
+    Peek {
+        input: String,
+    },
+    KeepSiteAwake {
+        enabled: bool,
+    },
+    RemoveAwakeHost {
+        host: String,
     },
     ClearSpaceTabs,
     CloseOthers {
@@ -1202,6 +1226,9 @@ impl State {
             }
             Command::RequestSleep { id } => {
                 if let Some(tab) = self.tabs.iter().find(|t| t.id == id) {
+                    if self.site_kept_awake(&tab.url) {
+                        return Err("This site is kept awake".into());
+                    }
                     if id == self.active_tab || tab.pinned || tab.loading || self.split.contains(&id) {
                         return Err("Only inactive, unpinned pages can sleep".into());
                     }
@@ -1219,6 +1246,33 @@ impl State {
                 }
             }
             Command::CloseTab { id } => self.close(id, now, effects)?,
+            Command::KeepSiteAwake { enabled } => {
+                let url =
+                    Url::parse(&self.tabs[self.tab_index(self.active_tab)?].url).map_err(|_| "Choose a web page")?;
+                if !matches!(url.scheme(), "http" | "https") {
+                    return Err("Choose a web page".into());
+                }
+                let host = routing::host_key(url.host_str().ok_or("Page has no hostname")?)?;
+                if enabled && !self.preferences.awake_hosts.contains(&host) {
+                    if self.preferences.awake_hosts.len() >= 128 {
+                        return Err("Keep-awake exception limit reached".into());
+                    }
+                    self.preferences.awake_hosts.push(host);
+                } else if !enabled {
+                    self.preferences.awake_hosts.retain(|value| value != &host);
+                }
+            }
+            Command::RemoveAwakeHost { host } => {
+                let host = routing::host_key(&host)?;
+                self.preferences.awake_hosts.retain(|value| value != &host);
+            }
+            Command::Peek { input } => {
+                let url = self.preferences.resolve(&input)?;
+                if !url.starts_with("https://") && !url.starts_with("http://") {
+                    return Err("Preview requires a web address".into());
+                }
+                effects.push(json!({"type":"peek", "url":url}));
+            }
             Command::EngineSession { id, history } => {
                 if self.private {
                     return Ok(());
@@ -1553,7 +1607,7 @@ impl State {
                     || !["default", "large", "larger"].contains(&preferences.sidebar_text_size.as_str())
                     || !["auto", "standard", "high"].contains(&preferences.sidebar_text_contrast.as_str())
                     || !["full", "soft", "off"].contains(&preferences.selected_tab_glow.as_str())
-                    || preferences.sleep_minutes > 1440
+                    || preferences.validate_sleep_policy().is_err()
                 {
                     return Err("Invalid preference".into());
                 }
@@ -1957,6 +2011,7 @@ impl State {
                     "export_bookmarks",
                     "picture_in_picture",
                     "reader",
+                    "promote_preview",
                     "screenshot",
                     "screenshot_full",
                 ]
@@ -2034,7 +2089,7 @@ impl State {
             || !["default", "large", "larger"].contains(&self.preferences.sidebar_text_size.as_str())
             || !["auto", "standard", "high"].contains(&self.preferences.sidebar_text_contrast.as_str())
             || !["full", "soft", "off"].contains(&self.preferences.selected_tab_glow.as_str())
-            || self.preferences.sleep_minutes > 1440
+            || self.preferences.validate_sleep_policy().is_err()
         {
             return Err("Invalid persisted preferences".into());
         }
@@ -3439,5 +3494,62 @@ mod deferred_tab_presence_tests {
         assert!(!response.effects.iter().any(|effect| effect["type"] == "close"));
         assert_eq!(state.tabs.len(), 1);
         state.validate().unwrap();
+    }
+    #[test]
+    fn peek_is_web_only_and_does_not_add_a_tab_or_history_entry() {
+        let mut state = State::default();
+        let before = serde_json::to_value(&state).unwrap();
+        let response = state.dispatch(
+            Command::Peek {
+                input: "https://preview.example/".into(),
+            },
+            0,
+        );
+        assert!(response.error.is_none());
+        assert_eq!(response.effects[0]["type"], "peek");
+        assert_eq!(serde_json::to_value(&state).unwrap(), before);
+        assert!(
+            state
+                .dispatch(
+                    Command::Peek {
+                        input: "about:newtab".into()
+                    },
+                    1
+                )
+                .error
+                .is_some()
+        );
+    }
+    #[test]
+    fn keep_awake_policy_rejects_sleep_and_survives_settings_backups() {
+        let mut state = State::default();
+        state.dispatch(
+            Command::Navigate {
+                input: "https://kept.example/".into(),
+            },
+            0,
+        );
+        state.dispatch(Command::KeepSiteAwake { enabled: true }, 1);
+        assert_eq!(state.preferences.awake_hosts, vec!["kept.example"]);
+        state.dispatch(
+            Command::EngineUpdate {
+                id: 2,
+                url: "https://kept.example/".into(),
+                title: "Kept".into(),
+                loading: false,
+            },
+            2,
+        );
+        state.dispatch(
+            Command::NewTab {
+                input: "https://other.example/".into(),
+            },
+            3,
+        );
+        let response = state.dispatch(Command::RequestSleep { id: 2 }, 4);
+        assert_eq!(response.error.as_deref(), Some("This site is kept awake"));
+        let saved = crate::backup::export(&state).unwrap();
+        crate::backup::restore(&mut state, &saved).unwrap();
+        assert_eq!(state.preferences.awake_hosts, vec!["kept.example"]);
     }
 }

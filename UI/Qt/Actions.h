@@ -149,6 +149,8 @@ enum class ActionID {
     NavigatorCompatibilityMode,
     EnableScripting,
     BlockPopUps,
+    KyoPreviewLink,
+
 };
 
 using ActionText = Variant<StringView, String>;

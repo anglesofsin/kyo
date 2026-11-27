@@ -85,6 +85,7 @@ impl State {
                         && !tab.loading
                         && !tab.sleeping
                         && !self.split.contains(&id)
+                        && !self.site_kept_awake(&tab.url)
                     {
                         effects.push(json!({"type":"request_sleep", "id":id}));
                     }

@@ -457,6 +457,41 @@ Rectangle {
                                 onActivated: settings.preference("sleep_minutes", [0, 5, 15, 30, 60][currentIndex])
                             }
                         }
+                        ColumnLayout {
+                            visible: settings.category === "tabs" || settings.category === "navigation"
+                            Layout.fillWidth: true
+                            KyoAction {
+                                text: settings.tr("Keep current site awake", "Manter site atual ativo")
+                                dark: shell.dark
+                                reducedMotion: shell.look.reduced_motion
+                                enabled: /^https?:/.test(shell.activeUrl)
+                                onClicked: shell.send({type: "keep_site_awake", enabled: true})
+                            }
+                            Repeater {
+                                model: shell.browserState.preferences.awake_hosts || []
+                                delegate: RowLayout {
+                                    id: exceptionRow
+                                    required property string modelData
+                                    Layout.fillWidth: true
+                                    Text {
+                                        text: exceptionRow.modelData
+                                        color: shell.muted
+                                        font.family: kyoFontFamily
+                                        font.pixelSize: 12
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                    }
+                                    KyoButton {
+                                        symbol: "×"
+                                        text: settings.tr("Remove exception", "Remover exceção")
+                                        size: 24
+                                        dark: shell.dark
+                                        reducedMotion: shell.look.reduced_motion
+                                        onClicked: shell.send({type: "remove_awake_host", host: exceptionRow.modelData})
+                                    }
+                                }
+                            }
+                        }
                         Repeater {
                             model: settings.category === "accessibility" ? [
                                 { key: "reduced_motion", name: settings.tr("Reduce motion", "Reduzir movimento") },

@@ -13,7 +13,7 @@ pub struct HostRoute {
     pub enabled: bool,
 }
 
-fn host_key(input: &str) -> Result<String, String> {
+pub(crate) fn host_key(input: &str) -> Result<String, String> {
     let input = input.trim().trim_end_matches('.');
     if input.is_empty() || input.len() > 253 || input.chars().any(|c| c.is_whitespace() || "/:@?#*\\".contains(c)) {
         return Err("Enter a hostname without a scheme, port, path or wildcard".into());
@@ -33,6 +33,17 @@ fn host_key(input: &str) -> Result<String, String> {
 }
 
 impl State {
+    pub(crate) fn site_kept_awake(&self, input: &str) -> bool {
+        let Ok(url) = Url::parse(input) else {
+            return false;
+        };
+        url.host_str().is_some_and(|host| {
+            self.preferences
+                .awake_hosts
+                .iter()
+                .any(|key| key == host.trim_end_matches('.'))
+        })
+    }
     pub(crate) fn validate_routes(&self) -> Result<(), String> {
         if self.routes.len() > 256 {
             return Err("Route limit reached".into());

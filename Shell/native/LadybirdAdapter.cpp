@@ -33,6 +33,7 @@
 #include <QLayout>
 #include <QQuickItem>
 #include <QQuickWidget>
+#include <QWindow>
 #include <QPixmap>
 #include <QSaveFile>
 #include <QSplitter>
@@ -332,6 +333,87 @@ bool KyoAdapter::eventFilter(QObject* object, QEvent* event)
     return true;
 }
 Tab* KyoAdapter::tab(qulonglong id) const { return m_tabs.value(id).data(); }
+void KyoAdapter::previewLink(qulonglong viewId, QString const& url)
+{
+    for (auto* widget : QApplication::topLevelWidgets()) {
+        auto* window = qobject_cast<BrowserWindow*>(widget);
+        if (!window || !window->m_kyo_adapter)
+            continue;
+        for (int index = 0; index < window->m_tabs_container->count(); ++index) {
+            auto* page = window->m_tabs_container->tab(index);
+            if (page->is_loaded() && page->view().view_id() == viewId) {
+                window->m_kyo_adapter->m_shell->backend().command({ { "type", "peek" }, { "input", url } });
+                return;
+            }
+        }
+    }
+}
+void KyoAdapter::openPreview(QString const& url)
+{
+    if (m_previewWindow) {
+        if (auto* page = m_previewWindow->current_tab())
+            page->navigate(parsedURL(url));
+        m_previewWindow->show();
+        m_previewWindow->raise();
+        m_previewWindow->activateWindow();
+        return;
+    }
+    WindowConfiguration configuration {
+        .x = Web::DevicePixels { m_window.geometry().center().x() - 360 },
+        .y = Web::DevicePixels { m_window.geometry().center().y() - 280 },
+        .width = Web::DevicePixels { 720 },
+        .height = Web::DevicePixels { 560 },
+        .maximized = false,
+    };
+    auto& window = Application::the().new_window({ parsedURL(url) }, configuration, BrowserWindow::IsPopupWindow::No, m_window.is_private(), {}, ShowWindow::No);
+    m_previewWindow = &window;
+    auto* adapter = window.m_kyo_adapter;
+    if (!adapter) { window.close(); return; }
+    adapter->m_previewSource = &m_window;
+    adapter->m_shell->backend().setPreview(true);
+    window.setWindowFlag(Qt::Tool, true);
+    if (window.windowHandle())
+        window.windowHandle()->setTransientParent(m_window.windowHandle());
+    connect(&m_window, &QObject::destroyed, &window, &QWidget::close);
+    QVariantMap look;
+    auto sourceState = m_shell->backend().state();
+    for (auto const& record : sourceState.value("spaces").toList()) {
+        auto space = record.toMap();
+        if (space.value("id") == sourceState.value("active_space")) { look = space.value("look").toMap(); break; }
+    }
+    auto configure = [adapter, look] {
+        auto preferences = adapter->m_shell->backend().state().value("preferences").toMap();
+        preferences.insert("sidebar_visible", false);
+        adapter->m_shell->backend().command({ { "type", "preferences" }, { "preferences", preferences } });
+        if (!look.isEmpty())
+            adapter->m_shell->backend().command({ { "type", "appearance" }, { "look", look } });
+    };
+    if (adapter->m_shell->backend().ready()) configure();
+    else connect(&adapter->m_shell->backend(), &ShellBackend::readyChanged, adapter, configure, Qt::SingleShotConnection);
+    connect(&adapter->m_shell->backend(), &ShellBackend::stateChanged, adapter, [adapter] {
+        auto state = adapter->m_shell->backend().state();
+        QString activeUrl;
+        for (auto const& record : state.value("tabs").toList()) {
+            auto tab = record.toMap();
+            if (tab.value("id") == state.value("active_tab")) { activeUrl = tab.value("url").toString(); break; }
+        }
+        if (!adapter->m_window.isVisible() && (activeUrl.startsWith("https://") || activeUrl.startsWith("http://")) && !state.value("preferences").toMap().value("sidebar_visible").toBool()) {
+            adapter->m_window.show();
+            adapter->m_window.raise();
+        }
+    });
+    connect(&adapter->m_shell->backend(), &ShellBackend::errorChanged, adapter, [adapter] {
+        if (!adapter->m_window.isVisible()) adapter->m_window.show();
+    });
+}
+bool KyoAdapter::keepsSiteAwake(Tab const& page) const
+{
+    auto bytes = page.url().serialize().to_byte_string();
+    auto url = QUrl(QString::fromUtf8(bytes.characters(), static_cast<qsizetype>(bytes.length())));
+    auto host = QString::fromLatin1(QUrl::toAce(url.host())).toLower();
+    while (host.endsWith('.')) host.chop(1);
+    return m_shell->backend().state().value("preferences").toMap().value("awake_hosts").toStringList().contains(host);
+}
 bool KyoAdapter::canAdoptNativeTab() const
 {
     return m_shell->backend().state().value("tabs").toList().size() + m_pendingNativeTabs.size() < 4096;
@@ -721,7 +803,9 @@ void KyoAdapter::execute(QVariantMap const& effect)
     m_applying = true;
     auto type = effect.value("type").toString();
     auto id = effect.value("id").toULongLong();
-    if (type == "detach_tab") {
+    if (type == "peek") {
+        openPreview(effect.value("url").toString());
+    } else if (type == "detach_tab") {
         if (auto* page = materialize(id))
             m_window.detach_tab_to_new_window(m_window.tab_index(page), m_window.pos() + QPoint(40, 40));
     } else if (type == "show_command") {
@@ -797,6 +881,11 @@ void KyoAdapter::execute(QVariantMap const& effect)
             focusAddress();
     } else if (type == "request_sleep") {
         auto* current = tab(id);
+        if (current && keepsSiteAwake(*current)) {
+            m_shell->backend().fail(tr("This site is kept awake. Remove its exception before sleeping it."));
+            m_applying = false;
+            return;
+        }
         if (!current || !current->is_loaded()) {
             m_shell->backend().command({ { "type", "engine_presence" }, { "id", QVariant::fromValue(id) }, { "sleeping", true } });
         } else {
@@ -896,6 +985,24 @@ void KyoAdapter::execute(QVariantMap const& effect)
             m_shell->quick().setFocus(Qt::ShortcutFocusReason);
             if (auto* root = m_shell->quick().rootObject())
                 root->setProperty("panel", "downloads");
+        }
+        else if (action == "promote_preview") {
+            if (m_previewSource && m_previewSource->m_kyo_adapter && !m_previewSource->m_kyo_adapter->canAdoptNativeTab()) {
+                m_shell->backend().fail(tr("The destination window has reached its tab limit."));
+            } else if (m_previewSource && m_previewSource->m_kyo_adapter) {
+                auto* page = m_window.current_tab();
+                if (page)
+                    m_window.move_tab_to_window(m_window.tab_index(page), *m_previewSource, m_previewSource->m_tabs_container->count());
+            } else {
+                m_shell->backend().setPreview(false);
+                auto flags = m_window.windowFlags();
+                flags &= ~Qt::WindowType_Mask;
+                flags |= Qt::Window;
+                m_window.setWindowFlags(flags);
+                if (m_window.windowHandle()) m_window.windowHandle()->setTransientParent(nullptr);
+                m_window.resize(1100, 760);
+                m_window.show();
+            }
         }
         else if (action == "reader") {
             auto* current = m_window.current_tab();

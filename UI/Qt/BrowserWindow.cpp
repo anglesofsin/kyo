@@ -1243,6 +1243,12 @@ bool BrowserWindow::close_tab(int index, SessionStore::KeepForReopening keep_for
 // Closing the tab's view closes its pages, and so lets the processes that hosted them exit if they host nothing else.
 void BrowserWindow::discard_tab(Tab& tab)
 {
+#ifdef KYO_NATIVE_SHELL
+    if (m_kyo_adapter && m_kyo_adapter->keepsSiteAwake(tab)) {
+        if (tab.is_loaded()) tab.view().decline_discard();
+        return;
+    }
+#endif
     // NB: The Hub decides which tabs to discard. The user may have selected or pinned the tab while the request was on
     //     its way, or its window may have stopped keeping its history, which the Hub learns of soon after. A tab that
     //     reviews a report would lose the report, which only its page holds, and one with an unfinished edit of its

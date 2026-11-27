@@ -14,6 +14,8 @@
 #include <QRegion>
 #include <QSignalSpy>
 #include <QTest>
+#include <QTemporaryDir>
+#include <QFileInfo>
 
 static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 {
@@ -28,6 +30,29 @@ static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 class ShellTest : public QObject {
     Q_OBJECT
 private slots:
+    void compactPreviewUsesDedicatedChromeAndTemporarySession()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        auto session = directory.path() + "/preview.json";
+        {
+            ShellView shell(KYO_CORE_BINARY, session, false);
+            shell.resize(720, 560);
+            shell.backend().setPreview(true);
+            shell.show();
+            QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+            shell.backend().command({ { "type", "navigate" }, { "input", "https://preview.example/" } });
+            auto* root = shell.quick().rootObject();
+            QTRY_VERIFY(root->property("immersive").toBool());
+            QCOMPARE(root->property("sidebarWidth").toInt(), 0);
+            QQuickItem* toolbar = nullptr;
+            QTRY_VERIFY((toolbar = findVisualItem(root, "previewToolbar")));
+            QVERIFY(toolbar->isVisible());
+            QTRY_VERIFY(QFileInfo::exists(session));
+        }
+        QVERIFY(!QFileInfo::exists(session));
+        QVERIFY(!QFileInfo::exists(directory.path() + "/preview.lock"));
+    }
     void immersiveSidebarKeepsNativeContentAndRevealsInAWindow()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);

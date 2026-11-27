@@ -523,6 +523,12 @@ Rectangle {
             onTriggered: panel.openEntry(panel.menuEntry, false, true)
         }
         KyoMenuItem {
+            text: qsTr("Preview page")
+            visible: !panel.menuEntry.isFolder
+            height: visible ? implicitHeight : 0
+            onTriggered: shell.send({type: "peek", input: panel.menuEntry.url})
+        }
+        KyoMenuItem {
             text: qsTr("Copy link")
             visible: !panel.menuEntry.isFolder
             height: visible ? implicitHeight : 0

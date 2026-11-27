@@ -61,7 +61,7 @@ implementation pass is complete. Do not describe source additions below as teste
 ## Remaining implementation work
 
 - Broader bookmark import sources and final drag/drop/batch-undo usability coverage.
-- Peek and compact-window lifecycle/adoption, link routing policies (Air Traffic).
+- Validate compact Peek lifecycle/promotion; broader Ardia routing policies (source apps/profiles/groups).
 - Broader opener policies (pinned-family grouping, explicit opener supplied by
   the page engine), moves between windows; validate new tab multiselect/batch controls.
 - Validate saved split compositions/proportions and nested groups/colors across native lifecycles.
@@ -164,3 +164,26 @@ footer layouts across both references.
 - Regression sources cover split recovery/stale sizes, source transfer forgetting
   and history-clearing semantics. Runtime, crash recovery, transfer, beforeunload,
   frame histories and platform compositing still need final build/test execution.
+
+## Compact preview and keep-awake policies: source pending execution
+
+- Added a web-only Peek command, available from native link context menus, tab
+  menus and history/bookmark entries. It opens a compact themed Ladybird tool
+  window with close/back/forward/open-in-tab controls and floating sidebar access.
+- One preview window is reused per source window. It retains the source privacy
+  mode and space appearance. Promotion moves the live native tab into the source
+  window; missing-source recovery keeps it as an independent window instead.
+- Preview Rust session/lock/own temporary files are removed only after its worker
+  has stopped. Normal browsing history remains subject to Ladybird's profile
+  policy. This is a separate native window, not Ardia's inline Peek overlay.
+- Keep-awake hostname exceptions are canonical, bounded, backed up and removable
+  in settings. Both manual sleep and native automatic discard honor exceptions;
+  existing Ladybird audio/form/capture/pinned/current-page blockers remain intact.
+- Added source regressions for web-only preview, temporary session cleanup and
+  keep-awake restoration. Source validation does not establish native popup
+  focus, promotion, beforeunload, compositor behavior or cleanup timing in use.
+
+Still not completed: final compilation/test execution and visual comparisons;
+OpenGL/navigation-flash investigation; battery-specific policies and measured
+performance; full Ardia rule conditions and recovery/permission-dialog polish;
+broader import sources, reader availability integration and site coverage.

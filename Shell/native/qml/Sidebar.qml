@@ -37,7 +37,7 @@ Item {
                 iconMirrored: shell.sidebarOnRight
                 text: qsTr("Toggle sidebar")
                 dark: shell.dark
-                visible: sidebar.toolbarInSidebar
+                visible: sidebar.toolbarInSidebar && !backend.preview
                 onClicked: shell.send({
                     type: "toggle_sidebar"
                 })

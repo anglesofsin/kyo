@@ -10,6 +10,7 @@ class ShellBackend final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap state READ state NOTIFY stateChanged)
     Q_PROPERTY(QVariantList downloads READ downloads NOTIFY downloadsChanged)
+    Q_PROPERTY(bool preview READ preview NOTIFY previewChanged)
     Q_PROPERTY(bool chromeMenusOpen READ chromeMenusOpen NOTIFY chromeMenusChanged)
     Q_PROPERTY(bool canUndoBookmark READ canUndoBookmark NOTIFY stateChanged)
     Q_PROPERTY(QString buildInfo READ buildInfo CONSTANT)
@@ -27,6 +28,8 @@ class ShellBackend final : public QObject {
 public:
     explicit ShellBackend(QString binary, QString session, bool privateMode, QObject* parent = nullptr);
     ~ShellBackend() override;
+    bool preview() const { return m_preview; }
+    void setPreview(bool value) { m_preview = value; m_discardSessionOnExit = value; emit previewChanged(); }
     bool chromeMenusOpen() const { return m_chromeMenuCount > 0; }
     Q_INVOKABLE void trackChromeMenu(bool opened) {
         m_chromeMenuCount = qMax(0, m_chromeMenuCount + (opened ? 1 : -1));
@@ -66,6 +69,7 @@ public:
     Q_INVOKABLE void resizeWindow(int edges) { emit resizeWindowRequested(edges); }
     void fail(QString const& message);
 signals:
+    void previewChanged();
     void chromeMenusChanged();
     void downloadsChanged();
     void downloadRequested(QString const& action, QString const& id);
@@ -103,5 +107,8 @@ private:
     bool m_nativeContent { false };
     bool m_canGoBack { false };
     bool m_canGoForward { false };
+    QString m_sessionPath;
+    bool m_preview { false };
+    bool m_discardSessionOnExit { false };
     bool m_private { false };
 };

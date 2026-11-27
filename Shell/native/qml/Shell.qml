@@ -38,10 +38,10 @@ Item {
     readonly property color sidebarMuted: sidebarHighContrast ? (dark ? "#dddddd" : "#303030") : muted
     readonly property int fontSize: Math.round((look.density === "comfortable" ? 14 : look.density === "compact" ? 12 : 13) * uiScale * sidebarTextFactor)
     readonly property int rowHeight: Math.max(Math.round((look.density === "comfortable" ? 38 : look.density === "compact" ? 28 : 34) * uiScale), fontSize + Math.round(14 * uiScale))
-    readonly property bool immersive: !!browserState.preferences && !browserState.preferences.sidebar_visible
+    readonly property bool immersive: backend.preview || (!!browserState.preferences && !browserState.preferences.sidebar_visible)
     readonly property bool horizontalTabs: !immersive && !!browserState.preferences && browserState.preferences.tab_layout === "horizontal"
     property int resizingSidebarWidth: -1
-    readonly property int sidebarWidth: !horizontalTabs && browserState.preferences && browserState.preferences.sidebar_visible ? (resizingSidebarWidth >= 0 ? resizingSidebarWidth : look.sidebar_width) : 0
+    readonly property int sidebarWidth: !immersive && !horizontalTabs && browserState.preferences && browserState.preferences.sidebar_visible ? (resizingSidebarWidth >= 0 ? resizingSidebarWidth : look.sidebar_width) : 0
     readonly property bool sidebarOnRight: !!browserState.preferences && browserState.preferences.sidebar_side === "right"
     readonly property int sidebarX: sidebarOnRight ? width - sidebarWidth : 0
     readonly property int pageX: sidebarWidth > 0 && !sidebarOnRight ? sidebarWidth : 6
@@ -676,10 +676,59 @@ Item {
             }
         }
     }
+    RowLayout {
+        objectName: "previewToolbar"
+        visible: backend.preview
+        x: 12
+        y: 6
+        width: appShell.width - 24
+        height: 30
+        KyoButton {
+            symbol: "×"
+            text: qsTr("Close preview")
+            dark: appShell.dark
+            reducedMotion: appShell.look.reduced_motion
+            size: 26
+            onClicked: appShell.nativeAction("close_window")
+        }
+        KyoButton {
+            symbol: "‹"
+            text: qsTr("Back")
+            dark: appShell.dark
+            reducedMotion: appShell.look.reduced_motion
+            size: 26
+            enabled: backend.canGoBack
+            onClicked: appShell.nativeAction("back")
+        }
+        KyoButton {
+            symbol: "›"
+            text: qsTr("Forward")
+            dark: appShell.dark
+            reducedMotion: appShell.look.reduced_motion
+            size: 26
+            enabled: backend.canGoForward
+            onClicked: appShell.nativeAction("forward")
+        }
+        Text {
+            text: appShell.displayAddress
+            textFormat: Text.PlainText
+            font.family: kyoFontFamily
+            font.pixelSize: 12
+            color: appShell.muted
+            Layout.fillWidth: true
+            elide: Text.ElideMiddle
+        }
+        KyoAction {
+            text: qsTr("Open in tab")
+            dark: appShell.dark
+            reducedMotion: appShell.look.reduced_motion
+            onClicked: appShell.nativeAction("promote_preview")
+        }
+    }
     Rectangle {
         id: page
         x: appShell.pageX
-        y: (immersive ? 6 : horizontalTabs ? 86 : look.toolbar_in_sidebar && sidebarWidth > 0 && !sidebarOnRight ? 6 : 47) + bookmarksBarHeight
+        y: (backend.preview ? 42 : immersive ? 6 : horizontalTabs ? 86 : look.toolbar_in_sidebar && sidebarWidth > 0 && !sidebarOnRight ? 6 : 47) + bookmarksBarHeight
         width: Math.max(0, appShell.pageWidth)
         height: Math.max(0, appShell.height - y - 6)
         radius: look.radius

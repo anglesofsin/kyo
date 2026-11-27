@@ -159,6 +159,11 @@ Item {
             onTriggered: shell.send({type: row.tab.sleeping ? "select_tab" : "request_sleep", id: row.tab.id})
         }
         KyoMenuItem {
+            text: qsTr("Preview page")
+            enabled: /^https?:/.test(row.tab.url)
+            onTriggered: shell.send({type: "peek", input: row.tab.url})
+        }
+        KyoMenuItem {
             text: qsTr("Move to new window")
             onTriggered: shell.send({type: "detach_tab", id: row.tab.id})
         }

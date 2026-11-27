@@ -22,6 +22,8 @@ public:
     void tabRemoved(Tab&);
     void tabDetached(Tab&);
     bool canAdoptNativeTab() const;
+    bool keepsSiteAwake(Tab const&) const;
+    static void previewLink(qulonglong viewId, QString const& url);
     void tabReplaced(Tab&, Tab&);
     void tabSelected(Tab&);
     void metadataChanged(Tab&, bool immediate = false);
@@ -33,6 +35,7 @@ protected:
 
 private:
     void initialize();
+    void openPreview(QString const& url);
     void restoreCachedIcons(QVariantList const&, qsizetype offset = 0);
     void execute(QVariantMap const&);
     void attach(qulonglong, Tab&);
@@ -44,6 +47,8 @@ private:
     Tab* tab(qulonglong) const;
     Tab* materialize(qulonglong);
     BrowserWindow& m_window;
+    QPointer<BrowserWindow> m_previewSource;
+    QPointer<BrowserWindow> m_previewWindow;
     ShellView* m_shell { nullptr };
     QHash<qulonglong, QPointer<Tab>> m_tabs;
     QHash<QString, QPointer<Tab>> m_pendingNativeTabs;

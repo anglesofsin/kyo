@@ -13,6 +13,9 @@
 #include <UI/Qt/ContextMenus.h>
 #include <UI/Qt/HubConnection.h>
 #include <UI/Qt/RemoteView.h>
+#ifdef KYO_NATIVE_SHELL
+#    include <Shell/native/LadybirdAdapter.h>
+#endif
 
 namespace Ladybird {
 
@@ -59,6 +62,14 @@ static void add_open_url_actions(Menu& menu, RemoteView& view, URL::URL const& u
 {
     auto view_id = view.view_id();
     add_open_in_new_tab_action(menu, view_id, "Open Link in New Tab"sv, url, navigation);
+#ifdef KYO_NATIVE_SHELL
+    if (url.scheme() == "https"sv || url.scheme() == "http"sv) {
+        menu.add_action(Action::create("Preview Link"sv, ActionID::KyoPreviewLink, on_view(view_id, [url](RemoteView& view) {
+            auto bytes = url.serialize().to_byte_string();
+            KyoAdapter::previewLink(view.view_id(), QString::fromUtf8(bytes.characters(), static_cast<qsizetype>(bytes.length())));
+        })));
+    }
+#endif
     if (view.is_private() == WebView::IsPrivate::No) {
         menu.add_action(Action::create("Open Link in New Window"sv, ActionID::OpenInNewWindow, on_view(view_id, [url, navigation](RemoteView& view) {
             if (navigation.has_value())

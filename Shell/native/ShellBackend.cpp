@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include "ShellBackend.h"
+#include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTimer>
@@ -7,6 +9,7 @@
 
 ShellBackend::ShellBackend(QString binary, QString session, bool privateMode, QObject* parent)
     : QObject(parent)
+    , m_sessionPath(session)
     , m_private(privateMode)
 {
     connect(&m_worker, &QProcess::readyReadStandardOutput, this, [this] {
@@ -86,10 +89,18 @@ ShellBackend::ShellBackend(QString binary, QString session, bool privateMode, QO
 }
 ShellBackend::~ShellBackend()
 {
+    auto workerPid = m_worker.processId();
     m_worker.closeWriteChannel();
     if (!m_worker.waitForFinished(500)) {
         m_worker.kill();
         m_worker.waitForFinished(500);
+    }
+    if (m_discardSessionOnExit && !m_sessionPath.isEmpty() && m_worker.state() == QProcess::NotRunning) {
+        QFile::remove(m_sessionPath);
+        QFileInfo info(m_sessionPath);
+        QFile::remove(info.path() + "/" + info.completeBaseName() + ".lock");
+        if (workerPid > 0)
+            QFile::remove(info.path() + "/" + info.completeBaseName() + "." + QString::number(workerPid) + ".tmp");
     }
 }
 void ShellBackend::command(QVariantMap const& command)
