@@ -96,6 +96,8 @@ pub struct Tab {
     pub title: String,
     pub url: String,
     pub pinned: bool,
+    #[serde(default)]
+    pub pinned_url: Option<String>,
     pub muted: bool,
     pub loading: bool,
     pub sleeping: bool,
@@ -123,6 +125,8 @@ pub struct Preferences {
     pub sidebar_visible: bool,
     pub tab_layout: String,
     pub new_tab_position: String,
+    pub after_closing_tab: String,
+    pub pinned_reopen_at_home: bool,
 }
 impl Default for Preferences {
     fn default() -> Self {
@@ -134,6 +138,8 @@ impl Default for Preferences {
             sidebar_visible: true,
             tab_layout: "vertical".into(),
             new_tab_position: "bottom".into(),
+            after_closing_tab: "recent".into(),
+            pinned_reopen_at_home: true,
         }
     }
 }
@@ -175,6 +181,7 @@ impl Default for State {
                 title: "New Tab".into(),
                 url: NEW_TAB.into(),
                 pinned: false,
+                pinned_url: None,
                 muted: false,
                 loading: false,
                 sleeping: false,
@@ -217,6 +224,17 @@ pub enum Command {
     Reopen,
     Pin {
         id: Id,
+    },
+    ResetPinned {
+        id: Id,
+    },
+    UpdatePinnedHome {
+        id: Id,
+    },
+    CloseOthers {
+        id: Id,
+        #[serde(default)]
+        right_only: bool,
     },
     Mute {
         id: Id,
@@ -469,6 +487,7 @@ impl State {
             title: if url == NEW_TAB { "New Tab".into() } else { url.clone() },
             url: url.clone(),
             pinned: false,
+            pinned_url: None,
             muted: false,
             loading: false,
             sleeping: false,
@@ -532,8 +551,17 @@ impl State {
                 // equal timestamps keep the nearest next/previous neighbour.
                 .max_by_key(|(index, t)| {
                     (
-                        !t.sleeping,
-                        t.last_used,
+                        self.preferences.after_closing_tab != "recent" || !t.sleeping,
+                        if self.preferences.after_closing_tab == "recent" {
+                            t.last_used
+                        } else {
+                            0
+                        },
+                        match self.preferences.after_closing_tab.as_str() {
+                            "above" => *index < i,
+                            "below" => *index >= i,
+                            _ => true,
+                        },
                         std::cmp::Reverse(index.abs_diff(i)),
                         *index >= i,
                     )
@@ -621,6 +649,13 @@ impl State {
                     self.active_space = tab.space;
                     tab.last_used = now;
                     tab.sleeping = false;
+                    if tab.pinned
+                        && self.preferences.pinned_reopen_at_home
+                        && let Some(home) = &tab.pinned_url
+                    {
+                        tab.url = home.clone();
+                        tab.title = home.clone();
+                    }
                     self.active_tab = tab.id;
                     effects.push(json!({"type":"open", "id":tab.id, "url":tab.url}));
                     self.tabs.push(tab);
@@ -629,7 +664,36 @@ impl State {
             Command::Pin { id } => {
                 let i = self.tab_index(id)?;
                 self.tabs[i].pinned = !self.tabs[i].pinned;
+                self.tabs[i].pinned_url = self.tabs[i].pinned.then(|| self.tabs[i].url.clone());
                 effects.push(json!({"type":"pin", "id":id, "value":self.tabs[i].pinned}));
+            }
+            Command::ResetPinned { id } => {
+                let i = self.tab_index(id)?;
+                if !self.tabs[i].pinned {
+                    return Err("This tab is not pinned".into());
+                }
+                if let Some(home) = self.tabs[i].pinned_url.clone() {
+                    self.tabs[i].url = home.clone();
+                    self.tabs[i].title = home.clone();
+                    self.tabs[i].loading = true;
+                    effects.push(json!({"type":"navigate", "id":id, "url":home}));
+                }
+            }
+            Command::UpdatePinnedHome { id } => {
+                let i = self.tab_index(id)?;
+                if !self.tabs[i].pinned {
+                    return Err("This tab is not pinned".into());
+                }
+                self.tabs[i].pinned_url = Some(self.tabs[i].url.clone());
+            }
+            Command::CloseOthers { id, right_only } => {
+                let source = self.tab_index(id)?;
+                let space = self.tabs[source].space;
+                for (index, tab) in self.tabs.iter().enumerate() {
+                    if tab.id != id && tab.space == space && !tab.pinned && (!right_only || index > source) {
+                        effects.push(json!({"type":"request_close", "id":tab.id}));
+                    }
+                }
             }
             Command::Mute { id } => {
                 let i = self.tab_index(id)?;
@@ -791,6 +855,7 @@ impl State {
                 if !["vertical", "horizontal"].contains(&preferences.tab_layout.as_str())
                     || !["duckduckgo", "google", "brave"].contains(&preferences.search.as_str())
                     || !["top", "bottom", "next"].contains(&preferences.new_tab_position.as_str())
+                    || !["recent", "above", "below"].contains(&preferences.after_closing_tab.as_str())
                     || preferences.sleep_minutes > 1440
                 {
                     return Err("Invalid preference".into());
@@ -1068,6 +1133,7 @@ impl State {
         if !["vertical", "horizontal"].contains(&self.preferences.tab_layout.as_str())
             || !["duckduckgo", "brave", "google"].contains(&self.preferences.search.as_str())
             || !["top", "bottom", "next"].contains(&self.preferences.new_tab_position.as_str())
+            || !["recent", "above", "below"].contains(&self.preferences.after_closing_tab.as_str())
             || self.preferences.sleep_minutes > 1440
         {
             return Err("Invalid persisted preferences".into());
@@ -1125,6 +1191,9 @@ impl State {
                 return Err("Invalid folder".into());
             }
             resolve(&t.url, &self.preferences.search)?;
+            if let Some(home) = &t.pinned_url {
+                resolve(home, &self.preferences.search)?;
+            }
         }
         if self.split.len() > 3
             || self
@@ -1839,6 +1908,90 @@ mod placement_tests {
             }
             s.dispatch(Command::NewTab { input: String::new() }, 3);
             assert_eq!(s.tabs.len(), 3);
+        }
+    }
+}
+
+#[cfg(test)]
+mod pin_and_close_tests {
+    use super::*;
+    fn page(s: &mut State, host: &str) -> Id {
+        assert!(
+            s.dispatch(
+                Command::NewTab {
+                    input: format!("https://{host}.example/")
+                },
+                1
+            )
+            .error
+            .is_none()
+        );
+        s.active_tab
+    }
+    #[test]
+    fn pin_home_survives_navigation_close_and_reopen() {
+        let mut s = State::default();
+        let id = page(&mut s, "home");
+        s.dispatch(Command::Pin { id }, 1);
+        s.dispatch(
+            Command::Navigate {
+                input: "https://away.example/".into(),
+            },
+            2,
+        );
+        assert_eq!(
+            s.tabs.iter().find(|t| t.id == id).unwrap().pinned_url.as_deref(),
+            Some("https://home.example/")
+        );
+        let r = s.dispatch(Command::ResetPinned { id }, 3);
+        assert_eq!(r.effects[0]["url"], "https://home.example/");
+        s.dispatch(
+            Command::Navigate {
+                input: "https://new.example/".into(),
+            },
+            4,
+        );
+        s.dispatch(Command::UpdatePinnedHome { id }, 4);
+        s.dispatch(
+            Command::Navigate {
+                input: "https://away.example/".into(),
+            },
+            5,
+        );
+        s.dispatch(Command::CloseTab { id }, 6);
+        s.dispatch(Command::Reopen, 7);
+        assert_eq!(s.tabs.iter().find(|t| t.id == id).unwrap().url, "https://new.example/");
+        assert!(s.validate().is_ok());
+    }
+    #[test]
+    fn close_batch_preserves_pins_and_waits_for_native_confirmation() {
+        let mut s = State::default();
+        let pinned = page(&mut s, "pin");
+        s.dispatch(Command::Pin { id: pinned }, 1);
+        let first = page(&mut s, "first");
+        let last = page(&mut s, "last");
+        let r = s.dispatch(
+            Command::CloseOthers {
+                id: first,
+                right_only: true,
+            },
+            2,
+        );
+        assert_eq!(s.tabs.len(), 4);
+        assert_eq!(r.effects.len(), 1);
+        assert_eq!(r.effects[0], json!({"type":"request_close", "id":last}));
+    }
+    #[test]
+    fn close_policy_selects_requested_neighbour() {
+        for policy in ["above", "below"] {
+            let mut s = State::default();
+            let above = page(&mut s, "above");
+            let middle = page(&mut s, "middle");
+            let below = page(&mut s, "below");
+            s.preferences.after_closing_tab = policy.into();
+            s.dispatch(Command::SelectTab { id: middle }, 2);
+            s.dispatch(Command::CloseTab { id: middle }, 3);
+            assert_eq!(s.active_tab, if policy == "above" { above } else { below });
         }
     }
 }

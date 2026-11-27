@@ -115,6 +115,19 @@ Item {
             })
         }
         KyoMenuItem {
+            text: qsTr("Return to pinned address")
+            visible: row.tab.pinned
+            height: visible ? implicitHeight : 0
+            enabled: !!row.tab.pinned_url && row.tab.pinned_url !== row.tab.url
+            onTriggered: shell.send({type: "reset_pinned", id: row.tab.id})
+        }
+        KyoMenuItem {
+            text: qsTr("Use current address as pinned home")
+            visible: row.tab.pinned
+            height: visible ? implicitHeight : 0
+            onTriggered: shell.send({type: "update_pinned_home", id: row.tab.id})
+        }
+        KyoMenuItem {
             text: qsTr("Duplicate tab")
             onTriggered: shell.send({
                 type: "duplicate",
@@ -191,6 +204,14 @@ Item {
             }
         }
         KyoMenuSeparator {}
+        KyoMenuItem {
+            text: qsTr("Close other tabs")
+            onTriggered: shell.send({type: "close_others", id: row.tab.id})
+        }
+        KyoMenuItem {
+            text: qsTr("Close tabs after this one")
+            onTriggered: shell.send({type: "close_others", id: row.tab.id, right_only: true})
+        }
         KyoMenuItem {
             text: qsTr("Close tab")
             onTriggered: shell.send({

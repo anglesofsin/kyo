@@ -247,6 +247,39 @@ Rectangle {
                             visible: settings.category === "Tabs & spaces"
                             Layout.fillWidth: true
                             Text {
+                                text: qsTr("After closing a tab")
+                                color: shell.ink
+                                font.family: kyoFontFamily
+                                font.pixelSize: 13
+                                Layout.fillWidth: true
+                            }
+                            KyoCombo {
+                                dark: shell.dark
+                                model: [qsTr("Previously active"), qsTr("Tab above"), qsTr("Tab below")]
+                                currentIndex: ["recent", "above", "below"].indexOf(shell.browserState.preferences.after_closing_tab || "recent")
+                                onActivated: settings.preference("after_closing_tab", ["recent", "above", "below"][currentIndex])
+                            }
+                        }
+                        RowLayout {
+                            visible: settings.category === "Tabs & spaces"
+                            Layout.fillWidth: true
+                            Text {
+                                text: qsTr("Reopen pins at their saved address")
+                                color: shell.ink
+                                font.family: kyoFontFamily
+                                font.pixelSize: 13
+                                Layout.fillWidth: true
+                            }
+                            KyoSwitch {
+                                dark: shell.dark
+                                checked: shell.browserState.preferences.pinned_reopen_at_home !== false
+                                onToggled: settings.preference("pinned_reopen_at_home", checked)
+                            }
+                        }
+                        RowLayout {
+                            visible: settings.category === "Tabs & spaces"
+                            Layout.fillWidth: true
+                            Text {
                                 text: qsTr("New tab position")
                                 color: shell.ink
                                 font.family: kyoFontFamily
