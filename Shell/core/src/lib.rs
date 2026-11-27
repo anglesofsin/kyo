@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use url::Url;
 
 pub mod backup;
+mod bookmark_import;
 mod calculator;
 mod collections;
 pub use collections::{BookmarkFolder, BookmarkRemoval};
@@ -540,6 +541,9 @@ pub enum Command {
     },
     RemoveAwakeHost {
         host: String,
+    },
+    ImportBrowserBookmarks {
+        json: String,
     },
     ClearSpaceTabs,
     CloseOthers {
@@ -1704,6 +1708,14 @@ impl State {
                         folder: None,
                     });
                 }
+            }
+            Command::ImportBrowserBookmarks { json } => {
+                if json.len() > 700 * 1024 {
+                    return Err("Bookmark JSON exceeds 700 KiB".into());
+                }
+                let value = serde_json::from_str(&json).map_err(|_| "Invalid bookmark JSON")?;
+                let (folders, entries) = bookmark_import::parse(value)?;
+                self.apply_collection(Command::ImportBookmarkTree { folders, entries })?;
             }
             Command::ImportBookmarkHtml { html } => {
                 if html.len() > 512 * 1024 {

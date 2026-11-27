@@ -200,3 +200,23 @@ syntax was parsed with Node's Function constructor, not run in a page; Python
 reader integration-test source was parsed with ast.parse, not executed. Added
 focus-wrap/accessibility checks await the final build. Rendering/OpenGL and
 navigation-flash issues are still open and are not claimed fixed by this work.
+
+## Native close, viewport and import maturation (source awaiting execution)
+
+- Shell close requests now run in a deduplicated native queue. The next request
+  starts after native removal; rejecting beforeunload clears the remaining queue.
+  No polling timer or repeated request can force an unanswered prompt. Transfers
+  also remove the departing identity from the close queue.
+- Viewport publication clamps dimensions, suppresses identical events and replays
+  the latest geometry when native content attaches. Geometry and visibility are
+  changed only when required. This addresses startup ordering/redundant layout;
+  it does not establish a fix for the mixed OpenGL/native rendering issue.
+- Combo-box popup lifecycle now participates in floating-sidebar menu tracking.
+- Explicit Chromium Bookmarks files and Firefox uncompressed JSON bookmark
+  backups can be imported with folder hierarchy. Imports are bounded, web-only,
+  skip bookmarklets, remap IDs and enter the transactional collection reducer.
+  HTML exports and native Kyo JSON remain supported; compressed Firefox backups
+  and direct profile/database import are not implemented.
+- Added viewport replay/deduplication and Chromium/Firefox import regression
+  sources. Native cancellation, queue ordering, import UX and rendering still
+  require compilation and isolated test execution.

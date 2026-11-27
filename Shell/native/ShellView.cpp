@@ -126,9 +126,12 @@ ShellView::ShellView(QString const& binary, QString const& session, bool private
     connect(m_backend, &ShellBackend::viewportChanged, this, [this](int x, int y, int width, int height, bool visible, int radius) {
         if (!m_content)
             return;
-        m_content->setGeometry(x, y, width, height);
+        auto geometry = QRect(x, y, width, height);
+        if (m_content->geometry() != geometry)
+            m_content->setGeometry(geometry);
         applyViewportMask(m_content, radius);
-        m_content->setVisible(visible);
+        if (m_content->isHidden() == visible)
+            m_content->setVisible(visible);
         if (visible)
             m_content->raise();
     });
@@ -154,6 +157,7 @@ void ShellView::setContent(QWidget* content)
     m_backend->setNativeContent();
     content->setParent(this);
     content->hide();
+    m_backend->replayViewport();
 }
 void ShellView::resizeEvent(QResizeEvent* event)
 {

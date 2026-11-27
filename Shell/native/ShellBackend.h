@@ -62,7 +62,8 @@ public:
     void setEngineState(QVariantMap const& value) { m_engineState = value; emit engineStateChanged(); }
     Q_INVOKABLE void engineSettings(QVariantMap const& request) { emit engineRequest(request); }
     bool privateMode() const { return m_private; }
-    Q_INVOKABLE void viewport(int x, int y, int width, int height, bool visible, int radius = 10) { emit viewportChanged(x, y, width, height, visible, qBound(0, radius, 24)); }
+    Q_INVOKABLE void viewport(int x, int y, int width, int height, bool visible, int radius = 10);
+    void replayViewport();
     Q_INVOKABLE void command(QVariantMap const& command);
     Q_INVOKABLE void dismissError();
     Q_INVOKABLE void moveWindow() { emit moveWindowRequested(); }
@@ -90,6 +91,7 @@ signals:
     void nativeTabRejected(QString const& token);
 
 private:
+    QVariantList m_lastViewport;
     int m_chromeMenuCount { 0 };
     QVariantList m_shortcutCatalog;
     bool m_shortcutRecording { false };

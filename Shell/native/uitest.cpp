@@ -30,6 +30,25 @@ static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 class ShellTest : public QObject {
     Q_OBJECT
 private slots:
+    void viewportUpdatesAreDeduplicatedAndReplayedWhenContentAttaches()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        QSignalSpy viewport(&shell.backend(), &ShellBackend::viewportChanged);
+        shell.backend().viewport(240, 6, 954, 788, true, 10);
+        shell.backend().viewport(240, 6, 954, 788, true, 10);
+        QCOMPARE(viewport.count(), 1);
+        auto* content = new QWidget;
+        shell.setContent(content);
+        QCOMPARE(viewport.count(), 2);
+        QCOMPARE(content->geometry(), QRect(240, 6, 954, 788));
+        QVERIFY(!content->isHidden());
+        shell.backend().viewport(240, 6, -1, 0, true, 99);
+        QCOMPARE(viewport.last()[2].toInt(), 0);
+        QCOMPARE(viewport.last()[4].toBool(), false);
+        QCOMPARE(viewport.last()[5].toInt(), 24);
+        QVERIFY(content->isHidden());
+    }
     void compactPreviewUsesDedicatedChromeAndTemporarySession()
     {
         QTemporaryDir directory;

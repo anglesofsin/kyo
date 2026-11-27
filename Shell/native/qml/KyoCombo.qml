@@ -60,6 +60,14 @@ ComboBox {
         highlighted: control.highlightedIndex === index
     }
     popup: Popup {
+        property bool trackedOpen: false
+        onAboutToShow: {
+            if (!trackedOpen) { trackedOpen = true; backend.trackChromeMenu(true); }
+        }
+        onAboutToHide: {
+            if (trackedOpen) { trackedOpen = false; backend.trackChromeMenu(false); }
+        }
+        Component.onDestruction: if (trackedOpen) backend.trackChromeMenu(false)
         popupType: backend.nativeContent ? Popup.Window : Popup.Item
         y: control.height + 4
         width: control.width

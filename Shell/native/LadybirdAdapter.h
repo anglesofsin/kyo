@@ -3,6 +3,7 @@
 #include <QHash>
 #include <QObject>
 #include <QPointer>
+#include <QQueue>
 #include <QTimer>
 #include <QVariantMap>
 #include <QWidget>
@@ -35,6 +36,7 @@ protected:
 
 private:
     void initialize();
+    void processCloseQueue();
     void openPreview(QString const& url);
     void restoreCachedIcons(QVariantList const&, qsizetype offset = 0);
     void execute(QVariantMap const&);
@@ -54,6 +56,8 @@ private:
     QHash<QString, QPointer<Tab>> m_pendingNativeTabs;
     QHash<qulonglong, QVariantMap> m_metadataUpdates;
     QTimer m_metadataTimer;
+    QQueue<qulonglong> m_closeQueue;
+    qulonglong m_closingId { 0 };
     struct SplitView {
         qulonglong id;
         QPointer<QWidget> view;

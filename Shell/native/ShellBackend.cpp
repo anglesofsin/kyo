@@ -143,3 +143,23 @@ QString ShellBackend::buildInfo() const
 {
     return QStringLiteral("Kyo 0.1.0 · ") + QStringLiteral(KYO_BUILD_COMMIT);
 }
+
+void ShellBackend::viewport(int x, int y, int width, int height, bool visible, int radius)
+{
+    width = qMax(0, width);
+    height = qMax(0, height);
+    visible = visible && width > 0 && height > 0;
+    radius = qBound(0, radius, 24);
+    QVariantList value { x, y, width, height, visible, radius };
+    if (m_lastViewport == value)
+        return;
+    m_lastViewport = value;
+    emit viewportChanged(x, y, width, height, visible, radius);
+}
+void ShellBackend::replayViewport()
+{
+    if (m_lastViewport.size() != 6)
+        return;
+    auto value = m_lastViewport;
+    emit viewportChanged(value[0].toInt(), value[1].toInt(), value[2].toInt(), value[3].toInt(), value[4].toBool(), value[5].toInt());
+}

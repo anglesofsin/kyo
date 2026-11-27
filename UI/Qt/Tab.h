@@ -182,6 +182,7 @@ public slots:
     LocationEdit* location_edit_with_parked_editing() const { return is_loaded() && m_location_edit->has_parked_editing_session() ? m_location_edit : nullptr; }
 
 signals:
+    void close_cancelled();
     void title_changed(int id, QString const&);
     void engine_state_changed();
     void favicon_changed(int id, QIcon const&);

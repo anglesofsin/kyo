@@ -224,6 +224,7 @@ Item {
         }
     }
     function publishViewport() {
+        if (!page) return;
         backend.viewport(page.x, page.y, page.width, page.height, !newTab && panel === "", look.radius);
     }
     Connections {

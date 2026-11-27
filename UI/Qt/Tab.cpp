@@ -479,6 +479,7 @@ void Tab::initialize(Optional<u64> hub_view_id)
                 if (!m_preserve_close_retry_state_on_dialog_dismissal)
                     m_already_requested_close = false;
                 m_suppress_javascript_dialogs_until_navigation = false;
+                emit close_cancelled();
             }
             break;
         }

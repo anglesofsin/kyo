@@ -461,6 +461,24 @@ Tab* KyoAdapter::materialize(qulonglong id)
     }
     return nullptr;
 }
+void KyoAdapter::processCloseQueue()
+{
+    if (m_closingId || m_closeQueue.isEmpty())
+        return;
+    auto id = m_closeQueue.dequeue();
+    m_closingId = id;
+    auto* page = tab(id);
+    if (!page) {
+        m_shell->backend().command({ { "type", "close_tab" }, { "id", QVariant::fromValue(id) } });
+        m_closingId = 0;
+        QTimer::singleShot(0, this, &KyoAdapter::processCloseQueue);
+        return;
+    }
+    // Native removal or cancellation signals advance/clear the queue. There is
+    // no retry timer that could escalate an unanswered beforeunload prompt.
+    if (!page->has_pending_close())
+        m_window.request_to_close_tab(m_window.tab_index(page));
+}
 void KyoAdapter::attach(qulonglong id, Tab& t)
 {
     t.setProperty("kyoId", QVariant::fromValue(id));
@@ -484,6 +502,12 @@ void KyoAdapter::attach(qulonglong id, Tab& t)
         if (settings && settings->property("category").toString() == "permissions") m_shell->backend().engineSettings({{"action","refresh"}});
     });
     connect(&t, &Tab::title_changed, this, [this, &t] { metadataChanged(t); });
+    connect(&t, &Tab::close_cancelled, this, [this, id] {
+        if (m_closingId != id)
+            return;
+        m_closingId = 0;
+        m_closeQueue.clear();
+    });
     connect(&t, &Tab::loaded, this, [this, &t, id] {
         if (m_initialized && tab(id) == &t) {
             m_shell->backend().command({ { "type", "engine_presence" }, { "id", QVariant::fromValue(id) }, { "sleeping", false } });
@@ -687,6 +711,11 @@ void KyoAdapter::tabDetached(Tab& t)
         }
     }
     QObject::disconnect(&t, nullptr, this, nullptr);
+    m_closeQueue.removeAll(id);
+    if (m_closingId == id) {
+        m_closingId = 0;
+        QTimer::singleShot(0, this, &KyoAdapter::processCloseQueue);
+    }
     m_tabs.remove(id);
     m_metadataUpdates.remove(id);
     m_pendingNativeTabs.remove(t.property("kyoNativeToken").toString());
@@ -709,6 +738,11 @@ void KyoAdapter::tabRemoved(Tab& t)
         m_applying = applying;
     }
     auto id = t.property("kyoId").toULongLong();
+    m_closeQueue.removeAll(id);
+    if (m_closingId == id) {
+        m_closingId = 0;
+        QTimer::singleShot(0, this, &KyoAdapter::processCloseQueue);
+    }
     m_tabs.remove(id);
     m_metadataUpdates.remove(id);
     m_shell->setTabIcon(id, {});
@@ -896,14 +930,9 @@ void KyoAdapter::execute(QVariantMap const& effect)
                 m_shell->backend().fail(tr("This page is busy or protected and cannot sleep yet."));
         }
     } else if (type == "request_close") {
-        m_applying = false;
-        if (auto* t = tab(id)) {
-            // A repeated shortcut must not turn a pending beforeunload decision into a forced close.
-            if (!t->has_pending_close())
-                m_window.request_to_close_tab(m_window.tab_index(t));
-        } else {
-            m_shell->backend().command({ { "type", "close_tab" }, { "id", QVariant::fromValue(id) } });
-        }
+        if (m_closingId != id && !m_closeQueue.contains(id))
+            m_closeQueue.enqueue(id);
+        QTimer::singleShot(0, this, &KyoAdapter::processCloseQueue);
     } else if (type == "close") {
         restoreSplit();
         m_shell->setTabIcon(id, {});
@@ -1070,12 +1099,12 @@ void KyoAdapter::execute(QVariantMap const& effect)
                 }
             }
         } else if (action == "import_bookmarks") {
-            auto path = QFileDialog::getOpenFileName(&m_window, tr("Import bookmarks"), {}, tr("Bookmarks (*.html *.htm *.json)"));
+            auto path = QFileDialog::getOpenFileName(&m_window, tr("Import bookmarks"), {}, tr("Bookmark exports (*.html *.htm *.json);;Chromium Bookmarks (Bookmarks);;All files (*)"));
             if (!path.isEmpty()) {
                 QFile file(path);
                 if (!file.open(QIODevice::ReadOnly) || file.size() > 16 * 1024 * 1024)
                     m_shell->backend().fail(tr("The bookmark file could not be read or is too large."));
-                else if (QFileInfo(path).suffix().compare("json", Qt::CaseInsensitive) != 0) {
+                else if (QFileInfo(path).suffix().compare("html", Qt::CaseInsensitive) == 0 || QFileInfo(path).suffix().compare("htm", Qt::CaseInsensitive) == 0) {
                     if (file.size() > 512 * 1024)
                         m_shell->backend().fail(tr("Bookmark HTML files must be smaller than 512 KiB."));
                     else
@@ -1086,7 +1115,14 @@ void KyoAdapter::execute(QVariantMap const& effect)
                     auto entries = document.isArray() ? document.array() : document.object().value("bookmarks").toArray();
                     auto folders = document.isObject() ? document.object().value("folders").toArray() : QJsonArray {};
                     bool unsupported = document.isObject() && document.object().value("format").toString() == "kyo-bookmarks" && document.object().value("version").toInt() != 1;
-                    if (error.error != QJsonParseError::NoError || unsupported || (entries.isEmpty() && folders.isEmpty()))
+                    bool browserTree = document.isObject() && (document.object().contains("roots") || document.object().contains("children"));
+                    if (error.error == QJsonParseError::NoError && browserTree) {
+                        auto bytes = document.toJson(QJsonDocument::Compact);
+                        if (bytes.size() > 700 * 1024)
+                            m_shell->backend().fail(tr("Bookmark JSON must be smaller than 700 KiB."));
+                        else
+                            m_shell->backend().command({ { "type", "import_browser_bookmarks" }, { "json", QString::fromUtf8(bytes) } });
+                    } else if (error.error != QJsonParseError::NoError || unsupported || (entries.isEmpty() && folders.isEmpty()))
                         m_shell->backend().fail(tr("Choose a valid Kyo bookmark JSON file."));
                     else if (document.isObject() && document.object().value("format").toString() == "kyo-bookmarks" && document.object().value("version").toInt() == 1)
                         m_shell->backend().command({ { "type", "import_bookmark_tree" }, { "entries", entries.toVariantList() }, { "folders", folders.toVariantList() } });
