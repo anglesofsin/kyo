@@ -220,3 +220,22 @@ navigation-flash issues are still open and are not claimed fixed by this work.
 - Added viewport replay/deduplication and Chromium/Firefox import regression
   sources. Native cancellation, queue ordering, import UX and rendering still
   require compilation and isolated test execution.
+
+## Energy policy, visible errors and Hub compatibility pass
+
+- Added off/always/on-battery energy policy. Active saving caps the configured
+  inactivity discard delay at 15 minutes; Never and keep-awake/native blockers
+  remain respected. Linux reads power-supply status at most once per 30 seconds;
+  other/unreadable platforms report unknown and do not assume battery power.
+  This is idle-memory policy, not frame-rate throttling or measured battery gains.
+- Operation errors now use a neutral, accessible popup window above native page
+  content, rather than a rectangle that could be hidden behind the native view.
+- Found and corrected new features calling old pre-Hub APIs: reader execution and
+  manual discard now pass through explicit RemoteView/Hub operations, supporting
+  both Hub process configurations. Discard eligibility is checked by the Hub.
+- Fixed reader sources are bundled into the Hub at build time. Its reader command
+  accepts only validated font/size/language/dark options, not JavaScript source.
+  Removed duplicate JS payload from Qt resources; license/notice remain bundled.
+- Added energy-policy regression source. QML source analysis (35 files) reports
+  unqualified-access/unused-import warnings; it is not a runtime validation.
+  The new generated header/IPC/C++ paths have not been compiled yet.

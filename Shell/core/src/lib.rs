@@ -155,6 +155,7 @@ pub struct Preferences {
     pub custom_search_engines: Vec<SearchEngine>,
     pub restore_session: bool,
     pub sleep_minutes: u32,
+    pub energy_saver: String,
     pub awake_hosts: Vec<String>,
     pub clean_copied_links: bool,
     pub sidebar_visible: bool,
@@ -182,7 +183,10 @@ pub struct Preferences {
 }
 impl Preferences {
     fn validate_sleep_policy(&self) -> Result<(), String> {
-        if self.sleep_minutes > 1440 || self.awake_hosts.len() > 128 {
+        if self.sleep_minutes > 1440
+            || self.awake_hosts.len() > 128
+            || !["off", "always", "battery"].contains(&self.energy_saver.as_str())
+        {
             return Err("Invalid sleep policy dimensions".into());
         }
         let mut seen = std::collections::HashSet::new();
@@ -265,6 +269,7 @@ impl Default for Preferences {
             custom_search_engines: vec![],
             restore_session: true,
             sleep_minutes: 30,
+            energy_saver: "off".into(),
             awake_hosts: vec![],
             clean_copied_links: true,
             sidebar_visible: true,
@@ -3563,5 +3568,19 @@ mod deferred_tab_presence_tests {
         let saved = crate::backup::export(&state).unwrap();
         crate::backup::restore(&mut state, &saved).unwrap();
         assert_eq!(state.preferences.awake_hosts, vec!["kept.example"]);
+    }
+    #[test]
+    fn energy_policy_rejects_unknown_modes_and_preserves_disabled_sleep() {
+        let mut state = State::default();
+        let mut preferences = state.preferences.clone();
+        preferences.energy_saver = "unrecognized".into();
+        assert!(state.dispatch(Command::Preferences { preferences }, 0).error.is_some());
+        assert_eq!(state.preferences.energy_saver, "off");
+        let mut preferences = state.preferences.clone();
+        preferences.sleep_minutes = 0;
+        preferences.energy_saver = "battery".into();
+        assert!(state.dispatch(Command::Preferences { preferences }, 1).error.is_none());
+        assert_eq!(state.preferences.sleep_minutes, 0);
+        state.validate().unwrap();
     }
 }

@@ -854,3 +854,22 @@ void RemoteView::finish_external_url()
 }
 
 }
+
+namespace Ladybird {
+bool RemoteView::kyo_request_sleep()
+{
+#ifdef LADYBIRD_HUB_IN_OWN_PROCESS
+    return HubConnection::the().view_kyo_request_sleep(view_id());
+#else
+    return m_view && m_view->kyo_request_sleep();
+#endif
+}
+bool RemoteView::kyo_toggle_reader(JsonValue options)
+{
+#ifdef LADYBIRD_HUB_IN_OWN_PROCESS
+    return HubConnection::the().view_kyo_toggle_reader(view_id(), move(options));
+#else
+    return m_view && m_view->kyo_toggle_reader(options);
+#endif
+}
+}

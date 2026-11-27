@@ -7,6 +7,10 @@
 #include <Hub/Application.h>
 #include <Hub/ConnectionFromUI.h>
 #include <Hub/View.h>
+#include <Hub/KyoReaderScript.h>
+#include <AK/JsonObject.h>
+#include <AK/StringBuilder.h>
+#include <AK/Time.h>
 #include <LibWebView/PageTranslation.h>
 
 namespace Hub {
@@ -814,4 +818,49 @@ void View::did_change_visited_page_title(URL::URL const& url, String const& titl
         ui->async_view_visited_page_title_change(view_id(), url, title);
 }
 
+}
+
+namespace Hub {
+bool View::kyo_request_sleep()
+{
+    auto reason = WebView::ViewImplementation::DiscardReason::Inactivity;
+    if (!may_be_discarded(reason, Duration::from_seconds(0), MonotonicTime::now()))
+        return false;
+    request_discard(reason);
+    return true;
+}
+bool View::kyo_toggle_reader(JsonValue const& options)
+{
+    if (!options.is_object() || (url().scheme() != "https"sv && url().scheme() != "http"sv))
+        return false;
+    auto const& input = options.as_object();
+    auto font_value = input.get_string("font"sv);
+    auto language_value = input.get_string("language"sv);
+    if (!font_value.has_value() || !language_value.has_value())
+        return false;
+    auto font = font_value->bytes_as_string_view();
+    auto language = language_value->bytes_as_string_view();
+    auto size = input.get_i32("size"sv).value_or(18);
+    if ((font != "serif"sv && font != "sans"sv) || (size != 16 && size != 18 && size != 20 && size != 23 && size != 26)
+        || (language != "system"sv && language != "en"sv && language != "en-US"sv && language != "pt-BR"sv))
+        return false;
+    JsonObject look;
+    look.set("font"sv, *font_value);
+    look.set("size"sv, size);
+    look.set("language"sv, *language_value);
+    look.set("dark"sv, input.get_bool("dark"sv).value_or(false));
+    StringBuilder script;
+    script.append("(() => { const Readability = "sv);
+    script.append(kyo_readability_source);
+    script.append("; const look = "sv);
+    script.append(look.serialized());
+    script.append(";\n"sv);
+    script.append(kyo_reader_controller);
+    script.append("\n})();"sv);
+    auto source = script.to_string();
+    if (source.is_error())
+        return false;
+    run_javascript(source.release_value());
+    return true;
+}
 }

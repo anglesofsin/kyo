@@ -34,6 +34,8 @@ public:
     explicit View(InitialState);
 
     void initialize(Optional<WebView::CanonicalTraversable&>);
+    bool kyo_request_sleep();
+    bool kyo_toggle_reader(JsonValue const& options);
     InitialState initial_state_for_related_view() const;
 
     ViewState current_state() const;

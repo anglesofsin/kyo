@@ -88,6 +88,8 @@ private:
     virtual void ui_info_changed(Hub::UIInfo info) override;
     virtual Messages::HubServer::ProcessSnapshotsResponse process_snapshots() override;
     virtual Messages::HubServer::TerminateProcessResponse terminate_process(u64 child_id) override;
+    virtual Messages::HubServer::ViewKyoRequestSleepResponse view_kyo_request_sleep(u64 view_id) override;
+    virtual Messages::HubServer::ViewKyoToggleReaderResponse view_kyo_toggle_reader(u64 view_id, JsonValue options) override;
     virtual Messages::HubServer::ViewNeedsBeforeunloadCheckResponse view_needs_beforeunload_check(u64 view_id) override;
     virtual Messages::HubServer::ViewSessionHistoryTraversalItemsResponse view_session_history_traversal_items(u64 view_id, i32 direction) override;
     virtual Messages::HubServer::ViewSessionHistorySnapshotResponse view_session_history_snapshot(u64 view_id) override;

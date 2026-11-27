@@ -120,6 +120,11 @@ KyoAdapter::KyoAdapter(BrowserWindow& window)
     connect(&m_shell->backend(), &ShellBackend::readyChanged, this, [this] { if(m_shell->backend().ready())initialize(); });
     connectEngineSettings(m_shell->backend(), m_window);
     connectDownloads(m_shell->backend(), m_window);
+    auto* powerTimer = new QTimer(this);
+    powerTimer->setInterval(30000);
+    connect(powerTimer, &QTimer::timeout, this, &KyoAdapter::updateEnergyPolicy);
+    connect(&m_shell->backend(), &ShellBackend::stateChanged, this, &KyoAdapter::updateEnergyPolicy);
+    powerTimer->start();
     if (auto* vault = m_shell->findChild<VaultBridge*>()) {
         connect(vault, &VaultBridge::fillReady, this, [this](QVariantMap const& value) {
             auto active = m_shell->backend().state().value("active_tab").toULongLong();
@@ -460,6 +465,45 @@ Tab* KyoAdapter::materialize(qulonglong id)
         return &t;
     }
     return nullptr;
+}
+void KyoAdapter::updateEnergyPolicy()
+{
+    if (!m_shell->backend().ready())
+        return;
+    QString status = m_shell->backend().powerStatus();
+    if (!m_powerSampleAge.isValid() || m_powerSampleAge.elapsed() >= 30000) {
+        m_powerSampleAge.start();
+        status = "unknown";
+#ifdef Q_OS_LINUX
+        bool battery = false, discharging = false, external = false;
+        QDir supplies("/sys/class/power_supply");
+        for (auto const& directory : supplies.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+            auto read = [&](QString const& name) {
+                QFile file(supplies.filePath(directory + "/" + name));
+                return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.read(128)).trimmed() : QString {};
+            };
+            if (read("type") == "Battery") {
+                battery = true;
+                discharging |= read("status") == "Discharging";
+            } else {
+                external |= read("online") == "1";
+            }
+        }
+        if (external) status = "external";
+        else if (battery && discharging) status = "battery";
+#endif
+        m_shell->backend().setPowerStatus(status);
+    }
+    auto preferences = m_shell->backend().state().value("preferences").toMap();
+    auto policy = preferences.value("energy_saver").toString();
+    bool saving = policy == "always" || (policy == "battery" && status == "battery");
+    auto configured = preferences.value("sleep_minutes").toUInt();
+    auto effective = saving && configured > 0 ? qMin(configured, 15u) : configured;
+    auto settings = Application::settings().tab_settings();
+    if (settings.discard_hidden_tabs_after_minutes != effective) {
+        settings.discard_hidden_tabs_after_minutes = effective;
+        Application::settings().set_tab_settings(settings);
+    }
 }
 void KyoAdapter::processCloseQueue()
 {
@@ -923,10 +967,7 @@ void KyoAdapter::execute(QVariantMap const& effect)
         if (!current || !current->is_loaded()) {
             m_shell->backend().command({ { "type", "engine_presence" }, { "id", QVariant::fromValue(id) }, { "sleeping", true } });
         } else {
-            auto reason = WebView::ViewImplementation::DiscardReason::Inactivity;
-            if (current->view().may_be_discarded(reason, Duration::from_seconds(0), MonotonicTime::now()))
-                current->view().request_discard(reason);
-            else
+            if (!current->view().kyo_request_sleep())
                 m_shell->backend().fail(tr("This page is busy or protected and cannot sleep yet."));
         }
     } else if (type == "request_close") {
@@ -959,9 +1000,7 @@ void KyoAdapter::execute(QVariantMap const& effect)
         restoreSplit();
         activate(m_shell->backend().state().value("active_tab").toULongLong());
     } else if (type == "preferences") {
-        auto settings = Application::settings().tab_settings();
-        settings.discard_hidden_tabs_after_minutes = effect.value("sleep_minutes").toUInt();
-        Application::settings().set_tab_settings(settings);
+        updateEnergyPolicy();
     } else if (type == "backup_export") {
         auto path = QFileDialog::getSaveFileName(&m_window, m_pendingBackupImport.isEmpty() ? tr("Export settings backup") : tr("Save recovery backup before restoring"), "kyo-settings.json", tr("Kyo backup (*.json)"));
         if (!path.isEmpty()) {
@@ -1038,21 +1077,12 @@ void KyoAdapter::execute(QVariantMap const& effect)
             if (!current || !current->is_loaded() || (current->url().scheme() != "https"sv && current->url().scheme() != "http"sv)) {
                 m_shell->backend().fail(tr("Reader view requires a loaded web page."));
             } else {
-                QFile library(":/kyo-reader/Readability.js");
-                QFile controller(":/kyo-reader/reader.js");
-                if (!library.open(QIODevice::ReadOnly) || !controller.open(QIODevice::ReadOnly)) {
-                    m_shell->backend().fail(tr("Reader resources could not be loaded."));
-                } else {
-                    auto preferences = m_shell->backend().state().value("preferences").toMap();
-                    auto* root = m_shell->quick().rootObject();
-                    auto look = QJsonDocument(QJsonObject { { "dark", root && root->property("dark").toBool() }, { "font", preferences.value("reader_font").toString() }, { "size", preferences.value("reader_size").toInt() }, { "language", preferences.value("ui_language").toString() } }).toJson(QJsonDocument::Compact);
-                    auto script = QByteArray("(() => { const Readability = ") + library.readAll() + "; const look = " + look + ";\n" + controller.readAll() + "\n})();";
-                    auto source = String::from_utf8(StringView(script.constData(), static_cast<size_t>(script.size())));
-                    if (source.is_error())
-                        m_shell->backend().fail(tr("Reader resources are invalid."));
-                    else
-                        current->view().run_javascript(source.release_value());
-                }
+                auto preferences = m_shell->backend().state().value("preferences").toMap();
+                auto* root = m_shell->quick().rootObject();
+                auto bytes = QJsonDocument(QJsonObject { { "dark", root && root->property("dark").toBool() }, { "font", preferences.value("reader_font").toString() }, { "size", preferences.value("reader_size").toInt() }, { "language", preferences.value("ui_language").toString() } }).toJson(QJsonDocument::Compact);
+                auto options = JsonValue::from_string(StringView(bytes.constData(), bytes.size()));
+                if (options.is_error() || !current->view().kyo_toggle_reader(options.release_value()))
+                    m_shell->backend().fail(tr("Reader could not be opened for this page."));
             }
         }
         else if (action == "engine_settings")

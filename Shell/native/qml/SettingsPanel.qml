@@ -457,6 +457,23 @@ Rectangle {
                                 onActivated: settings.preference("sleep_minutes", [0, 5, 15, 30, 60][currentIndex])
                             }
                         }
+                        PreferenceRow {
+                            shell: settings.shell
+                            visible: settings.category === "tabs" || settings.category === "navigation"
+                            setting: "energy_saver"
+                            label: settings.tr("Energy saving", "Economia de energia")
+                            choices: [settings.tr("Off", "Desativada"), settings.tr("Always", "Sempre"), settings.tr("On battery", "Na bateria")]
+                            values: ["off", "always", "battery"]
+                        }
+                        Text {
+                            visible: settings.category === "tabs" || settings.category === "navigation"
+                            text: settings.tr("When active, eligible hidden pages sleep after at most 15 minutes. Never and site exceptions remain respected.", "Quando ativa, páginas ocultas elegíveis são suspensas após no máximo 15 minutos. A opção Nunca e as exceções continuam sendo respeitadas.") + (backend.powerStatus === "unknown" ? " " + settings.tr("Battery detection unavailable on this system.", "Detecção de bateria indisponível neste sistema.") : "")
+                            color: shell.muted
+                            font.family: kyoFontFamily
+                            font.pixelSize: 11
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
                         ColumnLayout {
                             visible: settings.category === "tabs" || settings.category === "navigation"
                             Layout.fillWidth: true

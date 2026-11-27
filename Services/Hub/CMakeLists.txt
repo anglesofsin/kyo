@@ -33,3 +33,18 @@ target_link_libraries(Hub PRIVATE hubservice hubipc LibCore LibHTTP LibIPC LibMa
 
 set_target_properties(Hub PROPERTIES OUTPUT_NAME ladybird-hub)
 ladybird_sign_helper_process(Hub)
+
+# Bundle fixed reader code in the Hub. The UI only supplies validated appearance
+# options; it cannot submit arbitrary JavaScript through this operation.
+set(KYO_READER_DIRECTORY "${LADYBIRD_SOURCE_DIR}/Shell/native/reader")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${KYO_READER_DIRECTORY}/Readability.js" "${KYO_READER_DIRECTORY}/reader.js")
+file(READ "${KYO_READER_DIRECTORY}/Readability.js" KYO_READABILITY_SOURCE)
+file(READ "${KYO_READER_DIRECTORY}/reader.js" KYO_READER_CONTROLLER)
+foreach(KYO_READER_PART KYO_READABILITY_SOURCE KYO_READER_CONTROLLER)
+    string(FIND "${${KYO_READER_PART}}" ")KYO_READER\"" KYO_READER_DELIMITER_POSITION)
+    if(NOT KYO_READER_DELIMITER_POSITION EQUAL -1)
+        message(FATAL_ERROR "Reader source conflicts with the embedded string delimiter")
+    endif()
+endforeach()
+configure_file(KyoReaderScript.h.in KyoReaderScript.h @ONLY)

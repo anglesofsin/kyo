@@ -847,6 +847,17 @@ Messages::HubServer::TerminateProcessResponse ConnectionFromUI::terminate_proces
     return WebView::end_process(Application::process_manager(), child_id);
 }
 
+Messages::HubServer::ViewKyoRequestSleepResponse ConnectionFromUI::view_kyo_request_sleep(u64 view_id)
+{
+    auto* view = find_view(view_id);
+    return view && view->kyo_request_sleep();
+}
+Messages::HubServer::ViewKyoToggleReaderResponse ConnectionFromUI::view_kyo_toggle_reader(u64 view_id, JsonValue options)
+{
+    auto* view = find_view(view_id);
+    return view && view->kyo_toggle_reader(options);
+}
+
 Messages::HubServer::ViewNeedsBeforeunloadCheckResponse ConnectionFromUI::view_needs_beforeunload_check(u64 view_id)
 {
     auto* view = find_view(view_id);

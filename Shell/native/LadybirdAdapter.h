@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #pragma once
 #include <QHash>
+#include <QElapsedTimer>
 #include <QObject>
 #include <QPointer>
 #include <QQueue>
@@ -37,6 +38,7 @@ protected:
 private:
     void initialize();
     void processCloseQueue();
+    void updateEnergyPolicy();
     void openPreview(QString const& url);
     void restoreCachedIcons(QVariantList const&, qsizetype offset = 0);
     void execute(QVariantMap const&);
@@ -56,6 +58,7 @@ private:
     QHash<QString, QPointer<Tab>> m_pendingNativeTabs;
     QHash<qulonglong, QVariantMap> m_metadataUpdates;
     QTimer m_metadataTimer;
+    QElapsedTimer m_powerSampleAge;
     QQueue<qulonglong> m_closeQueue;
     qulonglong m_closingId { 0 };
     struct SplitView {

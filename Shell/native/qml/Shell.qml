@@ -888,41 +888,7 @@ Item {
             }
         }
     }
-    Rectangle {
-        visible: backend.error.length > 0
-        anchors.bottom: parent.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottomMargin: 20
-        width: Math.min(620, parent.width - 40)
-        height: errorText.implicitHeight + 30
-        radius: 10
-        color: dark ? "#452e2e" : "#fff2ee"
-        border.width: 1
-        border.color: "#b97c6d"
-        Text {
-            id: errorText
-            textFormat: Text.PlainText
-            anchors.left: parent.left
-            anchors.right: dismiss.left
-            anchors.margins: 14
-            anchors.verticalCenter: parent.verticalCenter
-            text: backend.error
-            color: dark ? "#ffdbd1" : "#773c2e"
-            wrapMode: Text.WordWrap
-            font.family: kyoFontFamily
-            font.pixelSize: 12
-        }
-        KyoButton {
-            reducedMotion: appShell.look.reduced_motion
-            id: dismiss
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            symbol: "×"
-            text: qsTr("Dismiss")
-            dark: appShell.dark
-            onClicked: backend.dismissError()
-        }
-    }
+    ErrorBanner { shell: appShell }
     KyoMenu {
         reducedMotion: appShell.look.reduced_motion
         id: browserMenu

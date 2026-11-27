@@ -161,6 +161,8 @@ endpoint HubServer
     process_snapshots() => (Vector<WebView::ProcessSnapshot> processes)
     terminate_process(u64 child_id) => (bool terminated)
 
+    view_kyo_request_sleep(u64 view_id) => (bool requested)
+    view_kyo_toggle_reader(u64 view_id, JsonValue options) => (bool requested)
     view_needs_beforeunload_check(u64 view_id) => (bool needs_check)
     view_session_history_traversal_items(u64 view_id, i32 direction) => (Vector<WebView::ViewImplementation::SessionHistoryTraversalItem> items)
     view_session_history_snapshot(u64 view_id) => (Optional<WebView::SessionHistorySnapshot> snapshot)

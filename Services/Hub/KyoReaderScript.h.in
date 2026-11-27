@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#pragma once
+#include <AK/StringView.h>
+namespace Hub {
+inline constexpr auto kyo_readability_source = R"KYO_READER(@KYO_READABILITY_SOURCE@)KYO_READER"sv;
+inline constexpr auto kyo_reader_controller = R"KYO_READER(@KYO_READER_CONTROLLER@)KYO_READER"sv;
+}
