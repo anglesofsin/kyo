@@ -25,6 +25,7 @@ Item {
                 visible: !shell.look.toolbar_in_sidebar
             }
             KyoButton {
+                reducedMotion: shell.look.reduced_motion
                 symbol: "◧"
                 text: qsTr("Toggle sidebar")
                 dark: shell.dark
@@ -34,6 +35,7 @@ Item {
                 })
             }
             KyoButton {
+                reducedMotion: shell.look.reduced_motion
                 symbol: "‹"
                 text: qsTr("Back")
                 enabled: backend.canGoBack
@@ -42,6 +44,7 @@ Item {
                 onClicked: shell.nativeAction("back")
             }
             KyoButton {
+                reducedMotion: shell.look.reduced_motion
                 symbol: shell.activeTab && shell.activeTab.loading ? "×" : "↻"
                 text: qsTr("Reload")
                 dark: shell.dark
@@ -207,6 +210,7 @@ Item {
                             })
                         }
                         KyoMenu {
+                            reducedMotion: shell.look.reduced_motion
                             id: folderMenu
                             dark: shell.dark
                             KyoMenuItem {
@@ -313,6 +317,7 @@ Item {
                 }
             }
             KyoButton {
+                reducedMotion: shell.look.reduced_motion
                 symbol: "···"
                 text: qsTr("Space options")
                 dark: shell.dark
@@ -322,18 +327,21 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             KyoButton {
+                reducedMotion: shell.look.reduced_motion
                 symbol: "↓"
                 text: qsTr("Downloads")
                 dark: shell.dark
                 onClicked: shell.nativeAction("downloads")
             }
             KyoButton {
+                reducedMotion: shell.look.reduced_motion
                 symbol: "◷"
                 text: qsTr("History")
                 dark: shell.dark
                 onClicked: shell.nativeAction("history")
             }
             KyoButton {
+                reducedMotion: shell.look.reduced_motion
                 symbol: "☆"
                 text: qsTr("Bookmarks")
                 dark: shell.dark
@@ -343,6 +351,7 @@ Item {
                 Layout.fillWidth: true
             }
             KyoButton {
+                reducedMotion: shell.look.reduced_motion
                 objectName: "customizeButton"
                 symbol: "⚙"
                 text: qsTr("Customize Kyo")
@@ -355,6 +364,7 @@ Item {
             Repeater {
                 model: shell.browserState.spaces || []
                 delegate: KyoButton {
+     reducedMotion: shell.look.reduced_motion
                     required property var modelData
                     symbol: modelData.symbol
                     text: modelData.name
@@ -371,6 +381,7 @@ Item {
                 Layout.fillWidth: true
             }
             KyoButton {
+                reducedMotion: shell.look.reduced_motion
                 symbol: "+"
                 text: qsTr("New space")
                 dark: shell.dark
@@ -380,6 +391,7 @@ Item {
         }
     }
     KyoMenu {
+        reducedMotion: shell.look.reduced_motion
         id: spaceMenu
         KyoMenuItem {
             text: qsTr("Browser menu…")

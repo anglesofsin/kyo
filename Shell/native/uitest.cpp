@@ -2,6 +2,7 @@
 #include "ShellBackend.h"
 #include "ShellView.h"
 #include <QApplication>
+#include <QDir>
 #include <QIcon>
 #include <QImageReader>
 #include <QPixmap>
@@ -27,6 +28,128 @@ static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 class ShellTest : public QObject {
     Q_OBJECT
 private slots:
+    void visibleControlsHoverAcrossSettings()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        auto* root = shell.quick().rootObject();
+        QVERIFY(root);
+        int hovered = 0;
+        auto hoverVisible = [&](auto&& visit, QQuickItem* item) -> void {
+            if (!item->isVisible() || !item->isEnabled())
+                return;
+            if (item->property("hovered").isValid() && item->width() > 0 && item->height() > 0) {
+                auto point = item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+                if (shell.quick().rect().contains(point)) {
+                    QTest::mouseMove(&shell.quick(), point);
+                    ++hovered;
+                }
+            }
+            for (auto* child : item->childItems())
+                visit(visit, child);
+        };
+        hoverVisible(hoverVisible, root);
+        root->setProperty("panel", "appearance");
+        QObject* settings = nullptr;
+        QTRY_VERIFY((settings = root->findChild<QObject*>("settingsPanel")));
+        for (auto const& category : {"Appearance", "Tabs & spaces", "Privacy", "Shortcuts", "About Kyo"}) {
+            settings->setProperty("category", category);
+            QTest::qWait(20);
+            hoverVisible(hoverVisible, root);
+        }
+        QVERIFY(hovered >= 30);
+        QVERIFY(shell.backend().error().isEmpty());
+    }
+    void collectionMenusEditAndRemoveEntries()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        auto* root = shell.quick().rootObject();
+        QVERIFY(root);
+        shell.backend().command({ { "type", "navigate" }, { "input", "https://example.com/" } });
+        shell.backend().command({ { "type", "engine_update" }, { "id", 2 }, { "url", "https://example.com/" }, { "title", "Fixture page" }, { "loading", false } });
+        shell.backend().command({ { "type", "bookmark" } });
+        QTRY_COMPARE(shell.backend().state().value("bookmarks").toList().size(), 1);
+        root->setProperty("panel", "bookmarks");
+        QQuickItem* panel = nullptr;
+        QTRY_VERIFY((panel = findVisualItem(root, "collectionPanel-bookmarks")));
+        QQuickItem* more = nullptr;
+        QTRY_VERIFY((more = findVisualItem(root, "collectionMore-bookmarks-0")));
+        auto point = more->mapToScene(QPointF(12, 12)).toPoint();
+        QTest::mouseMove(&shell.quick(), point);
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, point);
+        auto* menu = panel->findChild<QObject*>("collectionEntryMenu");
+        QVERIFY(menu);
+        QTRY_VERIFY(menu->property("visible").toBool());
+        QTest::keyClick(&shell.quick(), Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        auto bookmark = shell.backend().state().value("bookmarks").toList().first().toMap();
+        QVERIFY(QMetaObject::invokeMethod(panel, "editEntry", Q_ARG(QVariant, QVariant(bookmark))));
+        auto* editor = panel->findChild<QObject*>("bookmarkEditor");
+        QVERIFY(editor);
+        QTRY_VERIFY(editor->property("visible").toBool());
+        auto* title = panel->findChild<QQuickItem*>("bookmarkEditTitle");
+        auto* url = panel->findChild<QQuickItem*>("bookmarkEditUrl");
+        QVERIFY(title && url);
+        title->setProperty("text", "Edited bookmark");
+        url->setProperty("text", "https://example.org/docs");
+        QTest::qWait(150);
+        QDir().mkpath("output/kyo-flow-audit");
+        QVERIFY(shell.quick().grab().save("output/kyo-flow-audit/bookmark-editor.png"));
+        auto* save = findVisualItem(shell.quick().quickWindow()->contentItem(), "bookmarkSave");
+        QVERIFY(save);
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, save->mapToScene(QPointF(save->width() / 2, 16)).toPoint());
+        QTRY_VERIFY(!editor->property("visible").toBool());
+        QTRY_COMPARE(shell.backend().state().value("bookmarks").toList().first().toMap().value("title").toString(), QString("Edited bookmark"));
+        QCOMPARE(shell.backend().state().value("bookmarks").toList().first().toMap().value("url").toString(), QString("https://example.org/docs"));
+        QQuickItem* bookmarkRow = nullptr;
+        QTRY_VERIFY((bookmarkRow = findVisualItem(root, "collectionRow-bookmarks-0")));
+        auto active = shell.backend().state().value("active_tab");
+        QTest::mouseClick(&shell.quick(), Qt::MiddleButton, Qt::NoModifier, bookmarkRow->mapToScene(QPointF(90, 18)).toPoint());
+        QTRY_COMPARE(shell.backend().state().value("tabs").toList().size(), 2);
+        QCOMPARE(shell.backend().state().value("active_tab"), active);
+        QCOMPARE(root->property("panel").toString(), QString("bookmarks"));
+        root->setProperty("panel", "history");
+        QTRY_VERIFY((panel = findVisualItem(root, "collectionPanel-history")));
+        QQuickItem* row = nullptr;
+        QTRY_VERIFY((row = findVisualItem(root, "collectionRow-history-0")));
+        row->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(&shell.quick(), Qt::Key_Delete);
+        QTRY_VERIFY(shell.backend().state().value("history").toList().isEmpty());
+        QCOMPARE(shell.backend().state().value("bookmarks").toList().size(), 1);
+        QVERIFY(shell.backend().error().isEmpty());
+    }
+    void commandGoUsesHighlightedTab()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        shell.backend().command({ { "type", "new_tab" }, { "input", "https://target.example/" } });
+        QTRY_COMPARE(shell.backend().state().value("tabs").toList().size(), 2);
+        auto target = shell.backend().state().value("active_tab");
+        shell.backend().command({ { "type", "select_tab" }, { "id", 2 } });
+        shell.quick().setFocus();
+        QTest::keyClick(&shell.quick(), Qt::Key_L, Qt::ControlModifier);
+        auto* root = shell.quick().rootObject();
+        QTRY_COMPARE(root->property("panel").toString(), QString("command"));
+        QQuickItem* input = nullptr;
+        QTRY_VERIFY((input = root->findChild<QQuickItem*>("commandInput")));
+        QTRY_VERIFY(input->hasActiveFocus());
+        QTest::keyClicks(&shell.quick(), "target.example");
+        QTRY_VERIFY(!shell.backend().suggestions().isEmpty());
+        QTest::keyClick(&shell.quick(), Qt::Key_Down);
+        QQuickItem* go = nullptr;
+        QTRY_VERIFY((go = findVisualItem(root, "commandGo")));
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, go->mapToScene(QPointF(15, 15)).toPoint());
+        QTRY_COMPARE(shell.backend().state().value("active_tab"), target);
+        QCOMPARE(shell.backend().state().value("tabs").toList().size(), 2);
+        QVERIFY(shell.backend().error().isEmpty());
+    }
     void mouseActionsDoNotKeepFocusRingsOrRedundantHints()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);

@@ -69,6 +69,7 @@ Item {
                     }
                 }
                 KyoButton {
+                    reducedMotion: shell.look.reduced_motion
                     symbol: "↵"
                     text: qsTr("Open address or search")
                     dark: shell.dark
@@ -107,6 +108,7 @@ Item {
                 }
                 Item { Layout.fillWidth: true }
                 KyoButton {
+                    reducedMotion: shell.look.reduced_motion
                     visible: !shell.privateMode
                     symbol: "◷"
                     text: qsTr("History")
@@ -114,6 +116,7 @@ Item {
                     onClicked: shell.nativeAction("history")
                 }
                 KyoButton {
+                    reducedMotion: shell.look.reduced_motion
                     visible: !shell.privateMode
                     symbol: "☆"
                     text: qsTr("Bookmarks")
@@ -180,6 +183,7 @@ Item {
         }
     }
     KyoButton {
+        reducedMotion: shell.look.reduced_motion
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: 20

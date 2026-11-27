@@ -140,6 +140,9 @@ Item {
     function publishViewport() {
         backend.viewport(page.x, page.y, page.width, page.height, !newTab && panel === "", look.radius);
     }
+    Connections {
+        target: backend
+    }
     onPanelChanged: publishViewport()
     onNewTabChanged: publishViewport()
     onWidthChanged: publishViewport()
@@ -324,6 +327,7 @@ Item {
             Layout.minimumWidth: 136
             Layout.maximumWidth: 136
             KyoButton {
+                reducedMotion: appShell.look.reduced_motion
                 symbol: "◧"
                 text: qsTr("Toggle sidebar")
                 dark: appShell.dark
@@ -333,6 +337,7 @@ Item {
                 })
             }
             KyoButton {
+                reducedMotion: appShell.look.reduced_motion
                 symbol: "‹"
                 Layout.rightMargin: 1
                 text: qsTr("Back")
@@ -341,6 +346,7 @@ Item {
                 onClicked: nativeAction("back")
             }
             KyoButton {
+                reducedMotion: appShell.look.reduced_motion
                 symbol: "›"
                 text: qsTr("Forward")
                 enabled: backend.canGoForward
@@ -348,6 +354,7 @@ Item {
                 onClicked: nativeAction("forward")
             }
             KyoButton {
+                reducedMotion: appShell.look.reduced_motion
                 symbol: activeTab && activeTab.loading ? "×" : "↻"
                 text: activeTab && activeTab.loading ? qsTr("Stop") : qsTr("Reload")
                 dark: appShell.dark
@@ -390,6 +397,7 @@ Item {
                     }
                 }
                 KyoButton {
+                    reducedMotion: appShell.look.reduced_motion
                     id: bookmarkInAddress
                     objectName: "bookmarkAddressButton"
                     property var bookmark: (appShell.browserState.bookmarks || []).find(item => item.url === appShell.activeUrl)
@@ -403,6 +411,7 @@ Item {
                     onClicked: appShell.send(bookmark ? {type: "remove_bookmark", id: bookmark.id} : {type: "bookmark"})
                 }
                 KyoButton {
+                    reducedMotion: appShell.look.reduced_motion
                     id: menuInAddress
                     objectName: "browserMenuButton"
                     visible: addressButton.controlsShown
@@ -445,6 +454,7 @@ Item {
             Keys.onSpacePressed: appShell.openCommand()
         }
         KyoButton {
+            reducedMotion: appShell.look.reduced_motion
             symbol: "▥"
             text: qsTr("Exit split view")
             dark: appShell.dark
@@ -477,6 +487,7 @@ Item {
                 }
             }
             KyoButton {
+                reducedMotion: appShell.look.reduced_motion
                 symbol: "+"
                 text: qsTr("New tab")
                 dark: appShell.dark
@@ -539,6 +550,15 @@ Item {
             }
             Loader {
                 id: panelLoader
+                onLoaded: panelFade.restart()
+                NumberAnimation {
+                    id: panelFade
+                    target: panelLoader
+                    property: "opacity"
+                    from: 0
+                    to: 1
+                    duration: appShell.look.reduced_motion ? 0 : 100
+                }
                 anchors.centerIn: parent
                 width: appShell.panel === "appearance" ? Math.min(760, appShell.width - 30) : Math.min(640, appShell.width - 36)
                 height: appShell.panel === "appearance" ? Math.min(680, appShell.height - 36) : appShell.panel === "command" ? Math.min(480, 116 + (backend.suggestions.length * 49)) : appShell.panel === "name" ? 200 : Math.min(620, appShell.height - 40)
@@ -646,6 +666,7 @@ Item {
             font.pixelSize: 12
         }
         KyoButton {
+            reducedMotion: appShell.look.reduced_motion
             id: dismiss
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
@@ -656,6 +677,7 @@ Item {
         }
     }
     KyoMenu {
+        reducedMotion: appShell.look.reduced_motion
         id: browserMenu
         objectName: "browserMenu"
         parent: appShell

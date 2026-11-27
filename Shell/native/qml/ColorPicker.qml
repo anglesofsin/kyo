@@ -47,6 +47,7 @@ Popup {
                 Layout.fillWidth: true
             }
             KyoButton {
+                reducedMotion: shell.look.reduced_motion
                 symbol: "×"
                 text: qsTr("Close color picker")
                 dark: picker.dark
@@ -176,6 +177,7 @@ Popup {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
             KyoButton {
+                reducedMotion: shell.look.reduced_motion
                 text: qsTr("Cancel")
                 dark: picker.dark
                 implicitWidth: 74

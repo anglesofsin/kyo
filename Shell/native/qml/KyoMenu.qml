@@ -6,6 +6,7 @@ Menu {
     id: menu
     popupType: backend.nativeContent ? Popup.Window : Popup.Item
     property bool dark: false
+    property bool reducedMotion: false
     topPadding: 5
     bottomPadding: 5
     leftPadding: 5
@@ -29,7 +30,7 @@ Menu {
             property: "opacity"
             from: 0
             to: 1
-            duration: 100
+            duration: menu.reducedMotion ? 0 : 100
         }
     }
     exit: Transition {
@@ -37,7 +38,7 @@ Menu {
             property: "opacity"
             from: 1
             to: 0
-            duration: 80
+            duration: menu.reducedMotion ? 0 : 80
         }
     }
 }

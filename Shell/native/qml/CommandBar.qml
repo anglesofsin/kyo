@@ -86,16 +86,12 @@ Rectangle {
                 Keys.onEscapePressed: shell.panel = ""
             }
             KyoButton {
+                reducedMotion: shell.look.reduced_motion
+                objectName: "commandGo"
                 text: qsTr("Go")
                 dark: shell.dark
                 size: 34
-                onClicked: {
-                    shell.send({
-                        type: "navigate",
-                        input: field.text
-                    });
-                    shell.panel = "";
-                }
+                onClicked: bar.choose()
             }
         }
         Rectangle {

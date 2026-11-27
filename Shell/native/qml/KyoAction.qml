@@ -6,6 +6,8 @@ Button {
     id: action
     focusPolicy: Qt.TabFocus
     property bool dark: false
+    property bool reducedMotion: false
+    hoverEnabled: true
     property bool destructive: false
     implicitHeight: 32
     implicitWidth: Math.max(80, label.implicitWidth + 24)
@@ -26,6 +28,7 @@ Button {
     background: Rectangle {
         radius: 7
         color: action.down ? (action.dark ? "#514a58" : "#d9d5de") : action.hovered ? (action.dark ? "#443e4b" : "#e4e0e9") : action.dark ? "#37323d" : "#eeebf1"
+        Behavior on color { ColorAnimation { duration: action.reducedMotion ? 0 : 100 } }
         border.width: 1
         border.color: action.visualFocus ? "#8097b8" : action.dark ? "#20ffffff" : "#16000000"
     }

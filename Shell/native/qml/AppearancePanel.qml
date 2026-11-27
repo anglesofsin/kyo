@@ -76,6 +76,7 @@ Rectangle {
                 Layout.fillWidth: true
             }
             KyoButton {
+                reducedMotion: shell.look.reduced_motion
                 symbol: "×"
                 text: qsTr("Close customization")
                 dark: shell.dark
@@ -438,16 +439,19 @@ Rectangle {
                     Layout.fillWidth: true
                     spacing: 8
                     KyoAction {
+                        reducedMotion: shell.look.reduced_motion
                         text: qsTr("Import appearance…")
                         dark: shell.dark
                         onClicked: shell.nativeAction("import_theme")
                     }
                     KyoAction {
+                        reducedMotion: shell.look.reduced_motion
                         text: qsTr("Export appearance…")
                         dark: shell.dark
                         onClicked: shell.nativeAction("export_theme")
                     }
                     KyoAction {
+                        reducedMotion: shell.look.reduced_motion
                         text: qsTr("Reset this space")
                         dark: shell.dark
                         onClicked: shell.send({type: "reset_appearance"})

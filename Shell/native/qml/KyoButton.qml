@@ -6,6 +6,7 @@ Button {
     id: control
     property string symbol: ""
     property bool dark: false
+    property bool reducedMotion: false
     property bool selected: false
     property bool hintEnabled: ["▥", "♪", "home", "briefcase", "book", "coffee", "globe", "circle"].includes(symbol)
     property color ink: dark ? "#e4e1e4" : "#484448"
@@ -66,7 +67,7 @@ Button {
     background: Rectangle {
         radius: control.size <= 24 ? 5 : 7
         color: control.down ? (control.dark ? "#30ffffff" : "#18000000") : control.selected || control.hovered ? (control.dark ? "#18ffffff" : "#0d000000") : "transparent"
-        Behavior on color { ColorAnimation { duration: 90 } }
+        Behavior on color { ColorAnimation { duration: control.reducedMotion ? 0 : 90 } }
         border.width: control.visualFocus ? 1 : 0
         border.color: control.dark ? "#b4a8bd" : "#8b7d93"
     }

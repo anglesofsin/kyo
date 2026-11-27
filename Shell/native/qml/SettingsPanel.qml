@@ -147,6 +147,7 @@ Rectangle {
                         Layout.fillWidth: true
                     }
                     KyoButton {
+                        reducedMotion: shell.look.reduced_motion
                         symbol: "×"
                         text: qsTr("Close settings")
                         dark: shell.dark
@@ -255,6 +256,7 @@ Rectangle {
                             Repeater {
                                 model: ["home", "briefcase", "book", "coffee", "globe", "circle"]
                                 delegate: KyoButton {
+     reducedMotion: shell.look.reduced_motion
                                     required property string modelData
                                     objectName: "spaceIcon-" + modelData
                                     symbol: modelData
@@ -339,6 +341,7 @@ Rectangle {
                             wrapMode: Text.WordWrap
                         }
                         KyoAction {
+                            reducedMotion: shell.look.reduced_motion
                             visible: settings.category === "Privacy"
                             Layout.preferredWidth: 190
                             text: qsTr("Site permissions & blocking…")
@@ -346,6 +349,7 @@ Rectangle {
                             onClicked: shell.nativeAction("engine_settings")
                         }
                         KyoAction {
+                            reducedMotion: shell.look.reduced_motion
                             visible: settings.category === "Privacy"
                             Layout.preferredWidth: 150
                             text: qsTr("New private window")

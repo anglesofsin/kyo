@@ -91,6 +91,7 @@ Item {
             Layout.fillWidth: true
         }
         KyoButton {
+            reducedMotion: shell.look.reduced_motion
             symbol: row.tab.muted ? "♪" : "×"
             text: row.tab.muted ? qsTr("Unmute tab") : qsTr("Close tab")
             dark: shell.dark
@@ -103,6 +104,7 @@ Item {
         }
     }
     KyoMenu {
+        reducedMotion: shell.look.reduced_motion
         id: menu
         dark: shell.dark
         KyoMenuItem {
@@ -145,6 +147,7 @@ Item {
         }
         KyoMenuSeparator {}
         KyoMenu {
+            reducedMotion: shell.look.reduced_motion
             dark: shell.dark
             title: qsTr("Move to space")
             Repeater {
@@ -161,6 +164,7 @@ Item {
             }
         }
         KyoMenu {
+            reducedMotion: shell.look.reduced_motion
             dark: shell.dark
             title: qsTr("Move to folder")
             KyoMenuItem {

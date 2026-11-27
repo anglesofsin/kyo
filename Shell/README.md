@@ -91,12 +91,28 @@ The baseline graphical smoke run passed before the latest upstream merge. Re-run
 ## Keeping the runtime current
 
 `origin` is the Kyo fork; `upstream` is `https://github.com/LadybirdBrowser/ladybird.git`.
-The design branch keeps its own commits and merges upstream history. Commit local work before integrating either remote; review conflicts around executable names, resources, Qt integration and packaging. Do not replace the fork with an upstream reset.
+Development stays on `master`, the fork’s default branch, and merges upstream history. Commit local work before integrating either remote; review conflicts around executable names, resources, Qt integration and packaging. Do not replace the fork with an upstream reset.
 
 During development, fetch both remotes at each stable checkpoint, merge new `origin/master` work and then `upstream/master`, rebuild affected targets and record the exact runtime revision. No unattended system schedule is installed.
 
-Runtime checkpoint: upstream `b91e472709597886d5f8683fdee086b7440e07f1`, merged in `2230b7034eb`. This update moved helper executables into `libexec` and renamed WebDriver to `ladybird-driver`; the browser executable remains `Kyo`.
+Runtime checkpoint: upstream `4dee9bc594480c575c751ee964bd7e8ce1263673`, merged in `39f7cad`. This update moved helper executables into `libexec` and renamed WebDriver to `ladybird-driver`; the browser executable remains `Kyo`.
 
-The development launcher uses CPU page painting and OpenGL Qt chrome by default. The window-screen observer now safely handles native window recreation; two isolated real-browser launches passed after fixing the dangling window reference. `KYO_SAFE_RENDERING=1 Shell/run-kyo` or `KYO_UI_GPU=0` selects software chrome. `KYO_ENABLE_GPU=1` enables the engine's Vulkan page painter on supported systems.
+The development launcher uses Vulkan page painting and OpenGL Qt chrome by default. The window-screen observer now safely handles native window recreation; two isolated real-browser launches passed after fixing the dangling window reference. `KYO_SAFE_RENDERING=1 Shell/run-kyo` or `KYO_UI_GPU=0` selects software chrome. `KYO_ENABLE_GPU=0` selects CPU page painting.
 
 After rebuilding vcpkg libraries in the Nix development environment, run `python3 Shell/tests/fix_nix_runtime.py Build/release` inside that environment. It adds the generated build-local runtime directories to the FFmpeg/libatomic requesters' RUNPATHs. Helper processes deliberately filter loader environment variables, so launcher environment changes alone cannot fix their library lookup. This modifies build artifacts only; portable packaging still needs its own bundled-library validation.
+
+## Browser interaction audit
+
+See [the Ardia flow comparison](docs/BROWSER_FLOW_AUDIT.md) for the source files,
+implemented differences, current evidence and remaining limits.
+
+With Xvfb, xdotool and ImageMagick available, run the real browser flows without
+using the desktop (the output directory must be new):
+
+```sh
+python3 Shell/tests/browser_flows.py --output output/kyo-browser-flows-new
+```
+
+This uses a disposable profile and software rendering for deterministic input and
+pixel checks. Use the separate OpenGL preview captures for shader/chrome coverage;
+this flow does not measure GPU video playback or certify every native dialog.
