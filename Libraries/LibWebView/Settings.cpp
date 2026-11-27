@@ -472,6 +472,8 @@ void Settings::load_from_json(JsonValue const& json_value)
 
     m_restore_previous_session = json.get_bool(RESTORE_PREVIOUS_SESSION_KEY).value_or(false);
 
+    m_download_directory = json.get_string("downloadDirectory"sv).value_or(String {});
+    m_ask_download_path = json.get_bool("askDownloadPath"sv).value_or(true);
     if (auto languages = json.get(LANGUAGES_KEY); languages.has_value())
         m_languages = parse_json_languages(*languages);
 
@@ -857,6 +859,8 @@ JsonValue Settings::serialize_json() const
     window_settings.set(WINDOW_MAXIMIZED_KEY, m_window_settings.maximized);
     settings.set(WINDOW_SETTINGS_KEY, move(window_settings));
 
+    settings.set("downloadDirectory"sv, m_download_directory);
+    settings.set("askDownloadPath"sv, m_ask_download_path);
     JsonArray languages;
     languages.ensure_capacity(m_languages.size());
     for (auto const& language : m_languages)
@@ -1801,4 +1805,13 @@ SettingsObserver::~SettingsObserver()
         m_settings->remove_observer({}, *this);
 }
 
+}
+
+namespace WebView {
+void Settings::set_download_preferences(String directory, bool ask)
+{
+    m_download_directory = move(directory);
+    m_ask_download_path = ask;
+    persist_settings();
+}
 }

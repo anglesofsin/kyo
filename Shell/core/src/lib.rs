@@ -7,7 +7,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use url::Url;
 
+pub mod backup;
 mod calculator;
+pub mod shortcuts;
 pub type Id = u64;
 const NEW_TAB: &str = "about:newtab";
 const MAX_TABS: usize = 4096;
@@ -118,6 +120,13 @@ pub struct Visit {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
+    pub ui_language: String,
+    pub preferred_languages: Vec<String>,
+    pub ui_scale: u16,
+    pub high_contrast: bool,
+    pub site_shortcut_priority: std::collections::BTreeMap<String, String>,
+    pub shortcut_priority: std::collections::BTreeMap<String, String>,
+    pub custom_bindings: std::collections::BTreeMap<String, Vec<String>>,
     pub search: String,
     pub restore_session: bool,
     pub sleep_minutes: u32,
@@ -128,9 +137,56 @@ pub struct Preferences {
     pub after_closing_tab: String,
     pub pinned_reopen_at_home: bool,
 }
+impl Preferences {
+    pub fn validate_accessibility(&self) -> Result<(), String> {
+        if self.site_shortcut_priority.len() > 2048 {
+            return Err("Too many shortcut site rules".into());
+        }
+        for (key, policy) in &self.site_shortcut_priority {
+            let (origin, action) = key.rsplit_once('|').ok_or("Invalid shortcut site rule")?;
+            let url = Url::parse(origin).map_err(|_| "Invalid shortcut site origin")?;
+            if !["http", "https"].contains(&url.scheme())
+                || url.host_str().is_none()
+                || !shortcuts::DEFAULTS.iter().any(|x| x.0 == action)
+                || !["browser", "site"].contains(&policy.as_str())
+            {
+                return Err("Invalid shortcut site rule".into());
+            }
+        }
+        for (action, policy) in &self.shortcut_priority {
+            if !shortcuts::DEFAULTS.iter().any(|x| x.0 == action)
+                || !["browser", "site", "ask"].contains(&policy.as_str())
+                || (["new_tab", "close_tab", "private_window", "new_window", "settings"].contains(&action.as_str())
+                    && policy != "browser")
+            {
+                return Err("Invalid shortcut priority".into());
+            }
+        }
+
+        if !["system", "pt-BR", "en"].contains(&self.ui_language.as_str())
+            || !(75..=200).contains(&self.ui_scale)
+            || self.preferred_languages.is_empty()
+            || self.preferred_languages.len() > 16
+            || self
+                .preferred_languages
+                .iter()
+                .any(|s| s.is_empty() || s.len() > 35 || !s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+        {
+            return Err("Invalid language or accessibility preference".into());
+        }
+        Ok(())
+    }
+}
 impl Default for Preferences {
     fn default() -> Self {
         Self {
+            ui_language: "system".into(),
+            preferred_languages: vec!["en-US".into(), "en".into()],
+            ui_scale: 100,
+            high_contrast: false,
+            site_shortcut_priority: Default::default(),
+            shortcut_priority: Default::default(),
+            custom_bindings: Default::default(),
             search: "duckduckgo".into(),
             restore_session: true,
             sleep_minutes: 30,
@@ -332,6 +388,24 @@ pub enum Command {
     Native {
         action: String,
     },
+    ActivateShortcut {
+        action: String,
+    },
+    ShortcutCatalog,
+    SetShortcut {
+        action: String,
+        bindings: Vec<String>,
+        #[serde(default)]
+        replace: bool,
+    },
+    ResetShortcut {
+        action: String,
+    },
+    ResetShortcuts,
+    ExportBackup,
+    ImportBackup {
+        json: String,
+    },
     ToggleSidebar,
     CopyValue {
         text: String,
@@ -340,6 +414,7 @@ pub enum Command {
 #[derive(Debug, Serialize)]
 pub struct Response {
     pub state: State,
+    pub shortcut_catalog: Vec<Value>,
     pub effects: Vec<Value>,
     pub suggestions: Vec<Value>,
     pub query: bool,
@@ -410,6 +485,10 @@ pub fn resolve(input: &str, search: &str) -> Result<String, String> {
     if input.split_whitespace().count() == 1 && input.contains(':') {
         return Err("Unsupported address scheme".into());
     }
+    if valid_search_template(search) {
+        let encoded: String = url::form_urlencoded::byte_serialize(input.as_bytes()).collect();
+        return Ok(search.replace("{}", &encoded));
+    }
     let mut url = Url::parse(match search {
         "google" => "https://www.google.com/search",
         "brave" => "https://search.brave.com/search",
@@ -418,6 +497,17 @@ pub fn resolve(input: &str, search: &str) -> Result<String, String> {
     .map_err(|e| e.to_string())?;
     url.query_pairs_mut().append_pair("q", input);
     Ok(url.into())
+}
+pub fn valid_search_template(template: &str) -> bool {
+    if template.len() > 4096 || !template.contains("{}") {
+        return false;
+    }
+    Url::parse(template).is_ok_and(|u| {
+        ["http", "https"].contains(&u.scheme())
+            && u.host_str().is_some()
+            && u.username().is_empty()
+            && u.password().is_none()
+    })
 }
 /// Remove known marketing parameters only when explicitly copying a link.
 pub fn clean_link(input: &str) -> String {
@@ -586,6 +676,7 @@ impl State {
             *self = candidate;
         }
         Response {
+            shortcut_catalog: shortcuts::catalog(&self.preferences.custom_bindings),
             state: self.clone(),
             effects: if result.is_ok() { effects } else { vec![] },
             suggestions,
@@ -853,13 +944,16 @@ impl State {
             }
             Command::Preferences { preferences } => {
                 if !["vertical", "horizontal"].contains(&preferences.tab_layout.as_str())
-                    || !["duckduckgo", "google", "brave"].contains(&preferences.search.as_str())
+                    || (!["duckduckgo", "google", "brave"].contains(&preferences.search.as_str())
+                        && !valid_search_template(&preferences.search))
                     || !["top", "bottom", "next"].contains(&preferences.new_tab_position.as_str())
                     || !["recent", "above", "below"].contains(&preferences.after_closing_tab.as_str())
                     || preferences.sleep_minutes > 1440
                 {
                     return Err("Invalid preference".into());
                 }
+                preferences.validate_accessibility()?;
+                shortcuts::validate_all(&preferences.custom_bindings)?;
                 self.preferences = preferences;
                 effects.push(json!({"type":"preferences", "sleep_minutes":self.preferences.sleep_minutes}));
             }
@@ -1052,12 +1146,103 @@ impl State {
                 }
                 effects.push(json!({"type":"copy_text", "value":text}));
             }
+            Command::ExportBackup => effects.push(json!({"type":"backup_export", "json":crate::backup::export(self)?})),
+            Command::ImportBackup { json } => {
+                crate::backup::restore(self, &json)?;
+                effects.push(json!({"type":"preferences", "sleep_minutes":self.preferences.sleep_minutes}));
+                effects.push(json!({"type":"activate", "id":self.active_tab}));
+            }
+            Command::ActivateShortcut { action } => {
+                let id = self.active_tab;
+                let command = match action.as_str() {
+                    "duplicate" => Command::Duplicate { id },
+                    "pin" => Command::Pin { id },
+                    "mute" => Command::Mute { id },
+                    "close_others" => Command::CloseOthers { id, right_only: false },
+                    "close_right" => Command::CloseOthers { id, right_only: true },
+                    "unsplit" => Command::Unsplit,
+                    _ if action == "next_tab" || action == "previous_tab" || action.starts_with("tab_") => {
+                        let tabs: Vec<_> = self
+                            .tabs
+                            .iter()
+                            .filter(|t| t.space == self.active_space)
+                            .map(|t| t.id)
+                            .collect();
+                        let at = tabs.iter().position(|v| *v == id).ok_or("No active tab")?;
+                        let index = if action == "next_tab" {
+                            (at + 1) % tabs.len()
+                        } else if action == "previous_tab" {
+                            (at + tabs.len() - 1) % tabs.len()
+                        } else {
+                            let n: usize = action[4..].parse().map_err(|_| "Invalid tab index")?;
+                            if n == 9 {
+                                tabs.len() - 1
+                            } else if (1..=8).contains(&n) && n <= tabs.len() {
+                                n - 1
+                            } else {
+                                return Err("Tab does not exist".into());
+                            }
+                        };
+                        Command::SelectTab { id: tabs[index] }
+                    }
+                    _ => return Err("Unknown model shortcut".into()),
+                };
+                self.apply(command, now, effects, suggestions)?;
+            }
+            Command::ShortcutCatalog => effects.push(
+                json!({"type":"shortcut_catalog", "actions":shortcuts::catalog(&self.preferences.custom_bindings)}),
+            ),
+            Command::SetShortcut {
+                action,
+                bindings,
+                replace,
+            } => {
+                if replace {
+                    for (other, _, key) in shortcuts::DEFAULTS {
+                        if *other == action {
+                            continue;
+                        }
+                        let previous = self
+                            .preferences
+                            .custom_bindings
+                            .get(*other)
+                            .cloned()
+                            .unwrap_or_else(|| shortcuts::defaults(other, key));
+                        let filtered: Vec<_> = previous.iter().filter(|k| !bindings.contains(k)).cloned().collect();
+                        if filtered != previous {
+                            self.preferences.custom_bindings.insert(other.to_string(), filtered);
+                        }
+                    }
+                }
+                shortcuts::validate(&action, &bindings, &self.preferences.custom_bindings)?;
+                self.preferences.custom_bindings.insert(action, bindings);
+            }
+            Command::ResetShortcut { action } => {
+                if !shortcuts::DEFAULTS.iter().any(|v| v.0 == action) {
+                    return Err("Unknown shortcut action".into());
+                }
+                self.preferences.custom_bindings.remove(&action);
+                self.preferences.shortcut_priority.remove(&action);
+                self.preferences
+                    .site_shortcut_priority
+                    .retain(|k, _| !k.ends_with(&format!("|{action}")));
+                shortcuts::validate_all(&self.preferences.custom_bindings)?;
+            }
+            Command::ResetShortcuts => {
+                self.preferences.custom_bindings.clear();
+                self.preferences.shortcut_priority.clear();
+                self.preferences.site_shortcut_priority.clear();
+            }
             Command::ToggleSidebar => self.preferences.sidebar_visible = !self.preferences.sidebar_visible,
             Command::Native { action } => {
                 if ![
                     "back",
                     "forward",
                     "reload",
+                    "force_reload",
+                    "find_next",
+                    "find_previous",
+                    "open_file",
                     "stop",
                     "find",
                     "downloads",
@@ -1077,6 +1262,8 @@ impl State {
                     "maximize",
                     "close_window",
                     "site_settings",
+                    "import_backup",
+                    "export_backup",
                     "import_theme",
                     "export_theme",
                     "import_bookmarks",
@@ -1117,6 +1304,8 @@ impl State {
     }
     /// Validate persisted state before exposing it to the shell or native engine.
     pub fn validate(&self) -> Result<(), String> {
+        shortcuts::validate_all(&self.preferences.custom_bindings)?;
+        self.preferences.validate_accessibility()?;
         if self.next_id >= (1u64 << 53)
             || self.version != 1
             || self.spaces.is_empty()
@@ -1131,7 +1320,8 @@ impl State {
             return Err("Invalid session dimensions or version".into());
         }
         if !["vertical", "horizontal"].contains(&self.preferences.tab_layout.as_str())
-            || !["duckduckgo", "brave", "google"].contains(&self.preferences.search.as_str())
+            || (!["duckduckgo", "brave", "google"].contains(&self.preferences.search.as_str())
+                && !valid_search_template(&self.preferences.search))
             || !["top", "bottom", "next"].contains(&self.preferences.new_tab_position.as_str())
             || !["recent", "above", "below"].contains(&self.preferences.after_closing_tab.as_str())
             || self.preferences.sleep_minutes > 1440
@@ -1222,6 +1412,84 @@ mod tests {
             resolve("example.com/path", "duckduckgo").unwrap(),
             "https://example.com/path"
         );
+    }
+    #[test]
+    fn shortcut_reassignment_is_transactional_and_resettable() {
+        let mut state = State::default();
+        let command = |replace| Command::SetShortcut {
+            action: "new_tab".into(),
+            bindings: vec!["Ctrl+W".into()],
+            replace,
+        };
+        assert!(state.dispatch(command(false), 1).error.is_some());
+        assert!(state.preferences.custom_bindings.is_empty());
+        assert!(state.dispatch(command(true), 2).error.is_none());
+        assert!(state.preferences.custom_bindings["close_tab"].is_empty());
+        assert_eq!(state.preferences.custom_bindings["new_tab"], vec!["Ctrl+W"]);
+        assert!(state.dispatch(Command::ResetShortcuts, 3).error.is_none());
+        assert!(state.preferences.custom_bindings.is_empty());
+    }
+    #[test]
+    fn model_shortcuts_select_the_requested_tab_and_duplicate() {
+        let mut state = State::default();
+        state.dispatch(
+            Command::Navigate {
+                input: "https://example.com".into(),
+            },
+            1,
+        );
+        state.dispatch(
+            Command::ActivateShortcut {
+                action: "duplicate".into(),
+            },
+            2,
+        );
+        assert_eq!(state.tabs.len(), 2);
+        assert!(
+            state
+                .dispatch(Command::ActivateShortcut { action: "tab_1".into() }, 3)
+                .error
+                .is_none()
+        );
+        assert_eq!(state.active_tab, state.tabs[0].id);
+        assert!(
+            state
+                .dispatch(Command::ActivateShortcut { action: "tab_8".into() }, 4)
+                .error
+                .is_some()
+        );
+    }
+    #[test]
+    fn reserved_shortcut_priorities_and_invalid_site_rules_are_rejected() {
+        let mut state = State::default();
+        let mut prefs = state.preferences.clone();
+        prefs.shortcut_priority.insert("close_tab".into(), "site".into());
+        assert!(
+            state
+                .dispatch(Command::Preferences { preferences: prefs }, 1)
+                .error
+                .is_some()
+        );
+        let mut prefs = state.preferences.clone();
+        prefs
+            .site_shortcut_priority
+            .insert("file:///tmp|find".into(), "site".into());
+        assert!(
+            state
+                .dispatch(Command::Preferences { preferences: prefs }, 2)
+                .error
+                .is_some()
+        );
+    }
+    #[test]
+    fn custom_search_templates_are_validated_and_encoded() {
+        assert_eq!(
+            resolve("a & b", "https://example.com/?q={}").unwrap(),
+            "https://example.com/?q=a+%26+b"
+        );
+        assert!(!valid_search_template("javascript:{}"));
+        assert!(!valid_search_template("https://user:pass@example.com/?q={}"));
+        assert!(!valid_search_template("https://example.com/?q=none"));
     }
     #[test]
     fn resolve_encodes_search() {

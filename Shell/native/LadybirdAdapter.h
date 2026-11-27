@@ -50,6 +50,7 @@ private:
     };
     QList<SplitView> m_splitViews;
     QSplitter* m_splitter { nullptr };
+    QString m_pendingBackupImport;
     bool m_applying { false };
     bool m_initialized { false };
     bool m_viewportVisible { false };

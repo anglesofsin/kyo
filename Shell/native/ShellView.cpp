@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include "ShellView.h"
 #include "ShellBackend.h"
+#include "VaultBridge.h"
 #include <QCoreApplication>
 #include <QFontDatabase>
 #include <QFont>
@@ -97,6 +98,7 @@ ShellView::ShellView(QString const& binary, QString const& session, bool private
     m_quick->engine()->addImportPath(QCoreApplication::applicationDirPath() + "/../Resources/qml");
     m_quick->rootContext()->setContextProperty("kyoFontFamily", chromeFont.family());
     m_quick->rootContext()->setContextProperty("backend", m_backend);
+    m_quick->rootContext()->setContextProperty("vaultService", new VaultBridge(binary, session, privateMode, this));
     connect(m_quick, &QQuickWidget::statusChanged, this, [this](QQuickWidget::Status status) {
         if (status != QQuickWidget::Error)
             return;

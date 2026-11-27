@@ -12,6 +12,8 @@ if(DEFINED ENV{KYO_NIX_RUNTIME_LIBRARY_PATH})
         CONTENT "$ENV{KYO_NIX_RUNTIME_LIBRARY_PATH}\n")
 endif()
 set(CMAKE_CXX_STANDARD 20)
+# This shell has no C++ modules; avoid unnecessary Ninja dependency scanning.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(CMAKE_AUTOMOC ON)
 find_package(Qt6 6.10 REQUIRED GLOBAL COMPONENTS Core Gui Widgets Quick QuickWidgets QuickControls2 Svg)
 find_program(CARGO_EXECUTABLE cargo REQUIRED)
@@ -33,5 +35,16 @@ add_custom_command(OUTPUT "${KYO_CORE_BINARY}"
 add_custom_target(kyo-core-build DEPENDS "${KYO_CORE_BINARY}")
 if (NOT KYO_STANDALONE)
     set(KYO_CORE_BINARY "${KYO_CORE_BINARY}" PARENT_SCOPE)
+endif()
+set(KYO_VAULT_BINARY "${CMAKE_CURRENT_BINARY_DIR}/cargo/${KYO_CARGO_PROFILE_DIR}/kyo-vault${CMAKE_EXECUTABLE_SUFFIX}")
+file(GLOB_RECURSE KYO_VAULT_SOURCES CONFIGURE_DEPENDS "vault/src/*.rs")
+add_custom_command(OUTPUT "${KYO_VAULT_BINARY}"
+    COMMAND ${CMAKE_COMMAND} -E env "RUSTC=${RUSTC_EXECUTABLE}" "CARGO_TARGET_DIR=${CMAKE_CURRENT_BINARY_DIR}/cargo" "${CARGO_EXECUTABLE}" build ${KYO_CARGO_PROFILE_ARGS} --locked --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/vault/Cargo.toml"
+    DEPENDS ${KYO_VAULT_SOURCES} vault/Cargo.toml vault/Cargo.lock
+    VERBATIM)
+add_custom_target(kyo-vault-build DEPENDS "${KYO_VAULT_BINARY}")
+add_dependencies(kyo-core-build kyo-vault-build)
+if(NOT KYO_STANDALONE)
+    install(PROGRAMS "${KYO_VAULT_BINARY}" DESTINATION "${CMAKE_INSTALL_LIBEXECDIR}" COMPONENT ladybird_Runtime)
 endif()
 add_subdirectory(native)

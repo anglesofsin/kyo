@@ -9,6 +9,8 @@
 class ShellBackend final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap state READ state NOTIFY stateChanged)
+    Q_PROPERTY(QVariantList shortcutCatalog READ shortcutCatalog NOTIFY stateChanged)
+    Q_PROPERTY(bool shortcutRecording MEMBER m_shortcutRecording NOTIFY shortcutRecordingChanged)
     Q_PROPERTY(QVariantMap icons READ icons NOTIFY iconsChanged)
     Q_PROPERTY(QVariantList suggestions READ suggestions NOTIFY suggestionsChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
@@ -16,10 +18,13 @@ class ShellBackend final : public QObject {
     Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
     Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY navigationChanged)
     Q_PROPERTY(bool canGoForward READ canGoForward NOTIFY navigationChanged)
+    Q_PROPERTY(QVariantMap engineState READ engineState NOTIFY engineStateChanged)
     Q_PROPERTY(bool privateMode READ privateMode CONSTANT)
 public:
     explicit ShellBackend(QString binary, QString session, bool privateMode, QObject* parent = nullptr);
     ~ShellBackend() override;
+    QVariantList shortcutCatalog() const { return m_shortcutCatalog; }
+    bool shortcutRecording() const { return m_shortcutRecording; }
     QVariantMap state() const { return m_state; }
     QVariantMap icons() const { return m_icons; }
     void iconUpdated(qulonglong id, bool present);
@@ -36,6 +41,9 @@ public:
         m_canGoForward = forward;
         emit navigationChanged();
     }
+    QVariantMap engineState() const { return m_engineState; }
+    void setEngineState(QVariantMap const& value) { m_engineState = value; emit engineStateChanged(); }
+    Q_INVOKABLE void engineSettings(QVariantMap const& request) { emit engineRequest(request); }
     bool privateMode() const { return m_private; }
     Q_INVOKABLE void viewport(int x, int y, int width, int height, bool visible, int radius = 10) { emit viewportChanged(x, y, width, height, visible, qBound(0, radius, 24)); }
     Q_INVOKABLE void command(QVariantMap const& command);
@@ -44,6 +52,9 @@ public:
     Q_INVOKABLE void resizeWindow(int edges) { emit resizeWindowRequested(edges); }
     void fail(QString const& message);
 signals:
+    void shortcutRecordingChanged();
+    void engineStateChanged();
+    void engineRequest(QVariantMap const& request);
     void moveWindowRequested();
     void resizeWindowRequested(int edges);
     void viewportChanged(int x, int y, int width, int height, bool visible, int radius);
@@ -57,9 +68,12 @@ signals:
     void effect(QVariantMap const& effect);
 
 private:
+    QVariantList m_shortcutCatalog;
+    bool m_shortcutRecording { false };
     QProcess m_worker;
     QByteArray m_buffer;
     QVariantMap m_state;
+    QVariantMap m_engineState;
     QVariantMap m_icons;
     qulonglong m_iconRevision { 0 };
     QVariantList m_suggestions;

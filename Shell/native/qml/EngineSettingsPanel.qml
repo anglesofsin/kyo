@@ -1,0 +1,45 @@
+import QtQuick
+import "SettingsLocale.js" as SettingsLocale
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+ColumnLayout {
+    id: panel
+    required property var shell
+    function tr(value) { let language=shell.browserState.preferences.ui_language || "system"; return SettingsLocale.text(value, language === "system" ? Qt.locale().name : language); }
+    required property string category
+    readonly property var state:backend.engineState
+    function change(action,value) { backend.engineSettings({action:action,value:value}); }
+    Component.onCompleted:backend.engineSettings({action:"refresh"})
+    Label { textFormat:Text.PlainText; visible:!panel.state.available; text:panel.tr("Available in the complete browser."); color:shell.muted }
+    Label { textFormat:Text.PlainText; text:panel.state.error || ""; visible:!!text; color:shell.ink; wrapMode:Text.Wrap; Layout.fillWidth:true }
+    ColumnLayout { visible:!!panel.state.available; Layout.fillWidth:true
+        CheckBox { visible:panel.category==="privacy"; text:panel.tr("Global Privacy Control"); checked:!!panel.state.gpc; onClicked:panel.change("gpc",checked) }
+        CheckBox { visible:panel.category==="privacy"; text:panel.tr("Block unwanted content"); checked:!!panel.state.contentBlocker; onClicked:panel.change("contentBlocker",checked) }
+        SettingsTextField { dark: shell.dark; id:languages; visible:panel.category==="languages"; text:(panel.state.languages||[]).join(", "); placeholderText:"pt-BR, en"; Layout.fillWidth:true }
+        SettingsAction { dark: shell.dark; visible:panel.category==="languages"; text:panel.tr("Apply page languages"); onClicked:panel.change("languages",languages.text) }
+        SettingsAction { dark: shell.dark; visible:panel.category==="downloads"; text:panel.tr("Choose download folder…"); onClicked:panel.change("downloadDirectory",null) }
+        Label { textFormat:Text.PlainText; visible:panel.category==="downloads"; text:panel.state.downloadDirectory||""; color:shell.ink; Layout.fillWidth:true; wrapMode:Text.Wrap }
+        CheckBox { visible:panel.category==="downloads"; text:panel.tr("Ask where to save files"); checked:!!panel.state.askDownloadPath; onClicked:panel.change("askDownloadPath",checked) }
+        ColumnLayout {
+            visible:panel.category === "search"; Layout.fillWidth:true
+            Repeater {
+                model: panel.state.engines || []
+                delegate: RowLayout {
+                    required property var modelData
+                    Label { textFormat:Text.PlainText; text:modelData.name; color:shell.ink; Layout.fillWidth:true }
+                    SettingsAction { dark: shell.dark; text:panel.tr("Use"); onClicked:backend.engineSettings({action:"selectEngine",name:modelData.name}) }
+                    SettingsAction { dark: shell.dark; text:panel.tr("Remove"); visible:!!modelData.custom; onClicked:backend.engineSettings({action:"removeEngine",name:modelData.name}) }
+                }
+            }
+            SettingsTextField { dark: shell.dark; id:engineName; placeholderText:panel.tr("Search engine name"); Layout.fillWidth:true }
+            SettingsTextField { dark: shell.dark; id:engineUrl; placeholderText:"https://example.com/search?q={}"; Layout.fillWidth:true }
+            SettingsAction { dark: shell.dark; text:panel.tr("Save custom engine"); onClicked:backend.engineSettings({action:"saveEngine",name:engineName.text,url:engineUrl.text}) }
+        }
+        RowLayout {
+            visible:panel.category === "navigation"
+            Label { textFormat:Text.PlainText; text:panel.tr("Default page zoom"); color:shell.ink }
+            SpinBox { from:25; to:500; stepSize:25; value:Math.round((panel.state.zoom || 1)*100); onValueModified:panel.change("zoom",value/100) }
+        }
+        Repeater { model:panel.category==="permissions" ? panel.state.permissions||[] : []; delegate:CheckBox { required property var modelData; text:panel.tr("Block ")+modelData.name; checked:modelData.blocked; onClicked:backend.engineSettings({action:"permission",name:modelData.name,value:checked}) } }
+    }
+}

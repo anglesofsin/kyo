@@ -222,6 +222,8 @@ private:
 // What the settings hold, which a Settings can start over from.
 struct WEBVIEW_API SettingsData {
     bool m_first_run_complete { false };
+    String m_download_directory;
+    bool m_ask_download_path { true };
 
     WindowSettings m_window_settings;
 
@@ -278,6 +280,9 @@ public:
 
     // Called with the settings as they are, whenever they have changed.
     Function<void(JsonValue const&)> on_persist;
+    String const& download_directory() const { return m_download_directory; }
+    bool ask_download_path() const { return m_ask_download_path; }
+    void set_download_preferences(String directory, bool ask);
 
     JsonValue serialize_json() const;
 

@@ -17,7 +17,7 @@ os.close(w);display=os.read(r,32).decode().strip();os.close(r)
 env={**os.environ,'DISPLAY':':'+display,'QT_QPA_PLATFORM':'xcb','KYO_UI_GPU':'0','KYO_ENABLE_GPU':'0','LIBGL_ALWAYS_SOFTWARE':'1','QSG_INFO':'1'}
 with tempfile.TemporaryDirectory(prefix='kyo-window-') as profile:
  with (out/'browser.log').open('wb') as log:
-  p=subprocess.Popen(['/home/pg/kyo/Shell/run-kyo','--profile-path='+profile],env=env,stdout=log,stderr=log,start_new_session=True)
+  p=subprocess.Popen([str(Path(__file__).resolve().parents[2] / 'Shell' / 'run-kyo'),'--profile-path='+profile],env=env,stdout=log,stderr=log,start_new_session=True)
  try:
   time.sleep(8)
   assert p.poll() is None,f'Browser exited before capture: {p.returncode}'

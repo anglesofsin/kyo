@@ -1,8 +1,13 @@
+#include "EngineSettingsBridge.h"
+#include <QKeySequence>
+#include <QMessageBox>
 // SPDX-License-Identifier: BSD-2-Clause
 #include "LadybirdAdapter.h"
 #include "ShellBackend.h"
 #include "ShellView.h"
+#include "VaultBridge.h"
 #include <AK/String.h>
+#include <AK/JsonValue.h>
 #include <LibURL/Parser.h>
 #include <LibURL/InternalURLs.h>
 #include <LibWebView/HistoryStore.h>
@@ -12,6 +17,8 @@
 #include <QApplication>
 #include <QBuffer>
 #include <QClipboard>
+#include <QCheckBox>
+#include <QUrl>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
@@ -109,6 +116,20 @@ KyoAdapter::KyoAdapter(BrowserWindow& window)
         }
     });
     connect(&m_shell->backend(), &ShellBackend::readyChanged, this, [this] { if(m_shell->backend().ready())initialize(); });
+    connectEngineSettings(m_shell->backend(), m_window);
+    if (auto* vault = m_shell->findChild<VaultBridge*>()) {
+        connect(vault, &VaultBridge::fillReady, this, [this](QVariantMap const& value) {
+            auto active = m_shell->backend().state().value("active_tab").toULongLong();
+            auto* current = tab(active);
+            if (!current) return;
+            auto data = QJsonDocument(QJsonObject::fromVariantMap(value)).toJson(QJsonDocument::Compact);
+            auto parsed = JsonValue::from_string(StringView(data.constData(), data.size()));
+            if (parsed.is_error()) return;
+            HubConnection::the().async_view_fill_form(current->view().view_id(), parsed.release_value());
+            data.fill('\0');
+        });
+    }
+
     auto* old = window.takeCentralWidget();
     window.setCentralWidget(m_shell);
     old->setParent(&window);
@@ -147,12 +168,89 @@ bool KyoAdapter::eventFilter(QObject* object, QEvent* event)
         return QObject::eventFilter(object, event);
     auto* key = static_cast<QKeyEvent*>(event);
     auto modifiers = key->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier | Qt::MetaModifier);
-    bool control = modifiers == Qt::ControlModifier;
-    bool shifted = modifiers == (Qt::ControlModifier | Qt::ShiftModifier);
-    int code = key->key();
-    bool handles = (control && (code == Qt::Key_L || code == Qt::Key_K || code == Qt::Key_T || code == Qt::Key_W || code == Qt::Key_D || code == Qt::Key_Comma || code == Qt::Key_H || code == Qt::Key_J || code == Qt::Key_F)) || (shifted && (code == Qt::Key_T || code == Qt::Key_C || code == Qt::Key_S || code == Qt::Key_N || code == Qt::Key_O));
-    if (!handles)
+    if (m_shell->backend().shortcutRecording())
         return QObject::eventFilter(object, event);
+    if (key->modifiers().testFlag(Qt::GroupSwitchModifier))
+        return QObject::eventFilter(object, event);
+    QString combination = QKeySequence(key->key() | modifiers.toInt()).toString(QKeySequence::PortableText);
+    QString action;
+    for (auto const& item : m_shell->backend().shortcutCatalog()) {
+        auto record = item.toMap();
+        if (record.value("bindings").toStringList().contains(combination)) {
+            action = record.value("id").toString();
+            break;
+        }
+    }
+    if (action.isEmpty()) {
+        for (auto const& item : m_shell->backend().shortcutCatalog()) {
+            if (item.toMap().value("defaults").toStringList().contains(combination)) {
+                event->accept();
+                return true;
+            }
+        }
+        return QObject::eventFilter(object, event);
+    }
+    auto priority = m_shell->backend().state().value("preferences").toMap().value("shortcut_priority").toMap().value(action, "browser").toString();
+    auto* currentPage = tab(m_shell->backend().state().value("active_tab").toULongLong());
+    auto* focus = QApplication::focusWidget();
+    bool pageFocused = currentPage && focus && (focus == &currentPage->view() || currentPage->view().isAncestorOf(focus));
+    QString siteRule;
+    if (pageFocused) {
+        for (auto const& item : m_shell->backend().state().value("tabs").toList()) {
+            auto record = item.toMap();
+            if (record.value("id") == m_shell->backend().state().value("active_tab")) {
+                auto url = QUrl(record.value("url").toString());
+                if (url.scheme() == "http" || url.scheme() == "https") siteRule = url.adjusted(QUrl::RemovePath | QUrl::RemoveQuery | QUrl::RemoveFragment | QUrl::RemoveUserInfo).toString() + "|" + action;
+            }
+        }
+        auto saved = m_shell->backend().state().value("preferences").toMap().value("site_shortcut_priority").toMap();
+        if (!siteRule.isEmpty() && priority == "ask" && saved.contains(siteRule)) priority = saved.value(siteRule).toString();
+    }
+    if (pageFocused && priority != "browser") {
+        if (event->type() == QEvent::ShortcutOverride) { event->accept(); return true; }
+        if (priority == "ask") {
+            QMessageBox question(QMessageBox::Question, tr("Keyboard shortcut"), tr("Use this shortcut in the browser? Choose No to send it to the current page."), QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel, &m_window);
+            auto* remember = new QCheckBox(tr("Remember for this site"), &question);
+            remember->setEnabled(!siteRule.isEmpty());
+            question.setCheckBox(remember);
+            auto answer = question.exec();
+            if (answer == QMessageBox::Cancel) return true;
+            if (remember->isChecked() && !siteRule.isEmpty()) {
+                auto prefs = m_shell->backend().state().value("preferences").toMap();
+                auto rules = prefs.value("site_shortcut_priority").toMap();
+                rules.insert(siteRule, answer == QMessageBox::Yes ? "browser" : "site");
+                prefs.insert("site_shortcut_priority", rules);
+                m_shell->backend().command({{"type", "preferences"}, {"preferences", prefs}});
+            }
+            if (answer == QMessageBox::No) return QObject::eventFilter(object, event);
+        } else return QObject::eventFilter(object, event);
+    }
+    if (event->type() == QEvent::KeyPress && key->isAutoRepeat())
+        return true;
+    if (action == "next_tab" || action == "previous_tab" || (action.startsWith("tab_") && action.size() == 5) || QStringList{"duplicate","pin","mute","close_others","close_right","unsplit"}.contains(action)) {
+        if (event->type() == QEvent::KeyPress) m_shell->backend().command({{"type","activate_shortcut"},{"action",action}});
+        event->accept(); return true;
+    }
+    bool control = true;
+    bool shifted = false;
+    int code = 0;
+    if (action == "address") code = Qt::Key_L;
+    else if (action == "command") code = Qt::Key_K;
+    else if (action == "new_tab") code = Qt::Key_T;
+    else if (action == "close_tab") code = Qt::Key_W;
+    else if (action == "bookmark") code = Qt::Key_D;
+    else if (action == "settings") code = Qt::Key_Comma;
+    else if (action == "history") code = Qt::Key_H;
+    else if (action == "bookmarks") { control = false; shifted = true; code = Qt::Key_O; }
+    else if (action == "reopen") { control = false; shifted = true; code = Qt::Key_T; }
+    else if (action == "copy_url") { control = false; shifted = true; code = Qt::Key_C; }
+    else if (action == "tab_layout") { control = false; shifted = true; code = Qt::Key_S; }
+    else if (event->type() == QEvent::KeyPress) {
+        if (action == "sidebar") m_shell->backend().command({ { "type", "toggle_sidebar" } });
+        else m_shell->backend().command({ { "type", "native" }, { "action", action } });
+        event->accept();
+        return true;
+    }
     event->accept();
     if (event->type() == QEvent::ShortcutOverride)
         return true;
@@ -555,16 +653,50 @@ void KyoAdapter::execute(QVariantMap const& effect)
         auto settings = Application::settings().tab_settings();
         settings.discard_hidden_tabs_after_minutes = effect.value("sleep_minutes").toUInt();
         Application::settings().set_tab_settings(settings);
+    } else if (type == "backup_export") {
+        auto path = QFileDialog::getSaveFileName(&m_window, m_pendingBackupImport.isEmpty() ? tr("Export settings backup") : tr("Save recovery backup before restoring"), "kyo-settings.json", tr("Kyo backup (*.json)"));
+        if (!path.isEmpty()) {
+            QSaveFile file(path);
+            auto bytes = effect.value("json").toString().toUtf8();
+            if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
+                m_shell->backend().fail(tr("Could not save the settings backup."));
+            else if (!m_pendingBackupImport.isEmpty())
+                m_shell->backend().command({ { "type", "import_backup" }, { "json", m_pendingBackupImport } });
+        }
+        m_pendingBackupImport.clear();
     } else if (type == "native") {
         auto action = effect.value("action").toString();
         auto& app = Application::the();
         QAction* native = nullptr;
-        if (action == "back")
+        if (action == "export_backup")
+            m_shell->backend().command({ { "type", "export_backup" } });
+        else if (action == "import_backup") {
+            auto path = QFileDialog::getOpenFileName(&m_window, tr("Restore settings backup"), {}, tr("Kyo backup (*.json)"));
+            if (!path.isEmpty() && QMessageBox::question(&m_window, tr("Restore settings"), tr("Replace settings with this backup? Save a recovery backup first.")) == QMessageBox::Yes) {
+                QFile file(path);
+                if (!file.open(QIODevice::ReadOnly) || file.size() > 8 * 1024 * 1024)
+                    m_shell->backend().fail(tr("Could not read backup (maximum 8 MiB)."));
+                else {
+                    // The Rust worker processes export before import, preserving the original settings.
+                    m_pendingBackupImport = QString::fromUtf8(file.readAll());
+                    m_shell->backend().command({ { "type", "export_backup" } });
+                }
+            }
+        }
+        else if (action == "back")
             native = app.navigate_back_action();
         else if (action == "forward")
             native = app.navigate_forward_action();
         else if (action == "reload")
             native = app.reload_action();
+        else if (action == "force_reload")
+            native = app.reload_bypassing_cache_action();
+        else if (action == "find_next")
+            native = app.find_next_action();
+        else if (action == "find_previous")
+            native = app.find_previous_action();
+        else if (action == "open_file")
+            native = app.open_file_action();
         else if (action == "stop")
             native = app.stop_action();
         else if (action == "find")

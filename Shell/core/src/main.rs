@@ -129,6 +129,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         &mut stdout,
         &Response {
             state: state.clone(),
+            shortcut_catalog: kyo_core::shortcuts::catalog(&state.preferences.custom_bindings),
             effects: vec![],
             suggestions: vec![],
             query: false,
@@ -175,6 +176,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             Err(error) => Response {
                 state: state.clone(),
+                shortcut_catalog: kyo_core::shortcuts::catalog(&state.preferences.custom_bindings),
                 effects: vec![],
                 suggestions: vec![],
                 query: false,

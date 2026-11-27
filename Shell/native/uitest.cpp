@@ -28,6 +28,33 @@ static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 class ShellTest : public QObject {
     Q_OBJECT
 private slots:
+    void shortcutEditorRecordsAndRestores()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        auto* root = shell.quick().rootObject();
+        QVERIFY(root);
+        root->setProperty("panel", "appearance");
+        QObject* settings = nullptr;
+        QTRY_VERIFY((settings = root->findChild<QObject*>("settingsPanel")));
+        settings->setProperty("category", "shortcuts");
+        QQuickItem* editor = nullptr;
+        QTRY_VERIFY((editor = root->findChild<QQuickItem*>("shortcutEditor")));
+        QVERIFY(QMetaObject::invokeMethod(editor, "begin", Q_ARG(QVariant, "sidebar"), Q_ARG(QVariant, false)));
+        QTRY_VERIFY(shell.backend().shortcutRecording());
+        QTest::keyClick(&shell.quick(), Qt::Key_F9, Qt::ControlModifier);
+        QTRY_VERIFY(!shell.backend().shortcutRecording());
+        QTRY_COMPARE(shell.backend().state().value("preferences").toMap().value("custom_bindings").toMap().value("sidebar").toStringList(), QStringList{"Ctrl+F9"});
+        root->setProperty("panel", "");
+        shell.quick().setFocus();
+        QTest::keyClick(&shell.quick(), Qt::Key_F9, Qt::ControlModifier);
+        QTRY_VERIFY(!shell.backend().state().value("preferences").toMap().value("sidebar_visible").toBool());
+        shell.backend().command({{"type", "reset_shortcuts"}});
+        QTRY_VERIFY(shell.backend().state().value("preferences").toMap().value("custom_bindings").toMap().isEmpty());
+        QVERIFY(shell.backend().error().isEmpty());
+    }
     void visibleControlsHoverAcrossSettings()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);
@@ -54,7 +81,7 @@ private slots:
         root->setProperty("panel", "appearance");
         QObject* settings = nullptr;
         QTRY_VERIFY((settings = root->findChild<QObject*>("settingsPanel")));
-        for (auto const& category : {"Appearance", "Tabs & spaces", "Privacy", "Shortcuts", "About Kyo"}) {
+        for (auto const& category : {"appearance", "tabs", "privacy", "shortcuts", "about"}) {
             settings->setProperty("category", category);
             QTest::qWait(20);
             hoverVisible(hoverVisible, root);

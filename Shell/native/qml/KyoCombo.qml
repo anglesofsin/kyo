@@ -27,7 +27,7 @@ ComboBox {
         height: 12
         sourceSize.width: 12
         sourceSize.height: 12
-        source: control.dark ? "icons/dark/chevron-down.svg" : "icons/chevron-down.svg"
+        source: control.dark ? "icons/dark/chevron-down.png" : "icons/chevron-down.png"
     }
     background: Rectangle {
         radius: 7

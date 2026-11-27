@@ -28,8 +28,11 @@ ShellBackend::ShellBackend(QString binary, QString session, bool privateMode, QO
                 continue;
             }
             auto response = document.object().toVariantMap();
+            auto catalog = response.value("shortcut_catalog").toList();
+            bool catalogChanged = catalog != m_shortcutCatalog;
+            m_shortcutCatalog = catalog;
             auto state = response.value("state").toMap();
-            if (m_state != state) {
+            if (m_state != state || catalogChanged) {
                 m_state = state;
                 emit stateChanged();
             }

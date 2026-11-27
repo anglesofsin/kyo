@@ -1,4 +1,4 @@
-add_library(kyo-shell STATIC ShellBackend.cpp ShellBackend.h ShellView.cpp ShellView.h)
+add_library(kyo-shell STATIC ShellBackend.cpp ShellBackend.h ShellView.cpp ShellView.h VaultBridge.cpp VaultBridge.h)
 target_link_libraries(kyo-shell PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Quick Qt6::QuickWidgets Qt6::QuickControls2 Qt6::Svg)
 target_include_directories(kyo-shell PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 get_target_property(KYO_QT_QML_LIBRARY Qt6::Quick IMPORTED_LOCATION_RELEASE)
@@ -13,7 +13,7 @@ endif()
 set_property(SOURCE ShellView.cpp APPEND PROPERTY COMPILE_DEFINITIONS "KYO_QML_IMPORT_PATH=\"${KYO_QT_QML_ROOT}\"")
 
 
-file(GLOB_RECURSE KYO_QML_FILES CONFIGURE_DEPENDS "qml/*.qml" "qml/icons/*.svg" "qml/*.png" "qml/fonts/*.ttf")
+file(GLOB_RECURSE KYO_QML_FILES CONFIGURE_DEPENDS "qml/*.qml" "qml/*.js" "qml/icons/*.svg" "qml/*.png" "qml/fonts/*.ttf")
 # Resource URLs are also QML disk-cache keys. A content-derived namespace prevents
 # an older installed/build-tree shell from supplying stale cached components.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${KYO_QML_FILES})

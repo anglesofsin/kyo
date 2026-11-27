@@ -2783,7 +2783,7 @@ static LexicalPath unique_download_path(ByteString const& downloads_directory, B
 
 ErrorOr<LexicalPath> Application::default_path_for_downloaded_file(ByteString const& file) const
 {
-    auto downloads_directory = Core::StandardPaths::downloads_directory();
+    auto downloads_directory = settings().download_directory().is_empty() ? Core::StandardPaths::downloads_directory() : settings().download_directory().to_byte_string();
 
     if (!FileSystem::is_directory(downloads_directory)) {
         dbgln("Unable to find download folder, please ensure {} is a directory or use the XDG_DOWNLOAD_DIR environment variable to set a new download directory", downloads_directory);
@@ -2795,7 +2795,7 @@ ErrorOr<LexicalPath> Application::default_path_for_downloaded_file(ByteString co
 
 NonnullRefPtr<Core::Promise<LexicalPath>> Application::path_for_downloaded_file(ByteString const& file) const
 {
-    if (browser_options().headless_mode.has_value()) {
+    if (browser_options().headless_mode.has_value() || !settings().ask_download_path()) {
         auto download_path = default_path_for_downloaded_file(file);
         if (download_path.is_error())
             return Core::Promise<LexicalPath>::rejected(download_path.release_error());

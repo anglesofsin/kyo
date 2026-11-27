@@ -19,6 +19,7 @@ case "$kyo_dev_mode" in
             cd "$kyo_dev_root"
             exec cargo watch \
                 -w Shell/core/src -w Shell/core/Cargo.toml -w Shell/core/Cargo.lock \
+                -w Shell/vault/src -w Shell/vault/Cargo.toml -w Shell/vault/Cargo.lock \
                 -w Shell/native -w Shell/CMakeLists.txt \
                 -s './Shell/dev run'
         fi

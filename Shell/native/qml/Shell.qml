@@ -8,6 +8,7 @@ Item {
     id: appShell
     width: 1200
     height: 800
+    readonly property var shortcutBackend: backend
     readonly property var browserState: backend.state
     readonly property var defaultLook: ({
             mode: "light",
@@ -27,10 +28,12 @@ Item {
     readonly property var look: space ? space.look : defaultLook
     readonly property bool dark: look.mode === "dark" || (look.mode === "system" && Application.styleHints.colorScheme === Qt.Dark) || privateMode
     readonly property bool privateMode: backend.privateMode
-    readonly property color ink: dark ? "#f1f1f3" : "#303635"
-    readonly property color muted: dark ? "#a9adb1" : "#737b78"
-    readonly property int fontSize: look.density === "comfortable" ? 14 : look.density === "compact" ? 12 : 13
-    readonly property int rowHeight: look.density === "comfortable" ? 38 : look.density === "compact" ? 28 : 34
+    readonly property bool highContrast: !!(browserState.preferences || {}).high_contrast
+    readonly property real uiScale: ((browserState.preferences || {}).ui_scale || 100) / 100
+    readonly property color ink: highContrast ? (dark ? "#ffffff" : "#000000") : dark ? "#f1f1f3" : "#303635"
+    readonly property color muted: highContrast ? (dark ? "#eeeeee" : "#303030") : dark ? "#a9adb1" : "#737b78"
+    readonly property int fontSize: Math.round((look.density === "comfortable" ? 14 : look.density === "compact" ? 12 : 13) * uiScale)
+    readonly property int rowHeight: Math.round((look.density === "comfortable" ? 38 : look.density === "compact" ? 28 : 34) * uiScale)
     readonly property bool horizontalTabs: !!browserState.preferences && browserState.preferences.tab_layout === "horizontal"
     property int resizingSidebarWidth: -1
     readonly property int sidebarWidth: !horizontalTabs && browserState.preferences && browserState.preferences.sidebar_visible ? (resizingSidebarWidth >= 0 ? resizingSidebarWidth : look.sidebar_width) : 0
@@ -820,84 +823,31 @@ Item {
             onPressed: backend.resizeWindow(modelData.edges)
         }
     }
-    Shortcut {
-        sequence: "Ctrl+H"
-        onActivated: appShell.nativeAction("history")
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+O"
-        onActivated: appShell.nativeAction("bookmarks")
-    }
-    Shortcut {
-        sequence: "Ctrl+J"
-        onActivated: appShell.nativeAction("downloads")
-    }
-    Shortcut {
-        sequence: "Ctrl+F"
-        onActivated: appShell.nativeAction("find")
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+N"
-        onActivated: appShell.nativeAction("private_window")
-    }
-    Shortcut {
-        sequences: [StandardKey.Open]
-        onActivated: openCommand()
-    }
-    Shortcut {
-        sequence: "Ctrl+L"
-        onActivated: openCommand()
-    }
-    Shortcut {
-        sequence: "Ctrl+K"
-        onActivated: {
-            commandText = "";
-            panel = "command";
+    Repeater {
+        model: backend.shortcutCatalog
+        delegate: Item {
+            required property var modelData
+            Shortcut {
+                sequences: modelData.bindings
+                enabled: !backend.nativeContent && !backend.shortcutRecording
+                onActivated: {
+                    const id = modelData.id;
+                    if (id === "next_tab" || id === "previous_tab" || (id.startsWith("tab_") && id.length === 5) || ["duplicate","pin","mute","close_others","close_right","unsplit"].includes(id)) appShell.send({type:"activate_shortcut",action:id});
+                    else if (id === "address") appShell.openCommand();
+                    else if (id === "command") { appShell.commandText = ""; appShell.panel = "command"; }
+                    else if (id === "settings") appShell.panel = "appearance";
+                    else if (id === "history" || id === "bookmarks") appShell.panel = id;
+                    else if (id === "close_tab") appShell.send({type:"request_close",id:browserState.active_tab});
+                    else if (["new_tab","bookmark","reopen"].includes(id)) appShell.send({type:id});
+                    else if (id === "sidebar") appShell.send({type:"toggle_sidebar"});
+                    else if (id === "tab_layout") {
+                        let prefs = JSON.parse(JSON.stringify(browserState.preferences));
+                        prefs.tab_layout = horizontalTabs ? "vertical" : "horizontal";
+                        appShell.send({type:"preferences",preferences:prefs});
+                    } else appShell.nativeAction(id);
+                }
+            }
         }
-    }
-    Shortcut {
-        sequence: "Ctrl+T"
-        onActivated: send({
-            type: "new_tab"
-        })
-    }
-    Shortcut {
-        sequence: "Ctrl+W"
-        onActivated: send({
-            type: "request_close",
-            id: browserState.active_tab
-        })
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+T"
-        onActivated: send({
-            type: "reopen"
-        })
-    }
-    Shortcut {
-        sequence: "Ctrl+D"
-        onActivated: send({
-            type: "bookmark"
-        })
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+S"
-        onActivated: {
-            let preferences = JSON.parse(JSON.stringify(browserState.preferences));
-            preferences.tab_layout = horizontalTabs ? "vertical" : "horizontal";
-            send({
-                type: "preferences",
-                preferences: preferences
-            });
-        }
-    }
-    Shortcut {
-        sequence: "Ctrl+,"
-        onActivated: panel = "appearance"
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+C"
-        onActivated: nativeAction("copy_url")
     }
     Shortcut {
         sequence: "Escape"

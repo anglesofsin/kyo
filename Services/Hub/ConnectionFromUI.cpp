@@ -6,6 +6,8 @@
 
 #include <AK/AnyOf.h>
 #include <AK/Array.h>
+#include <AK/StringBuilder.h>
+#include <AK/JsonObject.h>
 #include <Hub/Application.h>
 #include <Hub/ConnectionFromUI.h>
 #include <Hub/Proxies.h>
@@ -994,6 +996,22 @@ void ConnectionFromUI::view_load_html(u64 view_id, ByteString html)
     if (auto* view = find_view(view_id)) {
         view->load_html(html);
         view->push_state_to_ui();
+    }
+}
+
+void ConnectionFromUI::view_fill_form(u64 view_id, JsonValue fields)
+{
+    if (!fields.is_object()) return;
+    auto data = fields.serialized();
+    if (data.bytes_as_string_view().length() > 65536) return;
+    if (auto* view = find_view(view_id)) {
+        // Fixed form-fill operation, never arbitrary source supplied by the UI.
+        // The origin guard executes in the document to also cover navigation races.
+        StringBuilder script;
+        script.append(R"JS((()=>{const v=)JS"sv);
+        script.append(data);
+        script.append(R"JS(; if(location.origin!==new URL(v.origin).origin)return; if(v.kind==='address'){const m={name:'name','address-line1':'line1','address-line2':'line2','address-level2':'city','address-level1':'region','postal-code':'postal_code',country:'country',tel:'phone',email:'email'};for(const e of document.querySelectorAll('input[autocomplete],textarea[autocomplete],select[autocomplete]')){const k=m[e.autocomplete.split(' ').pop()];if(k&&v[k]){e.value=v[k];e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));}}return;} const p=document.querySelector('input[type=password]');if(!p)return;const f=p.form||document;const u=f.querySelector('input[autocomplete=username],input[type=email],input[type=text]');for(const [e,t] of [[u,v.username],[p,v.password]]){if(e){e.value=t||'';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));}}})())JS"sv);
+        view->run_javascript(MUST(script.to_string()));
     }
 }
 

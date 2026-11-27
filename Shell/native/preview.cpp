@@ -126,17 +126,17 @@ int main(int argc, char** argv)
                 root->setProperty("panel","appearance");
             });
             auto category=[root](QString name){if(auto* panel=root->findChild<QObject*>("settingsPanel"))panel->setProperty("category",name);};
-            enqueue(6750,&view,[category]{category("Tabs & spaces");});
+            enqueue(6750,&view,[category]{category("tabs");});
             enqueue(7100,&view,[capture]{capture("11-tab-settings");});
-            enqueue(7300,&view,[category]{category("Privacy");});
+            enqueue(7300,&view,[category]{category("privacy");});
             enqueue(7700,&view,[capture]{capture("12-privacy-settings");});
-            enqueue(7900,&view,[category]{category("Shortcuts");});
+            enqueue(7900,&view,[category]{category("shortcuts");});
             enqueue(8300,&view,[capture]{capture("13-shortcuts");});
-            enqueue(8500,&view,[category]{category("About Kyo");});
+            enqueue(8500,&view,[category]{category("about");});
             enqueue(8900,&view,[capture]{capture("14-about");});
             enqueue(9200, &view, [&view, root, category] {
                 view.resize(720, 520);
-                category("Appearance");
+                category("appearance");
             });
             enqueue(9600, &view, [capture] { capture("15-compact-settings"); });
             enqueue(9800, &view, [&view, root] {
