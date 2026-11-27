@@ -18,7 +18,7 @@ ScrollView {
     spacing: 12
     function errorText(code) {
         if (!code) return "";
-        return panel.tr(({keyring_locked:"Unlock the Linux keyring and try again.",keyring_unavailable:"The Linux keyring service is unavailable.",keyring_missing:"The Linux keyring service is unavailable.",invalid_origin:"Enter an HTTP(S) origin without a path.",not_found:"No saved credential matches this account.",private_mode:"Vault operations are unavailable in private windows."})[code] || "The operation could not be completed.");
+        return panel.tr(({keyring_locked:"Unlock the Linux keyring and try again.",keyring_unavailable:"The Linux keyring service is unavailable.",keyring_missing:"The Linux keyring service is unavailable.",invalid_origin:"Enter an HTTP(S) origin without a path.",not_found:"No saved credential matches this account.",private_mode:"Vault operations are unavailable in private windows.",session_unavailable:"Open the complete browser with a persistent profile."})[code] || "The operation could not be completed.");
     }
     function request(op) {
         vaultService.request({op:op, origin:origin.text, username:username.text, password:password.text});
@@ -48,7 +48,7 @@ ScrollView {
             model:["id","name","line1","line2","city","region","postal_code","country","phone","email"]
             delegate:SettingsTextField {
                 required property string modelData
-                dark:shell.dark; placeholderText:modelData; Layout.fillWidth:true
+                dark:shell.dark; placeholderText:panel.tr(({id:"Address label",name:"Full name",line1:"Street address",line2:"Apartment or additional address",city:"City",region:"State or region",postal_code:"Postal code",country:"Country",phone:"Phone",email:"Email"})[modelData]); Layout.fillWidth:true
                 text:panel.addressForm[modelData] || ""
                 onTextEdited: { let copy=Object.assign({},panel.addressForm); copy[modelData]=text; panel.addressForm=copy; }
             }

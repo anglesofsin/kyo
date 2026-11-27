@@ -93,8 +93,12 @@ void VaultBridge::error(QString const& code)
 }
 void VaultBridge::request(QVariantMap request)
 {
-    if (m_private || m_directory.isEmpty()) {
+    if (m_private) {
         error("private_mode");
+        return;
+    }
+    if (m_directory.isEmpty()) {
+        error("session_unavailable");
         return;
     }
     if (m_process.state() != QProcess::NotRunning) {

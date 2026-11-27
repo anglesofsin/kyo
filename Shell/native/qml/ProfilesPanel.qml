@@ -15,7 +15,7 @@ ColumnLayout {
         function onStateChanged() {
             const state=vaultService.state;
             if (state.busy) return;
-            manager.error=state.error ? manager.tr(state.error === "profile_in_use" ? "Close this profile’s windows before removing it." : "The operation could not be completed.") : "";
+            manager.error=state.error ? manager.tr(state.error === "profile_in_use" ? "Close this profile’s windows before removing it." : state.error === "session_unavailable" ? "Open the complete browser with a persistent profile." : "The operation could not be completed.") : "";
             if (state.entries && state.ok) manager.entries=state.entries;
         }
     }
