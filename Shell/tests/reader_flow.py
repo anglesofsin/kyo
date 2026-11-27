@@ -71,13 +71,18 @@ try:
         assert script("return qaReaderRoot.querySelectorAll('script,iframe,object,embed,[onclick]').length===0;")
         assert script("return Array.from(qaReaderRoot.querySelectorAll('a[href]')).every(a=>/^https?:/.test(a.href));")
         assert script("return qaReaderRoot.querySelector('article').textContent.length>500;")
+        assert script("return qaReaderRoot.querySelector('[role=dialog][aria-modal=true]')!==null;")
+        assert script("return Array.from(qaReaderRoot.querySelectorAll('button')).every(button=>button.getAttribute('aria-label'));")
+        assert script("const buttons=qaReaderRoot.querySelectorAll('button');buttons[buttons.length-1].focus();return qaReaderRoot.activeElement===buttons[buttons.length-1];")
+        subprocess.run(["xdotool", "key", "Tab"], env=env, check=True)
+        assert script("return qaReaderRoot.activeElement===qaReaderRoot.querySelector('button');")
         subprocess.run(["import", "-display", ":" + number, "-window", "root", str(args.output / "reader.png")], env=env, check=True)
         subprocess.run(["xdotool", "key", "Escape"], env=env, check=True)
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline and script("return document.body.inert;"):
             time.sleep(0.1)
         assert script("return !document.body.inert && !document.querySelector('kyo-reader-view') && qaInput.value==='Unsaved original text';")
-        (args.output / "result.json").write_text(json.dumps({"checks": ["native reader shortcut", "article extraction", "unsafe elements removed", "web-only reader links", "Escape restores original document and unsaved input"], "rendering": "software on isolated Xvfb"}, indent=2))
+        (args.output / "result.json").write_text(json.dumps({"checks": ["native reader shortcut", "article extraction", "unsafe elements removed", "web-only reader links", "Escape restores original document and unsaved input", "reader focus wraps within dialog", "reader controls have accessible names"], "rendering": "software on isolated Xvfb"}, indent=2))
 finally:
     if session:
         try:

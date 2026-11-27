@@ -9,6 +9,7 @@ if (previous && typeof previous.close === "function") {
     return;
 }
 const original = {
+    body: document.body,
     overflow: document.documentElement.style.getPropertyValue("overflow"),
     priority: document.documentElement.style.getPropertyPriority("overflow"),
     inert: document.body ? document.body.inert : false,
@@ -47,10 +48,15 @@ try {
     shadow.adoptedStyleSheets = [constructed];
 } catch (_) { shadow.appendChild(sheet); }
 const surface = document.createElement("div");
+surface.setAttribute("role", "dialog");
+surface.setAttribute("aria-modal", "true");
+surface.setAttribute("aria-label", tr("Reader view", "Modo leitura"));
 surface.className = "surface " + (look.dark ? "dark" : "light");
 surface.tabIndex = -1;
 let size = [16, 18, 20, 23, 26].includes(look.size) ? look.size : 18;
 let serif = look.font !== "sans";
+let closed = false;
+const sizes = [16, 18, 20, 23, 26];
 function applyLook() {
     surface.style.setProperty("--size", size + "px");
     surface.style.setProperty("--font", serif ? 'ui-serif,"New York",Georgia,serif' : '-apple-system,BlinkMacSystemFont,system-ui,sans-serif');
@@ -65,7 +71,11 @@ title.textContent = article && article.title ? article.title : document.title;
 container.appendChild(title);
 const credit = document.createElement("p");
 credit.className = "credit";
-credit.textContent = [location.hostname, article && article.byline].filter(Boolean).join(" · ");
+const words = article && article.textContent ? article.textContent.trim().split(/\s+/).length : 0;
+const minutes = Math.max(1, Math.ceil(words / 220));
+credit.textContent = [location.hostname, article && article.byline, words > 0 ? tr(minutes + " min read", minutes + " min de leitura") : ""].filter(Boolean).join(" · ");
+if (article && (article.dir === "rtl" || article.dir === "ltr")) container.dir = article.dir;
+if (document.documentElement.lang) container.lang = document.documentElement.lang;
 container.appendChild(credit);
 const allowed = new Set("p div section article span h1 h2 h3 h4 h5 h6 ul ol li em strong b i u s blockquote pre code figure figcaption img a table thead tbody tfoot tr th td hr br sub sup dl dt dd".split(" "));
 const blocked = new Set("script style iframe object embed form input button textarea select template svg math link meta video audio".split(" "));
@@ -115,33 +125,59 @@ if (article && article.content && article.content.length <= 4 * 1024 * 1024) {
     container.appendChild(unavailable);
 }
 function close() {
+    if (closed) return;
+    closed = true;
+    observer.disconnect();
+    window.removeEventListener("pagehide", close);
     window.removeEventListener("keydown", onKey, true);
     host.remove();
     if (original.overflow) document.documentElement.style.setProperty("overflow", original.overflow, original.priority);
     else document.documentElement.style.removeProperty("overflow");
-    if (document.body) document.body.inert = original.inert;
+    if (original.body) original.body.inert = original.inert;
     if (original.focus && original.focus.isConnected && original.focus.focus) original.focus.focus({preventScroll: true});
     window.scrollTo(0, original.scroll);
     delete window[stateKey];
 }
 function onKey(event) {
+    if (event.key === "Tab") {
+        const targets = Array.from(shadow.querySelectorAll('button:not([disabled]),a[href]')).filter(node => node.getClientRects().length > 0);
+        const active = shadow.activeElement;
+        if (!targets.length) { event.preventDefault(); surface.focus(); return; }
+        if (event.shiftKey && (active === targets[0] || !targets.includes(active))) {
+            event.preventDefault(); targets[targets.length - 1].focus();
+        } else if (!event.shiftKey && (active === targets[targets.length - 1] || !targets.includes(active))) {
+            event.preventDefault(); targets[0].focus();
+        }
+    }
     if (event.key === "Escape") {
         event.preventDefault();
         event.stopImmediatePropagation();
         close();
     }
 }
-function button(label, action) {
+function button(label, action, accessibleLabel = label) {
     const control = document.createElement("button");
     control.type = "button";
     control.textContent = label;
+    control.setAttribute("aria-label", accessibleLabel);
     control.addEventListener("click", action);
     controls.appendChild(control);
+    return control;
 }
-button("A−", () => { size = Math.max(16, size - 2); applyLook(); });
-button("A+", () => { size = Math.min(28, size + 2); applyLook(); });
+function updateSizeControls() {
+    smaller.disabled = size <= sizes[0];
+    larger.disabled = size >= sizes[sizes.length - 1];
+}
+const smaller = button("A−", () => {
+    size = sizes[Math.max(0, sizes.indexOf(size) - 1)]; applyLook(); updateSizeControls();
+}, tr("Decrease text size", "Diminuir texto"));
+const larger = button("A+", () => {
+    size = sizes[Math.min(sizes.length - 1, sizes.indexOf(size) + 1)]; applyLook(); updateSizeControls();
+}, tr("Increase text size", "Aumentar texto"));
+updateSizeControls();
 button(tr("Font", "Fonte"), () => { serif = !serif; applyLook(); });
 button(tr("Close reader", "Fechar leitura"), close);
+const observer = new MutationObserver(() => { if (!host.isConnected) close(); });
 surface.append(controls, container);
 shadow.appendChild(surface);
 document.documentElement.style.setProperty("overflow", "hidden", "important");
@@ -149,4 +185,6 @@ if (document.body) document.body.inert = true;
 document.documentElement.appendChild(host);
 window[stateKey] = {close};
 window.addEventListener("keydown", onKey, true);
+window.addEventListener("pagehide", close);
+observer.observe(document.documentElement, {childList: true});
 surface.focus({preventScroll: true});

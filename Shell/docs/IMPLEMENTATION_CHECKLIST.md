@@ -187,3 +187,16 @@ Still not completed: final compilation/test execution and visual comparisons;
 OpenGL/navigation-flash investigation; battery-specific policies and measured
 performance; full Ardia rule conditions and recovery/permission-dialog polish;
 broader import sources, reader availability integration and site coverage.
+
+## Reader keyboard/lifecycle maturation (source only)
+
+Reader now declares a modal dialog role, names all controls, wraps Tab/Shift+Tab
+inside its own interactive content and restores the exact original body inert
+state. Close is idempotent; pagehide or removal of the reader host disconnects
+listeners and restores the document rather than leaving the page inert. Text
+sizes use the same bounded scale as settings, with disabled end controls. Article
+direction/language and estimated reading time are retained. JavaScript controller
+syntax was parsed with Node's Function constructor, not run in a page; Python
+reader integration-test source was parsed with ast.parse, not executed. Added
+focus-wrap/accessibility checks await the final build. Rendering/OpenGL and
+navigation-flash issues are still open and are not claimed fixed by this work.
