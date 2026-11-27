@@ -95,7 +95,7 @@ Development stays on `master`, the fork’s default branch, and merges upstream 
 
 During development, fetch both remotes at each stable checkpoint, merge new `origin/master` work and then `upstream/master`, rebuild affected targets and record the exact runtime revision. No unattended system schedule is installed.
 
-Runtime checkpoint: upstream `4dee9bc594480c575c751ee964bd7e8ce1263673`, merged in `39f7cad`. This update moved helper executables into `libexec` and renamed WebDriver to `ladybird-driver`; the browser executable remains `Kyo`.
+Runtime source checkpoint: upstream `1b1ae77441f`, merged in `d59cc5b38fa`. The last validated local executable (build 32) uses upstream `4dee9bc5944`; rebuild the runtime at the next integration checkpoint to include the newer fetch/Web Locks changes. This update moved helper executables into `libexec` and renamed WebDriver to `ladybird-driver`; the browser executable remains `Kyo`.
 
 The development launcher uses Vulkan page painting and OpenGL Qt chrome by default. The window-screen observer now safely handles native window recreation; two isolated real-browser launches passed after fixing the dangling window reference. `KYO_SAFE_RENDERING=1 Shell/run-kyo` or `KYO_UI_GPU=0` selects software chrome. `KYO_ENABLE_GPU=0` selects CPU page painting.
 

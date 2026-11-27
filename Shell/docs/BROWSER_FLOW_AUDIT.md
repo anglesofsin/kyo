@@ -24,7 +24,9 @@ Reference inspected directly: Ardia checkout `65de1ce`. AI features excluded.
 
 ## Evidence and limits
 
-Final engine build: `Build/engine-build-32.exit` = 0.
+Final engine build: `Build/engine-build-32.exit` = 0, against upstream `4dee9bc5944`.
+After validation, 15 newer Ladybird commits through `1b1ae77441f` were merged
+into master in `d59cc5b38fa`; that source update has not yet been rebuilt/tested.
 Rust: 48 tests, Clippy with `-D warnings`; IPC: separate process suite.
 Qt: `Build/flow-review-ui-interactions.log`, 16 passing QtTest cases including
 setup/cleanup. This includes pointer movement over at least 30 visible controls
