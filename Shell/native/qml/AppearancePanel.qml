@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 import QtQuick
+import "SettingsLocale.js" as SettingsLocale
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Dialogs
@@ -7,6 +8,7 @@ import QtQuick.Dialogs
 Rectangle {
     id: panel
     required property var shell
+    function tr(value) { let language=(shell.browserState.preferences || {}).ui_language || "system"; return SettingsLocale.text(value,language === "system" ? Qt.locale().name : language); }
     objectName: "appearancePanel"
     color: shell.dark ? "#242527" : "#fafaf9"
     radius: 16
@@ -35,7 +37,7 @@ Rectangle {
     }
     ColorDialog {
         id: nativeColorPicker
-        title: qsTr("Choose space color")
+        title: panel.tr("Choose space color")
         selectedColor: panel.shell.look.colors[panel.editingColor] || "#e9d6dc"
         onAccepted: panel.applyColor(selectedColor)
     }
@@ -57,7 +59,7 @@ Rectangle {
                 spacing: 4
                 Text {
                     textFormat: Text.PlainText
-                    text: qsTr("Appearance")
+                    text: panel.tr("Appearance")
                     color: shell.ink
                     font.family: kyoFontFamily
                     font.pixelSize: 21
@@ -66,7 +68,7 @@ Rectangle {
                 }
                 Text {
                     textFormat: Text.PlainText
-                    text: qsTr("Customize %1").arg(shell.space ? shell.space.name : "Kyo")
+                    text: panel.tr("Customize %1").arg(shell.space ? shell.space.name : "Kyo")
                     color: shell.muted
                     font.family: kyoFontFamily
                     font.pixelSize: 12
@@ -78,7 +80,7 @@ Rectangle {
             KyoButton {
                 reducedMotion: shell.look.reduced_motion
                 symbol: "×"
-                text: qsTr("Close customization")
+                text: panel.tr("Close customization")
                 dark: shell.dark
                 onClicked: shell.panel = ""
             }
@@ -91,13 +93,23 @@ Rectangle {
             ColumnLayout {
                 width: panel.width - 60
                 spacing: 18
+                PreferenceRow {
+                    shell: panel.shell
+                    setting: "show_full_url"
+                    label: panel.tr("Show the full address")
+                }
+                PreferenceRow {
+                    shell: panel.shell
+                    setting: "address_buttons_always"
+                    label: panel.tr("Always show address buttons")
+                }
                 ThemePreview {
                     shell: panel.shell
                     Layout.fillWidth: true
                 }
                 Text {
                     textFormat: Text.PlainText
-                    text: qsTr("APPEARANCE")
+                    text: panel.tr("APPEARANCE")
                     color: shell.muted
                     font.family: kyoFontFamily
                     font.pixelSize: 10
@@ -111,15 +123,15 @@ Rectangle {
                         model: [
                             {
                                 id: "system",
-                                name: qsTr("System")
+                                name: panel.tr("System")
                             },
                             {
                                 id: "light",
-                                name: qsTr("Light")
+                                name: panel.tr("Light")
                             },
                             {
                                 id: "dark",
-                                name: qsTr("Dark")
+                                name: panel.tr("Dark")
                             }
                         ]
                         delegate: Button {
@@ -148,7 +160,7 @@ Rectangle {
                 }
                 Text {
                     textFormat: Text.PlainText
-                    text: qsTr("SPACE COLORS")
+                    text: panel.tr("SPACE COLORS")
                     color: shell.muted
                     font.family: kyoFontFamily
                     font.pixelSize: 10
@@ -165,7 +177,7 @@ Rectangle {
                             required property var modelData
                             implicitWidth: 35
                             implicitHeight: 35
-                            Accessible.name: qsTr("Color palette %1").arg(modelData[0])
+                            Accessible.name: panel.tr("Color palette %1").arg(modelData[0])
                             background: Rectangle {
                                 radius: 18
                                 gradient: Gradient {
@@ -198,7 +210,7 @@ Rectangle {
                             Button {
                                 implicitWidth: 25
                                 implicitHeight: 27
-                                Accessible.name: qsTr("Choose gradient color %1").arg(colorEntry.index + 1)
+                                Accessible.name: panel.tr("Choose gradient color %1").arg(colorEntry.index + 1)
                                 background: Rectangle {
                                     radius: 6
                                     color: colorEntry.modelData
@@ -219,7 +231,7 @@ Rectangle {
                                 validator: RegularExpressionValidator {
                                     regularExpression: /#[0-9a-fA-F]{6}/
                                 }
-                                Accessible.name: qsTr("Gradient color %1").arg(colorEntry.index + 1)
+                                Accessible.name: panel.tr("Gradient color %1").arg(colorEntry.index + 1)
                                 background: Rectangle {
                                     color: shell.dark ? "#353638" : "white"
                                     radius: 6
@@ -241,7 +253,7 @@ Rectangle {
                     Layout.fillWidth: true
                     Text {
                         textFormat: Text.PlainText
-                        text: qsTr("Tabs")
+                        text: panel.tr("Tabs")
                         color: shell.ink
                         font.family: kyoFontFamily
                         font.pixelSize: 12
@@ -249,7 +261,7 @@ Rectangle {
                     }
                     KyoCombo {
                         dark: shell.dark
-                        model: [qsTr("Down the side"), qsTr("Across the top")]
+                        model: [panel.tr("Down the side"), panel.tr("Across the top")]
                         currentIndex: shell.browserState.preferences.tab_layout === "horizontal" ? 1 : 0
                         onActivated: {
                             let preferences = JSON.parse(JSON.stringify(shell.browserState.preferences));
@@ -263,7 +275,7 @@ Rectangle {
                 }
                 Text {
                     textFormat: Text.PlainText
-                    text: qsTr("SIDEBAR MATERIAL")
+                    text: panel.tr("SIDEBAR MATERIAL")
                     color: shell.muted
                     font.family: kyoFontFamily
                     font.pixelSize: 10
@@ -277,19 +289,19 @@ Rectangle {
                         model: [
                             {
                                 id: "solid",
-                                name: qsTr("Solid")
+                                name: panel.tr("Solid")
                             },
                             {
                                 id: "frosted",
-                                name: qsTr("Frosted")
+                                name: panel.tr("Frosted")
                             },
                             {
                                 id: "glass",
-                                name: qsTr("Glass")
+                                name: panel.tr("Glass")
                             },
                             {
                                 id: "liquid",
-                                name: qsTr("Liquid")
+                                name: panel.tr("Liquid")
                             }
                         ]
                         delegate: Button {
@@ -319,31 +331,31 @@ Rectangle {
                     model: [
                         {
                             key: "opacity",
-                            name: qsTr("Opacity"),
+                            name: panel.tr("Opacity"),
                             min: 35,
                             max: 100
                         },
                         {
                             key: "blur",
-                            name: qsTr("Blur"),
+                            name: panel.tr("Blur"),
                             min: 0,
                             max: 64
                         },
                         {
                             key: "grain",
-                            name: qsTr("Grain"),
+                            name: panel.tr("Grain"),
                             min: 0,
                             max: 20
                         },
                         {
                             key: "sidebar_width",
-                            name: qsTr("Sidebar width"),
+                            name: panel.tr("Sidebar width"),
                             min: 190,
                             max: 400
                         },
                         {
                             key: "radius",
-                            name: qsTr("Page corners"),
+                            name: panel.tr("Page corners"),
                             min: 0,
                             max: 24
                         }
@@ -387,7 +399,7 @@ Rectangle {
                     Layout.fillWidth: true
                     Text {
                         textFormat: Text.PlainText
-                        text: qsTr("Tab spacing")
+                        text: panel.tr("Tab spacing")
                         color: shell.ink
                         font.family: kyoFontFamily
                         font.pixelSize: 12
@@ -406,15 +418,15 @@ Rectangle {
                     model: [
                         {
                             key: "toolbar_in_sidebar",
-                            name: qsTr("Address and navigation in sidebar")
+                            name: panel.tr("Address and navigation in sidebar")
                         },
                         {
                             key: "reduced_motion",
-                            name: qsTr("Reduce motion")
+                            name: panel.tr("Reduce motion")
                         },
                         {
                             key: "reduced_transparency",
-                            name: qsTr("Reduce transparency")
+                            name: panel.tr("Reduce transparency")
                         }
                     ]
                     delegate: KyoSwitch {
@@ -428,7 +440,7 @@ Rectangle {
                     }
                 }
                 Text {
-                    text: qsTr("SAVE & RESTORE")
+                    text: panel.tr("SAVE & RESTORE")
                     color: shell.muted
                     font.family: kyoFontFamily
                     font.pixelSize: 10
@@ -440,26 +452,26 @@ Rectangle {
                     spacing: 8
                     KyoAction {
                         reducedMotion: shell.look.reduced_motion
-                        text: qsTr("Import appearance…")
+                        text: panel.tr("Import appearance…")
                         dark: shell.dark
                         onClicked: shell.nativeAction("import_theme")
                     }
                     KyoAction {
                         reducedMotion: shell.look.reduced_motion
-                        text: qsTr("Export appearance…")
+                        text: panel.tr("Export appearance…")
                         dark: shell.dark
                         onClicked: shell.nativeAction("export_theme")
                     }
                     KyoAction {
                         reducedMotion: shell.look.reduced_motion
-                        text: qsTr("Reset this space")
+                        text: panel.tr("Reset this space")
                         dark: shell.dark
                         onClicked: shell.send({type: "reset_appearance"})
                     }
                 }
                 Text {
                     textFormat: Text.PlainText
-                    text: qsTr("Your colors stay with this space.")
+                    text: panel.tr("Your colors stay with this space.")
                     color: shell.muted
                     font.family: kyoFontFamily
                     font.pixelSize: 11

@@ -55,6 +55,89 @@ private slots:
         QTRY_VERIFY(shell.backend().state().value("preferences").toMap().value("custom_bindings").toMap().isEmpty());
         QVERIFY(shell.backend().error().isEmpty());
     }
+    void customSearchCanBeAddedAndSelected()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        auto* root = shell.quick().rootObject();
+        root->setProperty("panel", "appearance");
+        QObject* settings = nullptr;
+        QTRY_VERIFY((settings = root->findChild<QObject*>("settingsPanel")));
+        settings->setProperty("category", "Search");
+        QQuickItem* name = nullptr;
+        QTRY_VERIFY((name = findVisualItem(root, "searchEngineName")));
+        auto* keyword = findVisualItem(root, "searchEngineKeyword");
+        auto* url = findVisualItem(root, "searchEngineUrl");
+        QVERIFY(keyword && url);
+        name->setProperty("text", "Docs");
+        keyword->setProperty("text", "docs");
+        url->setProperty("text", "https://search.example/?q={query}");
+        auto* save = findVisualItem(root, "saveSearchEngine");
+        QVERIFY(save);
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, save->mapToScene(QPointF(20, 15)).toPoint());
+        QTRY_COMPARE(shell.backend().state().value("preferences").toMap().value("custom_search_engines").toList().size(), 1);
+        auto prefs = shell.backend().state().value("preferences").toMap();
+        prefs["search"] = "custom:docs";
+        shell.backend().command({ { "type", "preferences" }, { "preferences", prefs } });
+        QTest::qWait(100);
+        QDir().mkpath("output/kyo-custom-search");
+        QVERIFY(shell.quick().grab().save("output/kyo-custom-search/settings.png"));
+        shell.backend().command({ { "type", "navigate" }, { "input", "hello world" } });
+        QTRY_COMPARE(root->property("activeUrl").toString(), QString("https://search.example/?q=hello+world"));
+        QVERIFY(shell.backend().error().isEmpty());
+    }
+    void switcherCommitsOnControlReleaseAndCancelsOnEscape()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        for (auto const& url : {"https://one.example/", "https://two.example/"})
+            shell.backend().command({ { "type", "new_tab" }, { "input", url } });
+        QTRY_COMPARE(shell.backend().state().value("tabs").toList().size(), 3);
+        auto* root = shell.quick().rootObject();
+        QVERIFY(root);
+        auto original = shell.backend().state().value("active_tab");
+        QVERIFY(QMetaObject::invokeMethod(root, "openTabSwitcher", Q_ARG(QVariant, false)));
+        QQuickItem* switcher = nullptr;
+        QTRY_VERIFY((switcher = findVisualItem(root, "tabSwitcher")));
+        QTRY_VERIFY(switcher->hasActiveFocus());
+        QTest::qWait(120);
+        QDir().mkpath("output/kyo-switcher-evidence");
+        QVERIFY(shell.quick().grab().save("output/kyo-switcher-evidence/switcher.png"));
+        auto entries = root->property("switcherTabs").toList();
+        auto selected = entries.at(root->property("switcherIndex").toInt()).toMap().value("id");
+        QTest::keyRelease(&shell.quick(), Qt::Key_Control);
+        QTRY_COMPARE(root->property("panel").toString(), QString());
+        QTRY_COMPARE(shell.backend().state().value("active_tab"), selected);
+        QVERIFY(QMetaObject::invokeMethod(root, "openTabSwitcher", Q_ARG(QVariant, true)));
+        QTRY_COMPARE(root->property("panel").toString(), QString("switcher"));
+        QTest::keyClick(&shell.quick(), Qt::Key_Escape);
+        QTRY_COMPARE(root->property("panel").toString(), QString());
+        QCOMPARE(shell.backend().state().value("active_tab"), selected);
+        QVERIFY(original != selected);
+    }
+    void addressPreferencesUpdateLive()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        shell.backend().command({ { "type", "navigate" }, { "input", "https://example.org/path?q=1" } });
+        auto* root = shell.quick().rootObject();
+        QTRY_COMPARE(root->property("displayAddress").toString(), QString("example.org"));
+        auto preferences = shell.backend().state().value("preferences").toMap();
+        preferences["show_full_url"] = true;
+        preferences["address_buttons_always"] = true;
+        shell.backend().command({ { "type", "preferences" }, { "preferences", preferences } });
+        QTRY_COMPARE(root->property("displayAddress").toString(), QString("https://example.org/path?q=1"));
+        auto* address = findVisualItem(root, "addressField");
+        QVERIFY(address);
+        QTRY_VERIFY(address->property("controlsShown").toBool());
+        QVERIFY(shell.backend().error().isEmpty());
+    }
     void visibleControlsHoverAcrossSettings()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);
@@ -81,7 +164,7 @@ private slots:
         root->setProperty("panel", "appearance");
         QObject* settings = nullptr;
         QTRY_VERIFY((settings = root->findChild<QObject*>("settingsPanel")));
-        for (auto const& category : {"appearance", "tabs", "privacy", "shortcuts", "about"}) {
+        for (auto const& category : {"Appearance", "Tabs & spaces", "Search", "Privacy", "Shortcuts", "About Kyo"}) {
             settings->setProperty("category", category);
             QTest::qWait(20);
             hoverVisible(hoverVisible, root);

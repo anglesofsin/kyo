@@ -14,7 +14,7 @@ Rectangle {
     function tr(en, pt) { return portuguese ? (pt || SettingsLocale.text(en,"pt-BR")) : en; }
     // Preserve callers using the original category names; internal IDs stay locale-independent.
     onCategoryChanged: {
-        const aliases = {"Appearance":"appearance", "Tabs & spaces":"tabs", "Privacy":"privacy", "Shortcuts":"shortcuts", "About Kyo":"about"};
+        const aliases = {"Appearance":"appearance", "Tabs & spaces":"tabs", "Privacy":"privacy", "Shortcuts":"shortcuts", "About Kyo":"about", "Search":"search"};
         if (aliases[category]) category = aliases[category];
     }
     readonly property int sidebarWidth: width < 680 ? 138 : 210
@@ -152,7 +152,7 @@ Rectangle {
         x: settings.sidebarWidth
         width: parent.width - settings.sidebarWidth
         height: parent.height
-        sourceComponent: settings.category === "appearance" ? appearance : settings.category === "shortcuts" ? shortcutEditor : settings.category === "passwords" ? vaultEditor : preferences
+        sourceComponent: settings.category === "appearance" ? appearance : settings.category === "shortcuts" ? shortcutEditor : settings.category === "passwords" ? vaultEditor : settings.category === "search" ? searchSettings : preferences
     }
     Component {
         id: vaultEditor
@@ -169,6 +169,10 @@ Rectangle {
             border.width: 0
             radius: 16
         }
+    }
+    Component {
+        id: searchSettings
+        SearchSettings { shell: settings.shell }
     }
     Component {
         id: preferences
@@ -281,9 +285,9 @@ Rectangle {
                             }
                             KyoCombo {
                                 dark: shell.dark
-                                model: ["DuckDuckGo", "Brave", "Google"]
-                                currentIndex: ["duckduckgo", "brave", "google"].indexOf(shell.browserState.preferences.search)
-                                onActivated: settings.preference("search", ["duckduckgo", "brave", "google"][currentIndex])
+                                model: ["DuckDuckGo", "Brave", "Google"].concat((shell.browserState.preferences.custom_search_engines || []).map(e => e.name))
+                                currentIndex: ["duckduckgo", "brave", "google"].concat((shell.browserState.preferences.custom_search_engines || []).map(e => "custom:" + e.keyword)).indexOf(shell.browserState.preferences.search)
+                                onActivated: settings.preference("search", ["duckduckgo", "brave", "google"].concat((shell.browserState.preferences.custom_search_engines || []).map(e => "custom:" + e.keyword))[currentIndex])
                             }
                         }
                         RowLayout {
@@ -335,6 +339,28 @@ Rectangle {
                                 currentIndex: ["top", "bottom", "next"].indexOf(shell.browserState.preferences.new_tab_position || "bottom")
                                 onActivated: settings.preference("new_tab_position", ["top", "bottom", "next"][currentIndex])
                             }
+                        }
+                        PreferenceRow {
+                            shell: settings.shell
+                            visible: settings.category === "Tabs & spaces"
+                            setting: "new_tab_opens"
+                            label: qsTr("New tab opens")
+                            choices: [qsTr("New tab page"), qsTr("Command bar")]
+                            values: ["page", "command"]
+                        }
+                        PreferenceRow {
+                            shell: settings.shell
+                            visible: settings.category === "Tabs & spaces"
+                            setting: "tab_switcher_order"
+                            label: qsTr("Tab switcher order")
+                            choices: [qsTr("Recently used"), qsTr("Tab order")]
+                            values: ["recent", "inOrder"]
+                        }
+                        PreferenceRow {
+                            shell: settings.shell
+                            visible: settings.category === "Privacy"
+                            setting: "history_suggestions"
+                            label: qsTr("Include history in address suggestions")
                         }
                         RowLayout {
                             visible: (settings.category === "tabs" || settings.category === "navigation")

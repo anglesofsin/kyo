@@ -227,6 +227,13 @@ bool KyoAdapter::eventFilter(QObject* object, QEvent* event)
     }
     if (event->type() == QEvent::KeyPress && key->isAutoRepeat())
         return true;
+    if (action == "tab_switcher_forward" || action == "tab_switcher_backward") {
+        if (event->type() == QEvent::KeyPress) {
+            m_shell->quick().setFocus(Qt::ShortcutFocusReason);
+            if (auto* root=m_shell->quick().rootObject()) QMetaObject::invokeMethod(root,"openTabSwitcher",Q_ARG(QVariant,QVariant(action == "tab_switcher_backward")));
+        }
+        event->accept(); return true;
+    }
     if (action == "next_tab" || action == "previous_tab" || (action.startsWith("tab_") && action.size() == 5) || QStringList{"duplicate","pin","mute","close_others","close_right","unsplit"}.contains(action)) {
         if (event->type() == QEvent::KeyPress) m_shell->backend().command({{"type","activate_shortcut"},{"action",action}});
         event->accept(); return true;
@@ -580,9 +587,14 @@ void KyoAdapter::execute(QVariantMap const& effect)
     m_applying = true;
     auto type = effect.value("type").toString();
     auto id = effect.value("id").toULongLong();
-    if (type == "open_profile") {
+    if (type == "show_command") {
+        showCommandBar();
+    } else if (type == "open_profile") {
         if (!QProcess::startDetached(QCoreApplication::applicationFilePath(), { "--profile=" + effect.value("name").toString() }))
             m_shell->backend().fail(tr("The profile could not be opened."));
+    } else if (type == "clear_history_since") {
+        if (m_window.is_private() == WebView::IsPrivate::No)
+            Application::history_store().remove_entries_accessed_since(UnixDateTime::from_seconds_since_epoch(effect.value("since").toLongLong()));
     } else if (type == "remove_history") {
         if (m_window.is_private() == WebView::IsPrivate::No)
             Application::history_store().remove_entry_for_url(parsedURL(effect.value("url").toString()));

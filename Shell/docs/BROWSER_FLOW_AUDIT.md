@@ -51,3 +51,40 @@ This is a bounded audit, not full Ardia parity or a guarantee of no crashes.
 Remaining coverage includes beforeunload cancellation, IME, file/permission/TLS
 native dialogs, downloads, multiwindow recovery, opener-aware closing, bookmark
 folders/reordering and broad GPU/platform checks. See PARITY.md for other gaps.
+
+## Subsequent shell checkpoints
+
+- `3286c51db26`: new-tab placement (top, bottom, next to current), with
+  background-focus and single-home regression coverage.
+- `a21c4b9f2b5`: pinned home addresses and return/update commands, reopen policy,
+  selectable close successor and close-other/after actions using native close
+  requests. 52 Rust tests and 16 Qt cases passed; preview captures in
+  `output/kyo-pins-ui`. These shell changes are not in the last built full browser.
+
+Implemented next: compact Ctrl+Tab switcher with modifier-release commit and Escape
+cancellation; full address and persistent address buttons; history-suggestion
+privacy preference; command-bar new-tab preference. Also day sections, timed
+history deletion, collection link copying, and bookmark-all in the current space.
+
+Validation: 58 Rust tests, strict Clippy, 18 QtTest cases and 17 OpenGL shell
+captures in `output/kyo-collections-ui`; native build 34 passed against Ladybird
+`f6c1af9e2bc`. Ten IPC cases passed. Native flow evidence:
+`output/kyo-collections-switcher-browser/result.json` (14 checks). An earlier
+run failed the rapid-close settling assertion; subsequent runs passed, so that
+intermittent timing/lifecycle case remains open rather than being declared fixed.
+No motor replacement or new rendering engine is introduced.
+
+## Custom search checkpoint
+
+The Rust shell now validates up to 32 custom engines (name, keyword and web URL
+with one `{query}` placeholder). Default-engine selection and `@keyword query`
+are supported. Direct URLs retain the existing scheme policy; search text is
+encoded before substitution. The settings page supports add/update/remove and
+removing the default custom engine resets the default to DuckDuckGo.
+
+61 Rust tests and strict Clippy passed. The isolated Qt suite passed 19 cases,
+including adding an engine through the settings controls and resolving a query;
+17 OpenGL chrome captures passed in `output/kyo-custom-search-ui`. The settings
+screenshot was inspected at `output/kyo-custom-search/settings.png`.
+These search changes are preview-validated and are not yet compiled into the
+full browser executable. Build 34 remains the last validated full runtime.

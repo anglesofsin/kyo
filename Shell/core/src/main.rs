@@ -157,7 +157,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     Command::Query { .. }
                     | Command::RequestClose { .. }
                     | Command::Native { .. }
-                    | Command::CopyValue { .. } => false,
+                    | Command::CopyValue { .. }
+                    | Command::CopyLink { .. } => false,
                     Command::CloseTab { id } | Command::EngineUpdate { id, .. } => {
                         state.tabs.iter().any(|tab| tab.id == *id)
                     }

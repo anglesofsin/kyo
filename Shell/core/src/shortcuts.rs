@@ -60,12 +60,18 @@ pub const DEFAULTS: &[(&str, &str, &str)] = &[
     ("stop", "Stop loading", "Ctrl+."),
     ("close_window", "Close window", "Ctrl+Shift+W"),
     ("open_file", "Open file", "Ctrl+O"),
+    ("tab_switcher_forward", "Recent tab switcher", "Ctrl+Tab"),
+    (
+        "tab_switcher_backward",
+        "Recent tab switcher backwards",
+        "Ctrl+Shift+Tab",
+    ),
 ];
 pub fn defaults(id: &str, key: &str) -> Vec<String> {
     let mut keys = if key.is_empty() { vec![] } else { vec![key.to_string()] };
     let aliases: &[&str] = match id {
-        "next_tab" => &["Ctrl+Tab", "Ctrl+Shift+]"],
-        "previous_tab" => &["Ctrl+Shift+Tab", "Ctrl+Shift+["],
+        "next_tab" => &["Ctrl+Shift+]"],
+        "previous_tab" => &["Ctrl+Shift+["],
         "force_reload" => &["Shift+F5"],
         "find_next" => &["F3"],
         "find_previous" => &["Shift+F3"],
