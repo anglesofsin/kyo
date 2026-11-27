@@ -253,11 +253,11 @@ Rectangle {
             clip: true
             reuseItems: true
             model: {
-                const query = filter.text.toLowerCase();
+                const query = String(filter.text).toLowerCase();
                 if (panel.kind === "history")
-                    return (shell.browserState.history || []).filter(item => (item.title + item.url).toLowerCase().includes(query)).map(item => Object.assign({}, item, {day: Qt.formatDate(new Date(item.at * 1000), Qt.DefaultLocaleLongDate)}));
-                const folders = panel.folders.filter(f => (query.length > 0 || (f.parent || null) === panel.currentFolder) && f.name.toLowerCase().includes(query)).map(f => ({id: f.id, title: f.name, url: "", isFolder: true}));
-                const entries = (shell.browserState.bookmarks || []).filter(item => (query.length > 0 || (item.folder || null) === panel.currentFolder) && (item.title + item.url).toLowerCase().includes(query));
+                    return (shell.browserState.history || []).filter(item => String(item.title + item.url).toLowerCase().includes(query)).map(item => Object.assign({}, item, {day: Qt.formatDate(new Date(item.at * 1000), Qt.locale().dateFormat())}));
+                const folders = panel.folders.filter(f => (query.length > 0 || (f.parent || null) === panel.currentFolder) && String(f.name).toLowerCase().includes(query)).map(f => ({id: f.id, title: f.name, url: "", isFolder: true}));
+                const entries = (shell.browserState.bookmarks || []).filter(item => (query.length > 0 || (item.folder || null) === panel.currentFolder) && String(item.title + item.url).toLowerCase().includes(query));
                 return folders.concat(entries);
             }
             section.property: panel.kind === "history" ? "day" : ""
@@ -284,6 +284,7 @@ Rectangle {
                 hoverEnabled: true
                 focusPolicy: Qt.TabFocus
                 Accessible.name: modelData.title || modelData.url
+                Accessible.selected: panel.selectedIds.includes(modelData.id)
                 background: Rectangle {
                     radius: 7
                     color: panel.selectedIds.includes(entryRow.modelData.id) ? (shell.dark ? "#304d7195" : "#204d7195") : entryRow.hovered || entryRow.visualFocus ? (shell.dark ? "#18ffffff" : "#0d000000") : "transparent"

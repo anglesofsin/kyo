@@ -45,6 +45,12 @@ implementation pass is complete. Do not describe source additions below as teste
 - Native background-tab adoption preserves focus and distinguishes real blank
   documents from Kyo home. Background links in next-to-current mode retain
   opening order, opener identity and folder placement without splitting panes.
+- Shared neutral chrome colors across menus, actions, fields, combo boxes and
+  tooltips; settings actions reuse the shared button. Switch motion respects
+  reduced-motion settings and keyboard focus is distinct from pointer focus.
+- Static QML audit corrected a final-property naming conflict, the settings
+  snapshot/state collision, unsupported date-format enum and parent-chain
+  references in window controls, bookmarks, folders and appearance choices.
 - New Rust/Qt regression cases and an isolated reader integration test are written
   but have NOT been run against these additions.
 
@@ -71,3 +77,12 @@ Use source inspection and formatting/syntax checks during this pass. Do not run
 CMake, Cargo build/check/test, Qt tests or rebuild the engine until the compilation
 checkpoint requested by the user. Historical passing tests in other audit documents
 are historical evidence only; they do not validate this current checkout.
+
+## Latest source-only verification
+
+The Qt 6.11 qmllint analyzer processed all 33 QML sources using the installed
+module import path: no reported errors, missing-property or property-override
+warnings. Unqualified-access (1,238) and unused-import (2) warnings remain;
+this is not a clean lint result or a runtime/visual pass. Rust sources were
+formatted/parsed with the installed rustfmt and Python test sources parsed
+with ast.parse. git diff --check passed. No compilation or tests executed.

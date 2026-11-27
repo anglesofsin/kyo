@@ -48,7 +48,7 @@ Item {
     readonly property var visibleTabs: (browserState.tabs || []).filter(t => t.space === browserState.active_space)
     readonly property var activeTab: (browserState.tabs || []).find(t => t.id === browserState.active_tab)
     readonly property string activeUrl: activeTab ? activeTab.url : "about:newtab"
-    readonly property bool newTab: activeUrl === "about:newtab" || activeUrl === "about:blank"
+    readonly property bool newTab: activeUrl === "about:newtab"
     readonly property bool bookmarksBarVisible: !!browserState.preferences && (browserState.preferences.bookmarks_bar === "always" || (browserState.preferences.bookmarks_bar === "newTab" && newTab))
     readonly property int bookmarksBarHeight: bookmarksBarVisible ? Math.round(30 * uiScale) : 0
     property var bookmarkFolder: null
@@ -385,7 +385,7 @@ Item {
             KyoButton {
                 reducedMotion: appShell.look.reduced_motion
                 symbol: "◧"
-                mirrored: appShell.sidebarOnRight
+                iconMirrored: appShell.sidebarOnRight
                 text: qsTr("Toggle sidebar")
                 dark: appShell.dark
                 visible: !look.toolbar_in_sidebar || sidebarWidth === 0

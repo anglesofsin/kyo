@@ -14,6 +14,7 @@ RowLayout {
         model: ["#ff5f57", "#febc2e", "#28c840"]
         delegate: Button {
             focusPolicy: Qt.TabFocus
+            hoverEnabled: true
             id: windowButton
             objectName: "windowControl-" + index
             required property string modelData
@@ -25,7 +26,7 @@ RowLayout {
             Accessible.name: [qsTr("Close window"), qsTr("Minimize window"), qsTr("Maximize window")][index]
             background: Rectangle {
                 radius: 7
-                color: parent.modelData
+                color: windowButton.modelData
                 border.width: windowButton.visualFocus ? 2 : 1
                 border.color: windowButton.visualFocus ? "#5589d6" : "#18000000"
             }

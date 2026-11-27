@@ -643,6 +643,14 @@ void KyoAdapter::execute(QVariantMap const& effect)
         auto& t = pending ? *pending : m_window.new_tab_from_url(parsedURL(effect.value("url").toString()), background ? Web::HTML::ActivateTab::No : Web::HTML::ActivateTab::Yes, BrowserWindow::TabLocation::end());
         t.setProperty("kyoPending", false);
         attach(id, t);
+        if (pending) {
+            // A native navigation can start or finish while the worker assigns
+            // its shell ID. Catch up after this effect's reentrancy guard clears.
+            QTimer::singleShot(0, this, [this, page = QPointer<Tab>(&t), id] {
+                if (page && tab(id) == page.data())
+                    metadataChanged(*page, true);
+            });
+        }
         if (!background)
             activate(id);
     } else if (type == "navigate") {

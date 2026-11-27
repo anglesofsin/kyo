@@ -4,11 +4,12 @@ import QtQuick.Controls.Basic
 
 Button {
     id: control
+    ChromeColors { id: colors; dark: control.dark }
     property string symbol: ""
     property bool dark: false
     property bool reducedMotion: false
     property bool selected: false
-    property bool mirrored: false
+    property bool iconMirrored: false
     property bool hintEnabled: ["▥", "♪", "home", "briefcase", "book", "coffee", "globe", "circle"].includes(symbol)
     property color ink: dark ? "#e4e1e4" : "#484448"
     property int size: 30
@@ -60,7 +61,7 @@ Button {
         height: control.renderedGlyphSize
         sourceSize.width: Math.round(control.renderedGlyphSize * 2)
         sourceSize.height: Math.round(control.renderedGlyphSize * 2)
-        mirror: control.mirrored
+        mirror: control.iconMirrored
         visible: control.iconName.length > 0
         source: control.iconName ? "icons/" + (control.dark ? "dark/" : "") + control.iconName + ".png" : ""
         opacity: control.enabled ? 1 : 0.35
@@ -71,7 +72,7 @@ Button {
         color: control.down ? (control.dark ? "#30ffffff" : "#18000000") : control.selected || control.hovered ? (control.dark ? "#18ffffff" : "#0d000000") : "transparent"
         Behavior on color { ColorAnimation { duration: control.reducedMotion ? 0 : 90 } }
         border.width: control.visualFocus ? 1 : 0
-        border.color: control.dark ? "#b4a8bd" : "#8b7d93"
+        border.color: colors.focus
     }
     KyoToolTip {
         parent: control

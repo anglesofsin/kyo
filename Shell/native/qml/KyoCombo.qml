@@ -4,7 +4,9 @@ import QtQuick.Controls.Basic
 
 ComboBox {
     id: control
+    ChromeColors { id: colors; dark: control.dark }
     focusPolicy: Qt.TabFocus
+    hoverEnabled: true
     property bool dark: false
     implicitWidth: 154
     implicitHeight: 32
@@ -16,7 +18,7 @@ ComboBox {
         textFormat: Text.PlainText
         text: control.displayText
         font: control.font
-        color: control.dark ? "#f0f0f2" : "#353b38"
+        color: colors.text
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
     }
@@ -31,11 +33,12 @@ ComboBox {
     }
     background: Rectangle {
         radius: 7
-        color: control.dark ? "#383c3e" : "#efF1ee"
+        color: control.down ? colors.pressed : control.hovered ? colors.hover : colors.surface
         border.width: 1
-        border.color: control.visualFocus ? "#73998a" : control.dark ? "#22ffffff" : "#18000000"
+        border.color: control.visualFocus ? colors.focus : colors.border
     }
     delegate: ItemDelegate {
+        id: option
         required property int index
         required property var modelData
         width: control.width
@@ -43,8 +46,8 @@ ComboBox {
         text: control.textRole ? (typeof modelData === "object" ? modelData[control.textRole] : model[control.textRole]) : modelData
         contentItem: Text {
             textFormat: Text.PlainText
-            text: parent.text
-            color: control.dark ? "#eeeeef" : "#303635"
+            text: option.text
+            color: colors.text
             font.family: kyoFontFamily
             font.pixelSize: 12
             elide: Text.ElideRight
@@ -52,7 +55,7 @@ ComboBox {
         }
         background: Rectangle {
             radius: 5
-            color: parent.highlighted ? (control.dark ? "#535b57" : "#dfe8e2") : "transparent"
+            color: option.highlighted ? colors.selection : "transparent"
         }
         highlighted: control.highlightedIndex === index
     }
@@ -71,9 +74,9 @@ ComboBox {
         }
         background: Rectangle {
             radius: 9
-            color: control.dark ? "#2d3132" : "#fcfcfb"
+            color: colors.panel
             border.width: 1
-            border.color: control.dark ? "#30ffffff" : "#20000000"
+            border.color: colors.border
         }
     }
 }

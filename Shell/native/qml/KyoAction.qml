@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 
 Button {
     id: action
+    ChromeColors { id: colors; dark: action.dark }
     focusPolicy: Qt.TabFocus
     property bool dark: false
     property bool reducedMotion: false
@@ -19,7 +20,7 @@ Button {
         textFormat: Text.PlainText
         font.family: kyoFontFamily
         font.pixelSize: 12
-        color: action.destructive ? (action.dark ? "#ffaaa4" : "#a83e36") : action.dark ? "#eeeaf0" : "#353139"
+        color: action.destructive ? colors.destructive : colors.text
         opacity: action.enabled ? 1 : 0.4
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
@@ -27,9 +28,9 @@ Button {
     }
     background: Rectangle {
         radius: 7
-        color: action.down ? (action.dark ? "#514a58" : "#d9d5de") : action.hovered ? (action.dark ? "#443e4b" : "#e4e0e9") : action.dark ? "#37323d" : "#eeebf1"
+        color: action.down ? colors.pressed : action.hovered && action.enabled ? colors.hover : colors.surface
         Behavior on color { ColorAnimation { duration: action.reducedMotion ? 0 : 100 } }
         border.width: 1
-        border.color: action.visualFocus ? "#8097b8" : action.dark ? "#20ffffff" : "#16000000"
+        border.color: action.visualFocus ? colors.focus : colors.border
     }
 }

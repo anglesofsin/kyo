@@ -32,7 +32,7 @@ Item {
             KyoButton {
                 reducedMotion: shell.look.reduced_motion
                 symbol: "◧"
-                mirrored: shell.sidebarOnRight
+                iconMirrored: shell.sidebarOnRight
                 text: qsTr("Toggle sidebar")
                 dark: shell.dark
                 visible: shell.look.toolbar_in_sidebar
@@ -129,7 +129,7 @@ Item {
                     background: Rectangle {
                         radius: 10
                         color: shell.dark ? "#16ffffff" : "#60ffffff"
-                        border.color: shell.browserState.active_tab === parent.modelData.id ? "#609093a0" : "#20ffffff"
+                        border.color: shell.browserState.active_tab === pinnedButton.modelData.id ? "#609093a0" : "#20ffffff"
                         border.width: 1
                     }
                     KyoToolTip {
@@ -208,7 +208,7 @@ Item {
                                 }
                             }
                             background: Rectangle {
-                                color: parent.hovered ? "#10000000" : "transparent"
+                                color: folderButton.hovered ? "#10000000" : "transparent"
                                 radius: 7
                             }
                             onPressAndHold: folderMenu.popup()

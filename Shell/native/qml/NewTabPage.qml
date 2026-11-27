@@ -131,6 +131,7 @@ Item {
             Repeater {
                 model: (shell.browserState.bookmarks || []).slice(0, 8)
                 delegate: Button {
+                    id: bookmarkButton
                     required property var modelData
                     implicitWidth: 108
                     implicitHeight: 70
@@ -144,7 +145,7 @@ Item {
                             Text {
                                 textFormat: Text.PlainText
                                 anchors.centerIn: parent
-                                text: parent.parent.parent.modelData.title.slice(0, 1).toUpperCase()
+                                text: bookmarkButton.modelData.title.slice(0, 1).toUpperCase()
                                 color: shell.ink
                                 font.family: kyoFontFamily
                                 font.pixelSize: 16
@@ -152,7 +153,7 @@ Item {
                         }
                         Text {
                             textFormat: Text.PlainText
-                            text: parent.parent.modelData.title
+                            text: bookmarkButton.modelData.title
                             color: shell.muted
                             font.family: kyoFontFamily
                             font.pixelSize: 10
@@ -163,7 +164,7 @@ Item {
                     }
                     background: Rectangle {
                         radius: 10
-                        color: parent.hovered ? "#10808080" : "transparent"
+                        color: bookmarkButton.hovered ? "#10808080" : "transparent"
                     }
                     onClicked: shell.send({
                         type: "navigate",

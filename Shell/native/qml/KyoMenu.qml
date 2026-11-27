@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 
 Menu {
     id: menu
+    ChromeColors { id: colors; dark: menu.dark }
     popupType: backend.nativeContent ? Popup.Window : Popup.Item
     property bool dark: false
     property bool reducedMotion: false
@@ -13,16 +14,16 @@ Menu {
     rightPadding: 5
     overlap: 4
     implicitWidth: Math.max(280, implicitContentWidth + 10)
-    palette.window: dark ? "#2c2b2f" : "#f8f7f9"
-    palette.windowText: dark ? "#f2eff3" : "#29262b"
-    palette.text: dark ? "#f2eff3" : "#29262b"
-    palette.highlight: dark ? "#5c657d" : "#dce2ee"
-    palette.highlightedText: dark ? "#f2eff3" : "#29262b"
+    palette.window: colors.panel
+    palette.windowText: colors.text
+    palette.text: colors.text
+    palette.highlight: colors.selection
+    palette.highlightedText: colors.text
     background: Rectangle {
         radius: 10
         color: menu.palette.window
         border.width: 1
-        border.color: menu.dark ? "#3dffffff" : "#26000000"
+        border.color: colors.border
         layer.enabled: true
     }
     enter: Transition {

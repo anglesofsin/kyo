@@ -7,23 +7,23 @@ ColumnLayout {
     required property var shell
     function tr(value) { let language=shell.browserState.preferences.ui_language || "system"; return SettingsLocale.text(value, language === "system" ? Qt.locale().name : language); }
     required property string category
-    readonly property var state:backend.engineState
+    readonly property var engineSnapshot:backend.engineState
     function change(action,value) { backend.engineSettings({action:action,value:value}); }
     Component.onCompleted:backend.engineSettings({action:"refresh"})
-    Label { textFormat:Text.PlainText; visible:!panel.state.available; text:panel.tr("Available in the complete browser."); color:shell.muted }
-    Label { textFormat:Text.PlainText; text:panel.state.error || ""; visible:!!text; color:shell.ink; wrapMode:Text.Wrap; Layout.fillWidth:true }
-    ColumnLayout { visible:!!panel.state.available; Layout.fillWidth:true
-        KyoSwitch { dark:shell.dark; Layout.fillWidth:true; visible:panel.category==="privacy"; text:panel.tr("Global Privacy Control"); checked:!!panel.state.gpc; onClicked:panel.change("gpc",checked) }
-        KyoSwitch { dark:shell.dark; Layout.fillWidth:true; visible:panel.category==="privacy"; text:panel.tr("Block unwanted content"); checked:!!panel.state.contentBlocker; onClicked:panel.change("contentBlocker",checked) }
-        SettingsTextField { dark: shell.dark; id:languages; visible:panel.category==="languages"; text:(panel.state.languages||[]).join(", "); placeholderText:"pt-BR, en"; Layout.fillWidth:true }
+    Label { textFormat:Text.PlainText; visible:!panel.engineSnapshot.available; text:panel.tr("Available in the complete browser."); color:shell.muted }
+    Label { textFormat:Text.PlainText; text:panel.engineSnapshot.error || ""; visible:!!text; color:shell.ink; wrapMode:Text.Wrap; Layout.fillWidth:true }
+    ColumnLayout { visible:!!panel.engineSnapshot.available; Layout.fillWidth:true
+        KyoSwitch { reducedMotion: shell.look.reduced_motion; dark:shell.dark; Layout.fillWidth:true; visible:panel.category==="privacy"; text:panel.tr("Global Privacy Control"); checked:!!panel.engineSnapshot.gpc; onClicked:panel.change("gpc",checked) }
+        KyoSwitch { reducedMotion: shell.look.reduced_motion; dark:shell.dark; Layout.fillWidth:true; visible:panel.category==="privacy"; text:panel.tr("Block unwanted content"); checked:!!panel.engineSnapshot.contentBlocker; onClicked:panel.change("contentBlocker",checked) }
+        SettingsTextField { dark: shell.dark; id:languages; visible:panel.category==="languages"; text:(panel.engineSnapshot.languages||[]).join(", "); placeholderText:"pt-BR, en"; Layout.fillWidth:true }
         SettingsAction { dark: shell.dark; visible:panel.category==="languages"; text:panel.tr("Apply page languages"); onClicked:panel.change("languages",languages.text) }
         SettingsAction { dark: shell.dark; visible:panel.category==="downloads"; text:panel.tr("Choose download folder…"); onClicked:panel.change("downloadDirectory",null) }
-        Label { textFormat:Text.PlainText; visible:panel.category==="downloads"; text:panel.state.downloadDirectory||""; color:shell.ink; Layout.fillWidth:true; wrapMode:Text.Wrap }
-        KyoSwitch { dark:shell.dark; Layout.fillWidth:true; visible:panel.category==="downloads"; text:panel.tr("Ask where to save files"); checked:!!panel.state.askDownloadPath; onClicked:panel.change("askDownloadPath",checked) }
+        Label { textFormat:Text.PlainText; visible:panel.category==="downloads"; text:panel.engineSnapshot.downloadDirectory||""; color:shell.ink; Layout.fillWidth:true; wrapMode:Text.Wrap }
+        KyoSwitch { reducedMotion: shell.look.reduced_motion; dark:shell.dark; Layout.fillWidth:true; visible:panel.category==="downloads"; text:panel.tr("Ask where to save files"); checked:!!panel.engineSnapshot.askDownloadPath; onClicked:panel.change("askDownloadPath",checked) }
         ColumnLayout {
             visible:panel.category === "search"; Layout.fillWidth:true
             Repeater {
-                model: panel.state.engines || []
+                model: panel.engineSnapshot.engines || []
                 delegate: RowLayout {
                     required property var modelData
                     Label { textFormat:Text.PlainText; text:modelData.name; color:shell.ink; Layout.fillWidth:true }
@@ -38,26 +38,26 @@ ColumnLayout {
         RowLayout {
             visible:panel.category === "navigation"
             Label { textFormat:Text.PlainText; text:panel.tr("Default page zoom"); color:shell.ink }
-            SpinBox { from:25; to:500; stepSize:25; value:Math.round((panel.state.zoom || 1)*100); onValueModified:panel.change("zoom",value/100) }
+            SpinBox { from:25; to:500; stepSize:25; value:Math.round((panel.engineSnapshot.zoom || 1)*100); onValueModified:panel.change("zoom",value/100) }
         }
         ColumnLayout {
             visible:panel.category === "permissions" || panel.category === "privacy"
             Layout.fillWidth:true
             Label { textFormat:Text.PlainText; text:panel.tr("Browsing data"); color:shell.ink; font.pixelSize:15 }
-            SettingsAction { dark:shell.dark; text:panel.tr("Inspect stored data"); enabled:!panel.state.dataBusy; onClicked:panel.change("inspectData",null) }
-            Label { textFormat:Text.PlainText; color:shell.muted; visible:panel.state.cacheBytes !== undefined; text:panel.tr("Cache")+": "+((panel.state.cacheBytes||0)/1048576).toFixed(1)+" MiB · "+panel.tr("Site data")+": "+((panel.state.siteBytes||0)/1048576).toFixed(1)+" MiB"; Layout.fillWidth:true; wrapMode:Text.Wrap }
-            KyoSwitch { dark:shell.dark; Layout.fillWidth:true; id:clearCache; text:panel.tr("Cache"); checked:true }
-            KyoSwitch { dark:shell.dark; Layout.fillWidth:true; id:clearHistory; text:panel.tr("History"); checked:false }
-            KyoSwitch { dark:shell.dark; Layout.fillWidth:true; id:clearSites; text:panel.tr("Cookies and site data"); checked:false }
-            SettingsAction { dark:shell.dark; text:panel.tr("Clear selected data…"); enabled:!panel.state.dataBusy && (clearCache.checked||clearHistory.checked||clearSites.checked); onClicked:clearConfirm.open() }
-            Label { textFormat:Text.PlainText; visible:!!panel.state.cleared; color:shell.ink; text:panel.tr("Selected data cleared.") }
+            SettingsAction { dark:shell.dark; text:panel.tr("Inspect stored data"); enabled:!panel.engineSnapshot.dataBusy; onClicked:panel.change("inspectData",null) }
+            Label { textFormat:Text.PlainText; color:shell.muted; visible:panel.engineSnapshot.cacheBytes !== undefined; text:panel.tr("Cache")+": "+((panel.engineSnapshot.cacheBytes||0)/1048576).toFixed(1)+" MiB · "+panel.tr("Site data")+": "+((panel.engineSnapshot.siteBytes||0)/1048576).toFixed(1)+" MiB"; Layout.fillWidth:true; wrapMode:Text.Wrap }
+            KyoSwitch { reducedMotion: shell.look.reduced_motion; dark:shell.dark; Layout.fillWidth:true; id:clearCache; text:panel.tr("Cache"); checked:true }
+            KyoSwitch { reducedMotion: shell.look.reduced_motion; dark:shell.dark; Layout.fillWidth:true; id:clearHistory; text:panel.tr("History"); checked:false }
+            KyoSwitch { reducedMotion: shell.look.reduced_motion; dark:shell.dark; Layout.fillWidth:true; id:clearSites; text:panel.tr("Cookies and site data"); checked:false }
+            SettingsAction { dark:shell.dark; text:panel.tr("Clear selected data…"); enabled:!panel.engineSnapshot.dataBusy && (clearCache.checked||clearHistory.checked||clearSites.checked); onClicked:clearConfirm.open() }
+            Label { textFormat:Text.PlainText; visible:!!panel.engineSnapshot.cleared; color:shell.ink; text:panel.tr("Selected data cleared.") }
         }
         ColumnLayout {
             visible:panel.category === "permissions"
             Layout.fillWidth:true
-            Label { textFormat:Text.PlainText; text:panel.state.siteOrigin || ""; color:shell.ink; Layout.fillWidth:true; wrapMode:Text.Wrap }
+            Label { textFormat:Text.PlainText; text:panel.engineSnapshot.siteOrigin || ""; color:shell.ink; Layout.fillWidth:true; wrapMode:Text.Wrap }
             Repeater {
-                model:panel.state.sitePermissions || []
+                model:panel.engineSnapshot.sitePermissions || []
                 delegate:RowLayout {
                     required property var modelData
                     Label { textFormat:Text.PlainText; text:modelData.name; color:shell.ink; Layout.fillWidth:true }
@@ -70,7 +70,7 @@ ColumnLayout {
             }
             SettingsAction { dark:shell.dark; text:panel.tr("Reset this site's permissions"); onClicked:panel.change("resetSitePermissions",null) }
         }
-        Repeater { model:panel.category==="permissions" ? panel.state.permissions||[] : []; delegate:KyoSwitch { dark:shell.dark; Layout.fillWidth:true; required property var modelData; text:panel.tr("Block ")+modelData.name; checked:modelData.blocked; onClicked:backend.engineSettings({action:"permission",name:modelData.name,value:checked}) } }
+        Repeater { model:panel.category==="permissions" ? panel.engineSnapshot.permissions||[] : []; delegate:KyoSwitch { reducedMotion: shell.look.reduced_motion; dark:shell.dark; Layout.fillWidth:true; required property var modelData; text:panel.tr("Block ")+modelData.name; checked:modelData.blocked; onClicked:backend.engineSettings({action:"permission",name:modelData.name,value:checked}) } }
     }
     Dialog {
         id:clearConfirm; implicitWidth:360; title:panel.tr("Clear selected browsing data?"); modal:true; standardButtons:Dialog.Yes|Dialog.Cancel

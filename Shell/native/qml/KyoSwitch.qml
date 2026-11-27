@@ -4,7 +4,9 @@ import QtQuick.Controls.Basic
 
 Switch {
     id: control
+    ChromeColors { id: colors; dark: control.dark }
     property bool dark: false
+    property bool reducedMotion: false
     padding: 0
     implicitHeight: 32
     indicator: Rectangle {
@@ -14,13 +16,14 @@ Switch {
         height: 20
         radius: 10
         color: control.checked ? "#73998a" : control.dark ? "#55595d" : "#d9ddda"
-        border.width: control.activeFocus ? 2 : 0
-        border.color: "#5589d6"
+        border.width: control.visualFocus ? 2 : 0
+        border.color: colors.focus
         Rectangle {
             width: 16
             height: 16
             radius: 8
             x: control.checked ? 16 : 2
+            Behavior on x { NumberAnimation { duration: control.enabled && control.visible && !control.reducedMotion ? 90 : 0 } }
             y: 2
             color: "white"
         }
@@ -30,7 +33,7 @@ Switch {
         text: control.text
         font.family: kyoFontFamily
         font.pixelSize: 12
-        color: control.dark ? "#eeeeef" : "#303635"
+        color: colors.text
         verticalAlignment: Text.AlignVCenter
         rightPadding: 48
         wrapMode: Text.WordWrap

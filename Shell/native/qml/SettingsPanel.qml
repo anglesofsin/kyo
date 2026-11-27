@@ -269,6 +269,7 @@ Rectangle {
                                         }
                                     }
                                     KyoSwitch {
+                                        reducedMotion: shell.look.reduced_motion
                                         dark: shell.dark
                                         checked: !!shell.browserState.preferences[modelData.key]
                                         onToggled: settings.preference(modelData.key, checked)
@@ -321,6 +322,7 @@ Rectangle {
                                 Layout.fillWidth: true
                             }
                             KyoSwitch {
+                                reducedMotion: shell.look.reduced_motion
                                 dark: shell.dark
                                 checked: shell.browserState.preferences.pinned_reopen_at_home !== false
                                 onToggled: settings.preference("pinned_reopen_at_home", checked)
@@ -457,6 +459,7 @@ Rectangle {
                                 { key: "reduced_transparency", name: settings.tr("Reduce transparency", "Reduzir transparência") }
                             ] : []
                             delegate: KyoSwitch {
+                                reducedMotion: shell.look.reduced_motion
                                 required property var modelData
                                 Layout.fillWidth: true
                                 text: modelData.name
@@ -471,6 +474,7 @@ Rectangle {
                             }
                         }
                         KyoSwitch {
+                            reducedMotion: shell.look.reduced_motion
                             visible: settings.category === "accessibility"
                             text:settings.tr("High contrast text", "Texto com alto contraste")
                             dark:shell.dark; checked:!!shell.browserState.preferences.high_contrast

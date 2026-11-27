@@ -28,6 +28,20 @@ static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 class ShellTest : public QObject {
     Q_OBJECT
 private slots:
+    void blankDocumentDoesNotBecomeShellHome()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        auto* root = shell.quick().rootObject();
+        QTRY_VERIFY(root->property("newTab").toBool());
+        shell.backend().command({ { "type", "navigate" }, { "input", "about:blank" } });
+        QTRY_COMPARE(root->property("activeUrl").toString(), QString("about:blank"));
+        QVERIFY(!root->property("newTab").toBool());
+        shell.backend().command({ { "type", "navigate" }, { "input", "about:newtab" } });
+        QTRY_VERIFY(root->property("newTab").toBool());
+    }
     void rightSidebarAndTopNewTabReserveViewport()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);

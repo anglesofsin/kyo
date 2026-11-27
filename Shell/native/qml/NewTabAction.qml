@@ -10,6 +10,8 @@ Button {
     implicitHeight: shell.rowHeight
     objectName: "newTabButton"
     text: qsTr("New tab")
+    hoverEnabled: true
+    focusPolicy: Qt.TabFocus
     leftPadding: 9
     rightPadding: 6
     topPadding: 0
@@ -36,7 +38,7 @@ Button {
     }
     background: Rectangle {
         radius: 8
-        color: parent.hovered ? "#10000000" : "transparent"
+        color: newTabButton.hovered ? "#10000000" : "transparent"
     }
     onClicked: shell.send({
         type: "new_tab"

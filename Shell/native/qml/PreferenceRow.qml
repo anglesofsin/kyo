@@ -34,6 +34,7 @@ RowLayout {
         onActivated: row.update(row.values[currentIndex])
     }
     KyoSwitch {
+        reducedMotion: shell.look.reduced_motion
         objectName: "toggle-" + row.setting
         visible: row.choices.length === 0
         dark: shell.dark

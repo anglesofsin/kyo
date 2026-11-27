@@ -208,13 +208,14 @@ Rectangle {
                             }
                         ]
                         delegate: Button {
+                            id: appearanceMode
                             required property var modelData
                             Layout.fillWidth: true
                             implicitHeight: 36
                             text: modelData.name
                             contentItem: Text {
                                 textFormat: Text.PlainText
-                                text: parent.text
+                                text: appearanceMode.text
                                 color: shell.ink
                                 font.family: kyoFontFamily
                                 font.pixelSize: 12
@@ -223,9 +224,9 @@ Rectangle {
                             }
                             background: Rectangle {
                                 radius: 8
-                                color: shell.look.mode === parent.modelData.id ? (shell.dark ? "#525457" : "white") : (shell.dark ? "#323436" : "#eeeeed")
+                                color: shell.look.mode === appearanceMode.modelData.id ? (shell.dark ? "#525457" : "white") : (shell.dark ? "#323436" : "#eeeeed")
                                 border.width: 1
-                                border.color: shell.look.mode === parent.modelData.id ? "#749693" : "transparent"
+                                border.color: shell.look.mode === appearanceMode.modelData.id ? "#749693" : "transparent"
                             }
                             onClicked: panel.patch("mode", modelData.id)
                         }
@@ -264,7 +265,7 @@ Rectangle {
                                     }
                                 }
                                 border.width: 2
-                                border.color: shell.look.colors[0] === parent.modelData[0] ? "#63837d" : "#25ffffff"
+                                border.color: shell.look.colors[0] === swatch.modelData[0] ? "#63837d" : "#25ffffff"
                             }
                             onClicked: panel.patch("colors", modelData)
                         }
@@ -378,12 +379,13 @@ Rectangle {
                             }
                         ]
                         delegate: Button {
+                            id: materialChoice
                             required property var modelData
                             Layout.fillWidth: true
                             implicitHeight: 58
                             contentItem: Text {
                                 textFormat: Text.PlainText
-                                text: parent.modelData.name
+                                text: materialChoice.modelData.name
                                 color: shell.ink
                                 font.family: kyoFontFamily
                                 font.pixelSize: 11
@@ -393,8 +395,8 @@ Rectangle {
                             background: Rectangle {
                                 radius: 10
                                 color: shell.dark ? "#353638" : "#f0f0ef"
-                                border.width: shell.look.material === parent.modelData.id ? 2 : 1
-                                border.color: shell.look.material === parent.modelData.id ? "#739b91" : "#20808080"
+                                border.width: shell.look.material === materialChoice.modelData.id ? 2 : 1
+                                border.color: shell.look.material === materialChoice.modelData.id ? "#739b91" : "#20808080"
                             }
                             onClicked: panel.patch("material", modelData.id)
                         }
@@ -503,6 +505,7 @@ Rectangle {
                         }
                     ]
                     delegate: KyoSwitch {
+                        reducedMotion: shell.look.reduced_motion
                         dark: shell.dark
                         required property var modelData
                         Layout.fillWidth: true
