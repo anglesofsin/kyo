@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Incremental shell development; the preview does not include the web renderer.
+set -euo pipefail
+kyo_dev_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+kyo_dev_build="${KYO_DEV_BUILD_DIR:-$kyo_dev_root/Build/kyo-dev}"
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-${KYO_DEV_JOBS:-2}}"
+kyo_dev_mode="${1:-run}"
+if [[ $# -gt 0 ]]; then shift; fi
+case "$kyo_dev_mode" in
+    core)
+        cd "$kyo_dev_root/Shell/core"
+        export CARGO_TARGET_DIR="$kyo_dev_build/cargo"
+        exec cargo run --locked -- "$@"
+        ;;
+    run|watch)
+        cmake -S "$kyo_dev_root/Shell" -B "$kyo_dev_build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug -DKYO_CORE_DEBUG=ON -DQT_QML_NO_CACHEGEN=ON -DKYO_SHELL_TESTS=OFF
+        if [[ "$kyo_dev_mode" == watch ]]; then
+            cd "$kyo_dev_root"
+            exec cargo watch \
+                -w Shell/core/src -w Shell/core/Cargo.toml -w Shell/core/Cargo.lock \
+                -w Shell/native -w Shell/CMakeLists.txt \
+                -s './Shell/dev run'
+        fi
+        cmake --build "$kyo_dev_build" --target kyo-shell-preview --parallel "${KYO_DEV_JOBS:-2}"
+        exec "$kyo_dev_build/native/kyo-shell-preview" "$@"
+        ;;
+    *)
+        printf 'Usage: Shell/dev [run|watch|core]\n' >&2
+        exit 2
+        ;;
+esac

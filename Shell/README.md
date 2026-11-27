@@ -2,6 +2,30 @@
 
 A new native shell with Rust state and Qt Quick rendering, under active integration with Ladybird. This directory does not replace the engine's root build instructions.
 
+## Incremental development
+
+From the repository root:
+
+```sh
+cargo install cargo-watch --locked # once
+./Shell/dev core                  # cargo run: Rust IPC core only
+./Shell/dev run                   # build and open the Qt preview
+./Shell/dev watch                 # rebuild and restart the preview on edits
+```
+
+The helper uses Debug builds in `Build/kyo-dev`, shares the Rust target cache
+between CMake and `cargo run`, and limits compilation to two jobs by default.
+Set `KYO_DEV_JOBS` to change that limit or `KYO_DEV_BUILD_DIR` to choose another
+build directory. Keep that directory between runs to reuse incremental output.
+The watcher monitors only the shell's Rust, QML, C++ and build definitions;
+it does not rebuild the Ladybird engine. Stop it with Ctrl+C.
+
+The preview has no web renderer. For the full browser, retain the existing engine
+build directory, build changed targets with
+`cmake --build Build/release --target Kyo --parallel 2`, then launch `Shell/run-kyo`.
+The first engine compilation still needs to finish before that launcher works.
+Production shell builds continue to use the release Rust profile by default.
+
 ## Build the isolated shell
 
 Requires Rust 1.90+, CMake 3.30+, a C++20 compiler, and Qt 6.10+ development packages (Core, Gui, Widgets, Quick, QuickWidgets, QuickControls2, Test, SVG plugin).
