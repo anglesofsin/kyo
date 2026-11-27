@@ -43,6 +43,7 @@ private:
     BrowserWindow& m_window;
     ShellView* m_shell { nullptr };
     QHash<qulonglong, QPointer<Tab>> m_tabs;
+    QHash<QString, QPointer<Tab>> m_pendingNativeTabs;
     QHash<qulonglong, QVariantMap> m_metadataUpdates;
     QTimer m_metadataTimer;
     struct SplitView {

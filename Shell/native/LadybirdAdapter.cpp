@@ -132,6 +132,11 @@ KyoAdapter::KyoAdapter(BrowserWindow& window)
         });
     }
 
+    connect(&m_shell->backend(), &ShellBackend::nativeTabRejected, this, [this](QString const& token) {
+        auto page = m_pendingNativeTabs.take(token);
+        if (page && !page->has_pending_close())
+            page->request_close();
+    });
     auto* old = window.takeCentralWidget();
     window.setCentralWidget(m_shell);
     old->setParent(&window);
@@ -501,12 +506,14 @@ void KyoAdapter::tabAdded(Tab& t)
     // Native links, shortcuts and popup requests must enter the same Rust model.
     auto bytes = t.url().serialize().to_byte_string();
     auto url = QString::fromUtf8(bytes.characters(), static_cast<qsizetype>(bytes.length()));
-    t.setProperty("kyoPending", true);
+    auto token = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    t.setProperty("kyoNativeToken", token);
+    m_pendingNativeTabs.insert(token, &t);
     // initialize_tab runs before new_tab_from_url navigates. Adopt this native
     // blank document rather than invoking the configurable shell start page.
     // In particular, a middle-click must not activate its new background tab.
     bool background = m_window.current_tab() != &t;
-    m_shell->backend().command({ { "type", background ? "open_background" : "new_tab" }, { "input", url.isEmpty() ? QString("about:blank") : url } });
+    m_shell->backend().command({ { "type", "adopt_native_tab" }, { "token", token }, { "background", background }, { "input", url.isEmpty() ? QString("about:blank") : url } });
 }
 void KyoAdapter::tabReplaced(Tab& oldTab, Tab& replacement)
 {
@@ -519,6 +526,7 @@ void KyoAdapter::tabReplaced(Tab& oldTab, Tab& replacement)
 }
 void KyoAdapter::tabRemoved(Tab& t)
 {
+    m_pendingNativeTabs.remove(t.property("kyoNativeToken").toString());
     // Restore a split page before its owning tab is detached/deleted.
     // Waiting for the worker's close acknowledgement can outlive deleteLater.
     if (!m_splitViews.isEmpty())
@@ -634,12 +642,23 @@ void KyoAdapter::execute(QVariantMap const& effect)
         bool background = effect.value("background").toBool();
         if (!background)
             restoreSplit();
-        Tab* pending = nullptr;
-        for (int i = 0; i < m_window.m_tabs_container->count(); ++i)
-            if (m_window.m_tabs_container->tab(i)->property("kyoPending").toBool()) {
-                pending = m_window.m_tabs_container->tab(i);
-                break;
-            }
+        auto nativeToken = effect.value("native_token").toString();
+        auto nativePage = nativeToken.isEmpty() ? QPointer<Tab> {} : m_pendingNativeTabs.take(nativeToken);
+        if (!nativeToken.isEmpty() && !nativePage) {
+            // The page closed before its worker acknowledgement. Never adopt
+            // another page or recreate the already-closed native document.
+            m_shell->backend().command({ { "type", "close_tab" }, { "id", QVariant::fromValue(id) } });
+            m_applying = false;
+            return;
+        }
+        Tab* pending = nativePage.data();
+        if (nativeToken.isEmpty()) {
+            for (int i = 0; i < m_window.m_tabs_container->count(); ++i)
+                if (m_window.m_tabs_container->tab(i)->property("kyoPending").toBool()) {
+                    pending = m_window.m_tabs_container->tab(i);
+                    break;
+                }
+        }
         auto& t = pending ? *pending : m_window.new_tab_from_url(parsedURL(effect.value("url").toString()), background ? Web::HTML::ActivateTab::No : Web::HTML::ActivateTab::Yes, BrowserWindow::TabLocation::end());
         t.setProperty("kyoPending", false);
         attach(id, t);

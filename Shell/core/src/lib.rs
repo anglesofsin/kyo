@@ -403,6 +403,11 @@ pub enum Command {
         #[serde(default)]
         input: String,
     },
+    AdoptNativeTab {
+        input: String,
+        background: bool,
+        token: String,
+    },
     Navigate {
         input: String,
     },
@@ -615,6 +620,8 @@ pub enum Command {
 }
 #[derive(Debug, Serialize)]
 pub struct Response {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rejected_native_tab: Option<String>,
     pub state: State,
     pub shortcut_catalog: Vec<Value>,
     pub can_undo_bookmark: bool,
@@ -970,6 +977,10 @@ impl State {
     }
     /// Commands are transactional: malformed or stale actions never partially mutate state.
     pub fn dispatch(&mut self, command: Command, now: u64) -> Response {
+        let native_token = match &command {
+            Command::AdoptNativeTab { token, .. } => Some(token.clone()),
+            _ => None,
+        };
         let query = matches!(command, Command::Query { .. });
         let mut candidate = self.clone();
         let mut effects = vec![];
@@ -979,6 +990,7 @@ impl State {
             *self = candidate;
         }
         Response {
+            rejected_native_tab: if result.is_err() { native_token } else { None },
             can_undo_bookmark: !self.deleted_bookmarks.is_empty(),
             shortcut_catalog: shortcuts::catalog(&self.preferences.custom_bindings),
             state: self.clone(),
@@ -996,6 +1008,37 @@ impl State {
         suggestions: &mut Vec<Value>,
     ) -> Result<(), String> {
         match command {
+            Command::AdoptNativeTab {
+                input,
+                background,
+                token,
+            } => {
+                if token.is_empty()
+                    || token.len() > 64
+                    || !token.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                {
+                    return Err("Invalid native tab adoption token".into());
+                }
+                let url = self.preferences.resolve(&input)?;
+                // Native blank pages are distinct from the unique shell home.
+                let input = if url == NEW_TAB { "about:blank".into() } else { url };
+                self.apply(
+                    if background {
+                        Command::OpenBackground { input }
+                    } else {
+                        Command::NewTab { input }
+                    },
+                    now,
+                    effects,
+                    suggestions,
+                )?;
+                let effect = effects
+                    .iter_mut()
+                    .rev()
+                    .find(|effect| effect["type"] == "open")
+                    .ok_or("Native tab adoption did not create a tab")?;
+                effect["native_token"] = json!(token);
+            }
             Command::NewTab { input } => {
                 let input = if input.trim().is_empty()
                     && self.preferences.new_tab_opens == "page"
@@ -3014,5 +3057,46 @@ mod deferred_tab_presence_tests {
         assert_eq!(state.tabs.iter().filter(|tab| tab.url == NEW_TAB).count(), 1);
         assert_eq!(state.tabs.iter().filter(|tab| tab.url == "about:blank").count(), 1);
         assert_eq!(response.effects[0]["background"], true);
+    }
+    #[test]
+    fn native_adoption_tokens_follow_their_own_background_effects() {
+        let mut state = State::default();
+        let original = state.active_tab;
+        for token in ["native-first", "native-second"] {
+            let response = state.dispatch(
+                Command::AdoptNativeTab {
+                    input: "about:blank".into(),
+                    background: true,
+                    token: token.into(),
+                },
+                1,
+            );
+            assert!(response.error.is_none());
+            assert!(response.rejected_native_tab.is_none());
+            assert_eq!(response.effects[0]["native_token"], token);
+            assert_eq!(response.effects[0]["background"], true);
+            assert_eq!(state.active_tab, original);
+        }
+        assert_eq!(state.tabs.len(), 3);
+        assert_ne!(state.tabs[1].id, state.tabs[2].id);
+        assert_eq!(state.tabs.iter().filter(|t| t.url == NEW_TAB).count(), 1);
+    }
+
+    #[test]
+    fn rejected_native_adoption_is_correlated_without_mutating_session() {
+        let mut state = State::default();
+        let before = serde_json::to_value(&state).unwrap();
+        let response = state.dispatch(
+            Command::AdoptNativeTab {
+                input: "javascript:alert(1)".into(),
+                background: false,
+                token: "native-rejected".into(),
+            },
+            1,
+        );
+        assert!(response.error.is_some());
+        assert_eq!(response.rejected_native_tab.as_deref(), Some("native-rejected"));
+        assert!(response.effects.is_empty());
+        assert_eq!(serde_json::to_value(&state).unwrap(), before);
     }
 }

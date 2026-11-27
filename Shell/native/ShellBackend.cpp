@@ -51,6 +51,8 @@ ShellBackend::ShellBackend(QString binary, QString session, bool privateMode, QO
                 m_suggestions = response.value("suggestions").toList();
                 emit suggestionsChanged();
             }
+            if (!response.value("rejected_native_tab").toString().isEmpty())
+                emit nativeTabRejected(response.value("rejected_native_tab").toString());
             if (!response.value("error").isNull())
                 fail(response.value("error").toString());
             if (!m_ready) {

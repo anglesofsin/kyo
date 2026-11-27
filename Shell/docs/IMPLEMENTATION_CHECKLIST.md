@@ -48,6 +48,10 @@ implementation pass is complete. Do not describe source additions below as teste
 - Shared neutral chrome colors across menus, actions, fields, combo boxes and
   tooltips; settings actions reuse the shared button. Switch motion respects
   reduced-motion settings and keyboard focus is distinct from pointer focus.
+- Native page adoption now correlates each worker acknowledgement to a unique
+  token instead of choosing the first pending widget. Pages closed before the
+  reply are removed from the model rather than recreated; rejected adoptions
+  notify the bridge with the same token and use normal protected native close.
 - Static QML audit corrected a final-property naming conflict, the settings
   snapshot/state collision, unsupported date-format enum and parent-chain
   references in window controls, bookmarks, folders and appearance choices.

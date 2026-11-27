@@ -28,6 +28,17 @@ static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 class ShellTest : public QObject {
     Q_OBJECT
 private slots:
+    void nativeAdoptionRejectionKeepsItsToken()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        QSignalSpy rejected(&shell.backend(), &ShellBackend::nativeTabRejected);
+        auto before = shell.backend().state().value("tabs").toList();
+        shell.backend().command({ { "type", "adopt_native_tab" }, { "input", "javascript:alert(1)" }, { "background", true }, { "token", "native-rejected" } });
+        QTRY_COMPARE(rejected.count(), 1);
+        QCOMPARE(rejected.first().first().toString(), QString("native-rejected"));
+        QCOMPARE(shell.backend().state().value("tabs").toList(), before);
+    }
     void blankDocumentDoesNotBecomeShellHome()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);

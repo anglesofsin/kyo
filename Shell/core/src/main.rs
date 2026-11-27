@@ -129,6 +129,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     serde_json::to_writer(
         &mut stdout,
         &Response {
+            rejected_native_tab: None,
             state: state.clone(),
             can_undo_bookmark: !state.deleted_bookmarks.is_empty(),
             shortcut_catalog: kyo_core::shortcuts::catalog(&state.preferences.custom_bindings),
@@ -193,6 +194,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 response
             }
             Err(error) => Response {
+                rejected_native_tab: None,
                 state: state.clone(),
                 can_undo_bookmark: !state.deleted_bookmarks.is_empty(),
                 shortcut_catalog: kyo_core::shortcuts::catalog(&state.preferences.custom_bindings),

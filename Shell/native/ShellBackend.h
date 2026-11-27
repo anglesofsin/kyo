@@ -76,6 +76,7 @@ signals:
     void nativeContentChanged();
     void navigationChanged();
     void effect(QVariantMap const& effect);
+    void nativeTabRejected(QString const& token);
 
 private:
     QVariantList m_shortcutCatalog;
