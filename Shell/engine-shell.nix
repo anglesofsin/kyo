@@ -13,7 +13,10 @@ pkgs.mkShell {
     export PATH="${pkgs.pkg-config-unwrapped}/bin:$PATH"
     export PKG_CONFIG_LIBDIR="$PKG_CONFIG_PATH_FOR_TARGET:$PKG_CONFIG_PATH:${pkgs.libsysprof-capture}/lib/pkgconfig"
     export PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR"
-    export KYO_NIX_RUNTIME_LIBRARY_PATH="${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib pkgs.libdrm ]}"
+    # Bundled FFmpeg omits H.264/AAC; Ladybird loads system decoders at runtime.
+    export KYO_NIX_RUNTIME_LIBRARY_PATH="${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib pkgs.libdrm pkgs.ffmpeg.lib ]}"
+    export KYO_NIX_SYSTEM_FFMPEG_LIBAVCODEC="${pkgs.ffmpeg.lib}/lib/libavcodec.so"
+    export LADYBIRD_SYSTEM_FFMPEG_LIBAVCODEC="$KYO_NIX_SYSTEM_FFMPEG_LIBAVCODEC"
     export LD_LIBRARY_PATH="$KYO_NIX_RUNTIME_LIBRARY_PATH''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     export VCPKG_KEEP_ENV_VARS="LD_LIBRARY_PATH;PKG_CONFIG_LIBDIR"
   '';

@@ -13,6 +13,13 @@ if [[ -d /nix/store && -r "$kyo_shell_dir/../Build/release/kyo-runtime-library-p
     IFS= read -r kyo_runtime_paths < "$kyo_shell_dir/../Build/release/kyo-runtime-library-path"
     export LD_LIBRARY_PATH="$kyo_runtime_paths${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
+# Use the full system codec library, preserving an explicit user override.
+if [[ -z ${LADYBIRD_SYSTEM_FFMPEG_LIBAVCODEC:-} && -r "$kyo_shell_dir/../Build/release/kyo-system-ffmpeg-libavcodec" ]]; then
+    IFS= read -r kyo_system_ffmpeg < "$kyo_shell_dir/../Build/release/kyo-system-ffmpeg-libavcodec"
+    if [[ -r "$kyo_system_ffmpeg" ]]; then
+        export LADYBIRD_SYSTEM_FFMPEG_LIBAVCODEC="$kyo_system_ffmpeg"
+    fi
+fi
 # Qt chrome uses OpenGL independently of Ladybird's Vulkan page painter.
 # OpenGL chrome is supported; software remains an explicit recovery option.
 if [[ ${KYO_UI_GPU:-1} != 1 || ${KYO_SAFE_RENDERING:-0} == 1 ]]; then

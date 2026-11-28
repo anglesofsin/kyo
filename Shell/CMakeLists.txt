@@ -11,6 +11,10 @@ if(DEFINED ENV{KYO_NIX_RUNTIME_LIBRARY_PATH})
     file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/kyo-runtime-library-path"
         CONTENT "$ENV{KYO_NIX_RUNTIME_LIBRARY_PATH}\n")
 endif()
+if(DEFINED ENV{KYO_NIX_SYSTEM_FFMPEG_LIBAVCODEC})
+    file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/kyo-system-ffmpeg-libavcodec"
+        CONTENT "$ENV{KYO_NIX_SYSTEM_FFMPEG_LIBAVCODEC}\n")
+endif()
 set(CMAKE_CXX_STANDARD 20)
 # This shell has no C++ modules; avoid unnecessary Ninja dependency scanning.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
