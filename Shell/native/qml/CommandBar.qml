@@ -125,7 +125,7 @@ Rectangle {
                 height: 49
                 background: Rectangle {
                     radius: 8
-                    color: resultRow.index === bar.selectedRow || resultRow.hovered ? ("#20ffffff") : "transparent"
+                    color: (bar && resultRow.index === bar.selectedRow) || resultRow.hovered ? ("#20ffffff") : "transparent"
                 }
                 contentItem: RowLayout {
                     Image {

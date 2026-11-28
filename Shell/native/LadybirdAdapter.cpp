@@ -317,6 +317,11 @@ bool KyoAdapter::eventFilter(QObject* object, QEvent* event)
         }
         return QObject::eventFilter(object, event);
     }
+    // Suppress held browser shortcuts before opening any priority prompt.
+    if (event->type() == QEvent::KeyPress && key->isAutoRepeat()) {
+        event->accept();
+        return true;
+    }
     auto priority = m_shell->backend().state().value("preferences").toMap().value("shortcut_priority").toMap().value(action, "browser").toString();
     auto* currentPage = tab(m_shell->backend().state().value("active_tab").toULongLong());
     auto* focus = QApplication::focusWidget();
@@ -352,8 +357,6 @@ bool KyoAdapter::eventFilter(QObject* object, QEvent* event)
             if (answer == QMessageBox::No) return QObject::eventFilter(object, event);
         } else return QObject::eventFilter(object, event);
     }
-    if (event->type() == QEvent::KeyPress && key->isAutoRepeat())
-        return true;
     if (action == "tab_switcher_forward" || action == "tab_switcher_backward") {
         if (event->type() == QEvent::KeyPress) {
             m_shell->quick().setFocus(Qt::ShortcutFocusReason);
@@ -1087,9 +1090,10 @@ void KyoAdapter::execute(QVariantMap const& effect)
                 m_shell->backend().fail(tr("This page is busy or protected and cannot sleep yet."));
         }
     } else if (type == "request_close") {
-        if (m_closingId != id && !m_closeQueue.contains(id))
+        if (m_closingId != id && !m_closeQueue.contains(id)) {
             m_closeQueue.enqueue(id);
-        QTimer::singleShot(0, this, &KyoAdapter::processCloseQueue);
+            QTimer::singleShot(0, this, &KyoAdapter::processCloseQueue);
+        }
     } else if (type == "close") {
         restoreSplit();
         m_shell->setTabIcon(id, {});

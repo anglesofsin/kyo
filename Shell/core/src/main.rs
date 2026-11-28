@@ -64,6 +64,71 @@ fn save(path: &Path, state: &State) -> Result<(), Box<dyn std::error::Error>> {
     }
     result
 }
+// One pending snapshot replaces older pending snapshots; disk latency never
+// queues unbounded session copies or blocks the command-response loop.
+#[derive(Default)]
+struct PendingSession {
+    state: Option<State>,
+    stopping: bool,
+}
+struct SessionWriter {
+    shared: std::sync::Arc<(std::sync::Mutex<PendingSession>, std::sync::Condvar)>,
+    worker: Option<std::thread::JoinHandle<()>>,
+}
+impl SessionWriter {
+    fn new(path: PathBuf) -> Self {
+        use std::sync::{Arc, Condvar, Mutex};
+        let shared = Arc::new((Mutex::new(PendingSession::default()), Condvar::new()));
+        let pending = Arc::clone(&shared);
+        let worker = std::thread::spawn(move || {
+            let (lock, wake) = &*pending;
+            loop {
+                let mut next = lock.lock().expect("session writer lock");
+                while next.state.is_none() && !next.stopping {
+                    next = wake.wait(next).expect("session writer wait");
+                }
+                if next.state.is_none() && next.stopping {
+                    break;
+                }
+                // A fixed short batching window also bounds the delay during
+                // continuous activity. Shutdown skips it and flushes immediately.
+                let (mut next, _) = wake
+                    .wait_timeout_while(next, std::time::Duration::from_millis(75), |next| !next.stopping)
+                    .expect("session writer batching wait");
+                let state = next.state.take();
+                drop(next);
+                if let Some(state) = state {
+                    if let Err(error) = save(&path, &state) {
+                        // The native bridge observes stderr and surfaces this error.
+                        eprintln!("Session could not be saved: {error}");
+                    }
+                }
+            }
+        });
+        Self {
+            shared,
+            worker: Some(worker),
+        }
+    }
+    fn schedule(&self, state: &State) {
+        let (lock, wake) = &*self.shared;
+        lock.lock().expect("session writer lock").state = Some(state.clone());
+        wake.notify_one();
+    }
+}
+impl Drop for SessionWriter {
+    fn drop(&mut self) {
+        let (lock, wake) = &*self.shared;
+        lock.lock().expect("session writer lock").stopping = true;
+        wake.notify_one();
+        if let Some(worker) = self.worker.take() {
+            if worker.join().is_err() {
+                eprintln!("Session writer stopped unexpectedly");
+            }
+        }
+    }
+}
+
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let private = args.iter().any(|a| a == "--private");
@@ -127,6 +192,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     state.private = private;
+    let session_writer = session
+        .as_ref()
+        .filter(|_| !private)
+        .map(|path| SessionWriter::new(path.clone()));
     let mut stdout = io::BufWriter::new(io::stdout().lock());
     let mut initial = serde_json::to_value(Response {
         rejected_native_tab: None,
@@ -203,14 +272,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     Command::CloseTab { id } => state.tabs.iter().any(|tab| tab.id == *id),
                     _ => true,
                 };
-                let mut response = state.dispatch(command, now);
-                if persist
-                    && response.error.is_none()
-                    && !private
-                    && let Some(path) = &session
-                    && let Err(error) = save(path, &state)
-                {
-                    response.error = Some(format!("Session could not be saved: {error}"));
+                let response = state.dispatch(command, now);
+                if persist && response.error.is_none() {
+                    if let Some(writer) = &session_writer {
+                        writer.schedule(&state);
+                    }
                 }
                 response
             }
@@ -240,5 +306,36 @@ fn main() {
     if let Err(error) = run() {
         eprintln!("Kyo core: {error}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod persistence_tests {
+    use super::*;
+    #[test]
+    fn queued_session_flushes_latest_snapshot_on_shutdown() {
+        let unique = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let directory = std::env::temp_dir().join(format!("kyo-session-writer-{}-{unique}", std::process::id()));
+        let path = directory.join("session.json");
+        let mut state = State::default();
+        {
+            let writer = SessionWriter::new(path.clone());
+            for index in 0..301 {
+                state.preferences.sidebar_visible = index % 2 == 0;
+                writer.schedule(&state);
+            }
+        }
+        let restored: State = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        restored.validate().unwrap();
+        assert_eq!(restored.preferences.sidebar_visible, state.preferences.sidebar_visible);
+        assert_eq!(restored.active_tab, state.active_tab);
+        assert!(
+            fs::read_dir(&directory).unwrap().all(|entry| !entry
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .ends_with(".tmp"))
+        );
+        fs::remove_dir_all(directory).unwrap();
     }
 }

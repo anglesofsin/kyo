@@ -220,3 +220,21 @@ Evidence:
   QML errors or crashes. Navigation is reducer-only in this preview.
 - Only lightweight chrome targets were built; no full runtime rebuild or claim of
   real-site/full-browser equivalence. The complete Ardia port remains unfinished.
+
+
+### Rapid interaction / real-runtime regression pass
+
+Measured synchronous persistence as a command-path bottleneck (300 sidebar toggles
+about 4.8s). Added bounded background session writes with normal-shutdown flush,
+state-only notification batching, per-frame IPC limits, coalesced viewport updates,
+valid cached hidden-sidebar textures and duplicate native close-timer suppression.
+
+Rapid popup teardown could dismiss a newly opened panel; fixed ownership checking.
+The full native test then exposed a CommandBar suggestion accessing a destroyed
+bar; fixed that binding and rebuilt the affected chrome. This was caught after the
+standalone preview had passed, so native and preview evidence remain distinguished.
+
+Rust tests: 103 + 1 session-writer test passed. Qt tests: 37 passed. Full Kyo and
+WebContent/RequestServer/ImageDecoder/Compositor target build passed. The reproducible
+native stress and persistence tests are in Shell/tests/rapid_chrome_flow.py and
+session_burst.py. See RAPID_INTERACTION_VALIDATION.md for precise coverage/limits.

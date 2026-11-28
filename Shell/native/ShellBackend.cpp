@@ -14,17 +14,21 @@ ShellBackend::ShellBackend(QString binary, QString session, bool privateMode, QO
 {
     connect(&m_worker, &QProcess::readyReadStandardOutput, this, [this] {
         m_buffer += m_worker.readAllStandardOutput();
-        if (m_buffer.size() > 32 * 1024 * 1024) {
-            fail(tr("The browser state exceeded its safety limit."));
-            m_worker.kill();
-            return;
-        }
+        bool stateDirty = false;
         while (true) {
             auto end = m_buffer.indexOf('\n');
-            if (end < 0)
-                break;
+            auto length = end < 0 ? m_buffer.size() : end;
+            // Bound each frame, not the sum of many valid queued responses.
+            if (length > 32 * 1024 * 1024) {
+                fail(tr("The browser state exceeded its safety limit."));
+                m_worker.kill();
+                return;
+            }
+            if (end < 0) break;
             QJsonParseError parseError;
-            auto document = QJsonDocument::fromJson(m_buffer.left(end), &parseError);
+            auto document = QJsonDocument::fromJson(m_buffer.left(length), &parseError);
+            // Consume before emitting: native effects may run a nested dialog
+            // event loop, which can deliver another readyRead callback.
             m_buffer.remove(0, end + 1);
             if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
                 fail(tr("The browser state could not be read."));
@@ -39,7 +43,7 @@ ShellBackend::ShellBackend(QString binary, QString session, bool privateMode, QO
             }
             if (response.contains("can_undo_bookmark")) {
                 bool available = response.value("can_undo_bookmark").toBool();
-                changed = available != m_canUndoBookmark;
+                changed = changed || available != m_canUndoBookmark;
                 m_canUndoBookmark = available;
             }
             if (response.contains("shortcut_catalog")) {
@@ -52,8 +56,14 @@ ShellBackend::ShellBackend(QString binary, QString session, bool privateMode, QO
                 changed = changed || m_state != state;
                 m_state = state;
             }
-            if (changed)
+            stateDirty = stateDirty || changed;
+            auto effects = response.value("effects").toList();
+            // Effects observe their matching state; pure state bursts only
+            // publish their final snapshot to QML once per read batch.
+            if (stateDirty && (!effects.isEmpty() || !response.value("rejected_native_tab").toString().isEmpty())) {
                 emit stateChanged();
+                stateDirty = false;
+            }
             // Page metadata updates must not erase a query while the user types.
             if (response.value("query").toBool()) {
                 m_suggestions = response.value("suggestions").toList();
@@ -67,9 +77,9 @@ ShellBackend::ShellBackend(QString binary, QString session, bool privateMode, QO
                 m_ready = true;
                 emit readyChanged();
             }
-            for (auto const& item : response.value("effects").toList())
-                emit effect(item.toMap());
+            for (auto const& item : effects) emit effect(item.toMap());
         }
+        if (stateDirty) emit stateChanged();
     });
     connect(&m_worker, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) { fail(tr("Kyo's Rust core could not start: %1").arg(m_worker.errorString())); });
     connect(&m_worker, &QProcess::readyReadStandardError, this, [this] { auto message = QString::fromUtf8(m_worker.readAllStandardError()); if (!message.trimmed().isEmpty()) fail(message.trimmed()); });

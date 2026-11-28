@@ -263,8 +263,12 @@ Item {
         }
     }
     function publishViewport() {
-        if (!page) return;
-        backend.viewport(page.x, page.y, page.width, page.height, !newTab, look.radius);
+        viewportUpdate.restart();
+    }
+    Timer {
+        id: viewportUpdate
+        interval: 0
+        onTriggered: if (page) backend.viewport(page.x, page.y, page.width, page.height, !appShell.newTab, appShell.look.radius)
     }
     Connections {
         target: backend
@@ -324,12 +328,14 @@ Item {
     ShaderEffectSource {
         id: materialSource
         x: appShell.sidebarX
-        width: sidebarWidth
+        // Keep a valid cached texture while hidden instead of reallocating
+        // a zero-width render target on every rapid visibility toggle.
+        width: Math.max(1, look.sidebar_width)
         height: parent.height
         sourceItem: backdrop
-        sourceRect: Qt.rect(appShell.sidebarX, 0, sidebarWidth, height)
+        sourceRect: Qt.rect(appShell.sidebarOnRight ? appShell.width - width : 0, 0, width, Math.max(1, height))
         visible: false
-        live: true
+        live: sidebarWidth > 0 && look.material !== "solid" && !look.reduced_transparency
         hideSource: false
     }
     MultiEffect {
@@ -829,6 +835,7 @@ Item {
         }
     }
     Loader {
+        id: panelOverlayLoader
         z: 10
         anchors.fill: parent
         active: appShell.panel !== ""
@@ -859,7 +866,8 @@ Item {
             dim: false
             closePolicy: Popup.CloseOnEscape
             visible: compactCommand || backend.panelBackdropReady
-            onClosed: appShell.panel = ""
+            // A closing/destroyed popup must not dismiss a newly opened panel.
+            onClosed: if (panelOverlayLoader.item === chromePanel) appShell.panel = ""
             onOpened: {
                 chromePanel.contentItem.forceActiveFocus(Qt.ShortcutFocusReason);
                 panelFade.restart();

@@ -965,6 +965,32 @@ private slots:
         auto center = label->mapToItem(button, QPointF(0, label->height()/2)).y();
         QVERIFY(qAbs(center - button->height()/2) < 1);
     }
+    void rapidSidebarAndCommandCyclesRemainResponsive()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        shell.activateWindow();
+        shell.quick().setFocus();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        auto* root = shell.quick().rootObject();
+        bool initial = shell.backend().state().value("preferences").toMap().value("sidebar_visible").toBool();
+        QSignalSpy changes(&shell.backend(), &ShellBackend::stateChanged);
+        for (int i = 0; i < 151; ++i) shell.backend().command({{"type", "toggle_sidebar"}});
+        QTRY_COMPARE_WITH_TIMEOUT(shell.backend().state().value("preferences").toMap().value("sidebar_visible").toBool(), !initial, 10000);
+        for (int i = 0; i < 50; ++i) {
+            QVERIFY(QMetaObject::invokeMethod(root, "openNewTabCommand"));
+            root->setProperty("panel", "");
+        }
+        QVERIFY(QMetaObject::invokeMethod(root, "openNewTabCommand"));
+        QQuickItem* focused = nullptr;
+        QTRY_VERIFY((focused = shell.quick().quickWindow()->activeFocusItem()) && focused->objectName() == "commandInput");
+        root->setProperty("panel", "");
+        shell.backend().command({{"type", "new_tab"}, {"input", "https://after-burst.example/"}});
+        QTRY_COMPARE(root->property("activeUrl").toString(), QString("https://after-burst.example/"));
+        QVERIFY(shell.backend().error().isEmpty());
+        QVERIFY(changes.count() > 0);
+    }
     void controlsAndKeyboard()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);
