@@ -20,6 +20,8 @@
 #include <QBuffer>
 #include <QClipboard>
 #include <QCursor>
+#include <QMouseEvent>
+#include <QWindow>
 #include <QCheckBox>
 #include <QUrl>
 #include <QDir>
@@ -97,6 +99,35 @@ KyoAdapter::KyoAdapter(BrowserWindow& window)
         m_shell->backend().setPointerPosition(m_shell->mapFromGlobal(QCursor::pos()));
     });
     edgePointerTimer->start();
+    connect(&m_shell->backend(), &ShellBackend::mediaActionRequested, this, [](QString const& action) {
+        auto* hub = HubConnection::the_if_connected();
+        if (!hub || !hub->media_state().has_value()) return;
+        using Action = Web::Bindings::MediaSessionAction;
+        Optional<Action> command;
+        if (action == "play") command = Action::Play;
+        else if (action == "pause") command = Action::Pause;
+        else if (action == "next") command = Action::Nexttrack;
+        else if (action == "previous") command = Action::Previoustrack;
+        if (command.has_value() && hub->media_state()->supported_actions.contains_slow(*command))
+            hub->async_media_session_action(*command, {}, {}, {});
+    });
+    auto* mediaTimer = new QTimer(this);
+    mediaTimer->setInterval(400);
+    connect(mediaTimer, &QTimer::timeout, this, [this] {
+        auto* hub = HubConnection::the_if_connected();
+        QVariantMap media;
+        if (hub && hub->media_state().has_value() && m_window.is_private() == WebView::IsPrivate::No) {
+            auto const& state = *hub->media_state();
+            auto convert = [](String const& value) { return QString::fromUtf8(value.bytes_as_string_view().characters_without_null_termination(), static_cast<qsizetype>(value.bytes_as_string_view().length())); };
+            using Action = Web::Bindings::MediaSessionAction;
+            media = {{"title", convert(state.title)}, {"artist", convert(state.artist)},
+                {"playing", state.playback_state == Web::Bindings::MediaSessionPlaybackState::Playing},
+                {"canPlay", state.supported_actions.contains_slow(Action::Play)}, {"canPause", state.supported_actions.contains_slow(Action::Pause)},
+                {"canNext", state.supported_actions.contains_slow(Action::Nexttrack)}, {"canPrevious", state.supported_actions.contains_slow(Action::Previoustrack)}};
+        }
+        m_shell->backend().setNowPlaying(media);
+    });
+    mediaTimer->start();
     connect(m_shell, &ShellView::nativeBackdropRequested, this, [this](qulonglong token) {
         QList<QPointer<Tab>> pages;
         if (m_splitViews.isEmpty()) {
@@ -241,6 +272,25 @@ KyoAdapter::~KyoAdapter()
 }
 bool KyoAdapter::eventFilter(QObject* object, QEvent* event)
 {
+    if (m_initialized && m_window.isActiveWindow() && event->type() == QEvent::MouseButtonPress) {
+        auto* mouse = static_cast<QMouseEvent*>(event);
+        auto point = m_shell->mapFromGlobal(mouse->globalPosition().toPoint());
+        QVariant dismissed;
+        if (auto* root = m_shell->quick().rootObject())
+            QMetaObject::invokeMethod(root, "dismissSidebarOutside", Q_RETURN_ARG(QVariant, dismissed), Q_ARG(QVariant, QVariant(point.x())), Q_ARG(QVariant, QVariant(point.y())));
+        auto* popupWindow = qobject_cast<QWindow*>(object);
+        if (dismissed.toBool() && popupWindow && popupWindow->type() == Qt::Popup) {
+            // Native popup grabs can deliver an outside press to the popup rather
+            // than the embedded page. Preserve that first click when dismissing it.
+            if (auto* target = m_shell->childAt(point)) {
+                auto local = target->mapFromGlobal(mouse->globalPosition().toPoint());
+                QMouseEvent forwarded(mouse->type(), QPointF(local), mouse->globalPosition(), mouse->button(), mouse->buttons(), mouse->modifiers(), mouse->pointingDevice());
+                QCoreApplication::sendEvent(target, &forwarded);
+                return true;
+            }
+        }
+        return QObject::eventFilter(object, event);
+    }
     if (!m_initialized || !m_window.isActiveWindow() || (event->type() != QEvent::ShortcutOverride && event->type() != QEvent::KeyPress))
         return QObject::eventFilter(object, event);
     auto* key = static_cast<QKeyEvent*>(event);
@@ -566,6 +616,12 @@ void KyoAdapter::attach(qulonglong id, Tab& t)
 {
     t.setProperty("kyoId", QVariant::fromValue(id));
     m_tabs.insert(id, &t);
+    auto updateAudio = [this, id, &t] {
+        m_shell->backend().setTabAudio(id, {{"playing", t.view().tab_indicator_visible(WebView::TabIndicator::PlayingAudio)}, {"muted", t.view().page_mute_state() == Web::HTML::MuteState::Muted}});
+    };
+    connect(&t, &Tab::audio_state_changed, this, [updateAudio](int) { updateAudio(); });
+    connect(&t, &QObject::destroyed, this, [this, id] { m_shell->backend().removeTabAudio(id); });
+    updateAudio();
     if (m_window.is_private() == WebView::IsPrivate::No && t.session_tab_id().has_value())
         m_shell->backend().command({ { "type", "engine_session" }, { "id", QVariant::fromValue(id) }, { "history", QString::number(*t.session_tab_id()) } });
     auto imported = t.property("kyoImportedState").toMap();

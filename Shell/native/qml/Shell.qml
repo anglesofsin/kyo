@@ -28,6 +28,24 @@ Item {
     readonly property var look: space ? space.look : defaultLook
     readonly property bool dark: look.mode === "dark" || (look.mode === "system" && Application.styleHints.colorScheme === Qt.Dark) || privateMode
     readonly property bool privateMode: backend.privateMode
+    readonly property color themeTop: look.colors[0]
+    readonly property color themeBottom: look.colors[look.colors.length - 1] || look.colors[0]
+    readonly property color materialTintTop: Qt.tint(dark ? "#25292f" : "#f4f5f6", Qt.rgba(themeTop.r, themeTop.g, themeTop.b, dark ? 0.32 : 0.65))
+    readonly property color materialTintBottom: Qt.tint(dark ? "#25292f" : "#f4f5f6", Qt.rgba(themeBottom.r, themeBottom.g, themeBottom.b, dark ? 0.32 : 0.65))
+    function dismissSidebarOutside(px, py) {
+        if (backend.chromeMenusOpen) return false;
+        let dismissed = false;
+        if (panel === "command") {
+            const cw = Math.min(640, width - 36);
+            const ch = Math.max(116, Math.min(480, height - 40, 116 + backend.suggestions.length * 49));
+            if (px < (width-cw)/2 || px > (width+cw)/2 || py < (height-ch)/2 || py > (height+ch)/2) { panel = ""; dismissed = true; }
+        }
+        if (floatingSidebar.visible && (px < floatingSidebar.x || px > floatingSidebar.x + floatingSidebar.width || py < floatingSidebar.y || py > floatingSidebar.y + floatingSidebar.height)) {
+            floatingSidebar.close();
+            dismissed = true;
+        }
+        return dismissed;
+    }
     readonly property bool highContrast: !!(browserState.preferences || {}).high_contrast
     readonly property real uiScale: ((browserState.preferences || {}).ui_scale || 100) / 100
     readonly property color ink: highContrast ? (dark ? "#ffffff" : "#000000") : dark ? "#f1f1f3" : "#303635"
@@ -130,17 +148,13 @@ Item {
     property var switcherTabs: []
     property int switcherIndex: 0
     function openTabSwitcher(backward = false) {
-        if (panel !== "switcher") {
-            let tabs = visibleTabs.slice();
-            if (browserState.preferences.tab_switcher_order === "recent")
-                tabs.sort((a, b) => Number(b.id === browserState.active_tab) - Number(a.id === browserState.active_tab) || b.last_used - a.last_used);
-            switcherTabs = tabs;
-            switcherIndex = Math.max(0, tabs.findIndex(t => t.id === browserState.active_tab));
-            panel = "switcher";
-        }
-        if (switcherTabs.length)
-            switcherIndex = (switcherIndex + (backward ? -1 : 1) + switcherTabs.length) % switcherTabs.length;
+        const tabs = visibleTabs;
+        if (tabs.length < 2) return;
+        const index = tabs.findIndex(t => t.id === browserState.active_tab);
+        const next = (index + (backward ? -1 : 1) + tabs.length) % tabs.length;
+        send({type: "select_tab", id: tabs[next].id});
     }
+
     function acceptTabSwitch() {
         const tab = switcherTabs[switcherIndex];
         if (tab && (browserState.tabs || []).some(t => t.id === tab.id))
@@ -262,15 +276,15 @@ Item {
             orientation: appShell.look.horizontal_gradient ? Gradient.Horizontal : Gradient.Vertical
             GradientStop {
                 position: 0
-                color: privateMode ? "#343047" : dark ? Qt.darker(look.colors[0], 4) : look.colors[0]
+                color: privateMode ? "#343047" : materialTintTop
             }
             GradientStop {
                 position: 0.55
-                color: privateMode ? "#2b263a" : dark ? Qt.darker(look.colors[1] || look.colors[0], 4.5) : (look.colors[1] || look.colors[0])
+                color: privateMode ? "#2b263a" : Qt.tint(materialTintTop, Qt.rgba(materialTintBottom.r, materialTintBottom.g, materialTintBottom.b, 0.5))
             }
             GradientStop {
                 position: 1
-                color: privateMode ? "#252131" : dark ? Qt.darker(look.colors[2] || look.colors[0], 4) : (look.colors[2] || look.colors[0])
+                color: privateMode ? "#252131" : materialTintBottom
             }
         }
     }
@@ -304,7 +318,7 @@ Item {
         blurEnabled: visible
         blurMax: 64
         blur: look.blur / 64
-        saturation: look.material === "liquid" ? 0.35 : look.material === "glass" ? 0.15 : 0
+        saturation: 0.18
         autoPaddingEnabled: false
     }
     Image {
@@ -429,11 +443,11 @@ Item {
         height: appShell.height - 16
         padding: 0
         modal: false
-        focus: true
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        focus: false
+        closePolicy: Popup.CloseOnEscape
         background: Rectangle {
             radius: 14
-            color: appShell.dark ? "#f02a2a2a" : "#f0f4f5f4"
+            color: appShell.materialTintTop
             border.width: 1
             border.color: appShell.dark ? "#35ffffff" : "#70ffffff"
             Rectangle {
@@ -815,17 +829,18 @@ Item {
             id: chromePanel
             parent: Overlay.overlay
             popupType: backend.nativeContent ? Popup.Window : Popup.Item
-            x: 0
-            y: 0
-            width: appShell.width
-            height: appShell.height
+            readonly property bool compactCommand: appShell.panel === "command"
+            x: compactCommand ? Math.round((appShell.width - width) / 2) : 0
+            y: compactCommand ? Math.round((appShell.height - height) / 2) : 0
+            width: compactCommand ? Math.min(640, appShell.width - 36) : appShell.width
+            height: compactCommand ? Math.max(116, Math.min(480, appShell.height - 40, 116 + backend.suggestions.length * 49)) : appShell.height
             padding: 0
-            modal: true
+            modal: !compactCommand
             focus: true
             dim: false
             closePolicy: Popup.CloseOnEscape
-            visible: backend.panelBackdropReady
-            onClosed: if (backend.panelBackdropReady) appShell.panel = ""
+            visible: compactCommand || backend.panelBackdropReady
+            onClosed: appShell.panel = ""
             onOpened: {
                 chromePanel.contentItem.forceActiveFocus(Qt.ShortcutFocusReason);
                 panelFade.restart();
@@ -835,6 +850,7 @@ Item {
             background: Item {}
             contentItem: Item {
                 Image {
+                    visible: !chromePanel.compactCommand
                     anchors.fill: parent
                     source: backend.panelBackdropReady ? "image://panel-backdrop/1?v=" + backend.panelBackdropVersion : ""
                     cache: false
@@ -843,7 +859,8 @@ Item {
                 }
                 Rectangle {
                     anchors.fill: parent
-                    color: appShell.commandAtField ? "transparent" : appShell.dark ? "#70000000" : "#18000000"
+                    visible: !chromePanel.compactCommand
+                    color: "transparent"
                     TapHandler {
                         onTapped: appShell.panel = ""
                     }
@@ -870,8 +887,8 @@ Item {
                         duration: appShell.look.reduced_motion ? 0 : 140
                         easing.type: Easing.OutCubic
                     }
-                    x: appShell.commandAtField ? Math.max(12, Math.min(parent.width - width - 12, toolbar.visible ? addressButton.mapToItem(appShell, 0, 0).x : sidebar.x + 6)) : (parent.width - width) / 2
-                    y: appShell.commandAtField ? (toolbar.visible ? addressButton.mapToItem(appShell, 0, addressButton.height).y + 6 : 88) : (parent.height - height) / 2
+                    x: chromePanel.compactCommand ? 0 : appShell.commandAtField ? Math.max(12, Math.min(parent.width - width - 12, toolbar.visible ? addressButton.mapToItem(appShell, 0, 0).x : sidebar.x + 6)) : (parent.width - width) / 2
+                    y: chromePanel.compactCommand ? 0 : appShell.commandAtField ? (toolbar.visible ? addressButton.mapToItem(appShell, 0, addressButton.height).y + 6 : 88) : (parent.height - height) / 2
                     width: appShell.panel === "appearance" ? Math.min(760, appShell.width - 30) : Math.min(640, appShell.width - 36)
                     height: appShell.panel === "appearance" ? Math.min(680, appShell.height - 36) : appShell.panel === "command" ? Math.max(64, Math.min(480, appShell.height - (appShell.commandAtField ? y : 20) - 12, 116 + (backend.suggestions.length * 49))) : appShell.panel === "switcher" ? Math.min(480, 72 + appShell.switcherTabs.length * 42) : appShell.panel === "name" ? 200 : Math.min(620, appShell.height - 40)
                     sourceComponent: appShell.panel === "appearance" ? appearance : appShell.panel === "command" ? command : appShell.panel === "name" ? nameDialog : appShell.panel === "switcher" ? tabSwitcher : appShell.panel === "downloads" ? downloads : collection

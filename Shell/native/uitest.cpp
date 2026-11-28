@@ -30,6 +30,37 @@ static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 class ShellTest : public QObject {
     Q_OBJECT
 private slots:
+    void directTabSwitchAndMediaChrome()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        shell.backend().command({{"type", "navigate"}, {"input", "https://one.example/"}});
+        shell.backend().command({{"type", "new_tab"}, {"input", "https://two.example/"}});
+        auto* root = shell.quick().rootObject();
+        QTRY_COMPARE(shell.backend().state().value("tabs").toList().size(), 2);
+        auto active = shell.backend().state().value("active_tab").toULongLong();
+        QMetaObject::invokeMethod(root, "openTabSwitcher", Q_ARG(QVariant, QVariant(false)));
+        QTRY_VERIFY(shell.backend().state().value("active_tab").toULongLong() != active);
+        QVERIFY(root->property("panel").toString().isEmpty());
+        shell.backend().setTabAudio(active, {{"playing", true}, {"muted", false}});
+        shell.backend().setNowPlaying({{"title", "Preview media"}, {"artist", "Kyo playback fixture"}, {"playing", true}, {"canPause", true}, {"canNext", false}});
+        QTRY_VERIFY(findVisualItem(root, "sidebarMediaPlayer"));
+        QVERIFY(findVisualItem(root, "sidebarMediaPlayer")->isVisible());
+        QSignalSpy actions(&shell.backend(), &ShellBackend::mediaActionRequested);
+        shell.backend().mediaAction("pause");
+        QCOMPARE(actions.count(), 1);
+        QMetaObject::invokeMethod(root, "openNewTabCommand");
+        QTRY_COMPARE(root->property("panel").toString(), QString("command"));
+        QQuickItem* command = nullptr;
+        QTRY_VERIFY((command = root->findChild<QQuickItem*>("commandBar")));
+        QTRY_VERIFY(command->isVisible());
+        QVERIFY(command->width() <= 640);
+        QDir().mkpath("output/kyo-media-chrome");
+        QTest::qWait(200);
+        QVERIFY(shell.quick().grab().save("output/kyo-media-chrome/command.png"));
+    }
     void sidebarFooterStaysAtBottomForShortTabLists()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);

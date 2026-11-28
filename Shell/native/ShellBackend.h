@@ -30,7 +30,15 @@ class ShellBackend final : public QObject {
     Q_PROPERTY(bool canGoForward READ canGoForward NOTIFY navigationChanged)
     Q_PROPERTY(QVariantMap engineState READ engineState NOTIFY engineStateChanged)
     Q_PROPERTY(bool privateMode READ privateMode CONSTANT)
+    Q_PROPERTY(QVariantMap tabAudio READ tabAudio NOTIFY mediaChanged)
+    Q_PROPERTY(QVariantMap nowPlaying READ nowPlaying NOTIFY mediaChanged)
 public:
+    QVariantMap tabAudio() const { return m_tabAudio; }
+    QVariantMap nowPlaying() const { return m_nowPlaying; }
+    void setTabAudio(qulonglong id, QVariantMap const& value) { auto key = QString::number(id); if (m_tabAudio.value(key).toMap() != value) { m_tabAudio[key] = value; emit mediaChanged(); } }
+    void removeTabAudio(qulonglong id) { if (m_tabAudio.remove(QString::number(id))) emit mediaChanged(); }
+    void setNowPlaying(QVariantMap const& value) { if (m_nowPlaying != value) { m_nowPlaying = value; emit mediaChanged(); } }
+    Q_INVOKABLE void mediaAction(QString const& action) { emit mediaActionRequested(action); }
     explicit ShellBackend(QString binary, QString session, bool privateMode, QObject* parent = nullptr);
     ~ShellBackend() override;
     QPoint pointerPosition() const { return m_pointerPosition; }
@@ -83,6 +91,8 @@ public:
     Q_INVOKABLE void resizeWindow(int edges) { emit resizeWindowRequested(edges); }
     void fail(QString const& message);
 signals:
+    void mediaChanged();
+    void mediaActionRequested(QString action);
     void pointerPositionChanged();
     void panelBackdropChanged();
     void panelBackdropRequested();
@@ -108,6 +118,8 @@ signals:
     void nativeTabRejected(QString const& token);
 
 private:
+    QVariantMap m_tabAudio;
+    QVariantMap m_nowPlaying;
     QVariantList m_lastViewport;
     int m_chromeMenuCount { 0 };
     QVariantList m_shortcutCatalog;

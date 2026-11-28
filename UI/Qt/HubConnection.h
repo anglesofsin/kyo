@@ -11,6 +11,7 @@
 #include <Hub/HubServerEndpoint.h>
 #include <LibCore/GeolocationProvider.h>
 #include <LibIPC/ConnectionToServer.h>
+#include <LibWebCommon/MediaSession/MediaSessionState.h>
 #include <LibWebView/GamepadSource.h>
 #include <LibWebView/SpellChecker.h>
 
@@ -29,6 +30,10 @@ public:
     static HubConnection& the();
     static HubConnection* the_if_connected();
 
+    Optional<Web::MediaSession::MediaSessionState> const& media_state() const { return m_kyo_media_state; }
+private:
+    Optional<Web::MediaSession::MediaSessionState> m_kyo_media_state;
+public:
     // The Hub has answered initialize(), so from now on the UI cannot go on without it.
     void did_initialize();
 

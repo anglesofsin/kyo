@@ -393,6 +393,12 @@ Item {
                 }
             }
         }
+        SidebarPlayer {
+            shell: sidebar.shell
+            Layout.fillWidth: true
+            visible: Object.keys(backend.nowPlaying).length > 0
+            Layout.preferredHeight: visible ? implicitHeight : 0
+        }
         RowLayout {
             objectName: "sidebarFooter"
             Layout.fillWidth: true

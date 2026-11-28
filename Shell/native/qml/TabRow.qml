@@ -11,6 +11,7 @@ Item {
     readonly property var iconRevision: backend.icons[String(tab.id)] || 0
     readonly property string selectionStyle: (shell.browserState.preferences || {}).selected_tab_glow || "full"
     readonly property bool selected: shell.selectedTabIds.includes(tab.id)
+    readonly property var audio: backend.tabAudio[String(tab.id)] || ({playing: false, muted: tab.muted})
     property bool active: shell.browserState.active_tab === tab.id
     implicitHeight: shell.rowHeight
     HoverHandler { id: rowHover }
@@ -94,13 +95,22 @@ Item {
         }
         KyoButton {
             reducedMotion: shell.look.reduced_motion
-            symbol: row.tab.muted ? "♪" : "×"
-            text: row.tab.muted ? qsTr("Unmute tab") : qsTr("Close tab")
+            symbol: row.audio.muted ? "♪" : "volume"
+            text: row.audio.muted ? qsTr("Unmute tab") : qsTr("Mute tab")
             dark: shell.dark
             size: 24
-            visible: rowHover.hovered || row.activeFocus || row.tab.muted
+            visible: !!row.audio.playing || !!row.audio.muted
+            onClicked: shell.send({type: "mute", id: row.tab.id})
+        }
+        KyoButton {
+            reducedMotion: shell.look.reduced_motion
+            symbol: "×"
+            text: qsTr("Close tab")
+            dark: shell.dark
+            size: 24
+            visible: rowHover.hovered || row.activeFocus
             onClicked: shell.send({
-                type: row.tab.muted ? "mute" : "request_close",
+                type: "request_close",
                 id: row.tab.id
             })
         }

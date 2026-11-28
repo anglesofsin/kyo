@@ -15,6 +15,11 @@ Button {
     property int size: 30
     property int glyphSize: 15
     readonly property var icons: ({
+            "volume": "volume-2",
+            "play": "play",
+            "pause": "pause",
+            "next": "skip-forward",
+            "previous": "skip-back",
             "home": "home",
             "briefcase": "briefcase",
             "book": "book",

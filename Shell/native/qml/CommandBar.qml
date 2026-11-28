@@ -10,9 +10,14 @@ Rectangle {
     objectName: "commandBar"
     implicitHeight: Math.min(480, 112 + results.count * 49)
     radius: 16
-    color: shell.dark ? "#f228292c" : "#fbffffff"
+    color: "transparent"
+    gradient: Gradient {
+        GradientStop { position: 0; color: bar.shell.look.reduced_transparency ? "#24282e" : "#ed24282e" }
+        GradientStop { position: 0.55; color: bar.shell.look.reduced_transparency ? "#292e34" : "#c2292e34" }
+        GradientStop { position: 1; color: bar.shell.look.reduced_transparency ? "#30363c" : "#8230363c" }
+    }
     border.width: 1
-    border.color: shell.dark ? "#30ffffff" : "#20000000"
+    border.color: "#35ffffff"
     function focusInput() {
         bar.forceActiveFocus(Qt.ShortcutFocusReason);
         field.forceActiveFocus(Qt.ShortcutFocusReason);
@@ -44,7 +49,7 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             Image {
-                source: "icons/" + (shell.dark ? "dark/" : "") + "search.svg"
+                source: "icons/" + "dark/" + "search.svg"
                 sourceSize.width: 20
                 sourceSize.height: 20
                 Layout.preferredWidth: 20
@@ -57,8 +62,8 @@ Rectangle {
                 implicitHeight: 42
                 text: shell.commandText
                 placeholderText: qsTr("Search or enter address")
-                color: shell.ink
-                placeholderTextColor: shell.muted
+                color: "#f1f4f6"
+                placeholderTextColor: "#b4bec7"
                 font.family: kyoFontFamily
                 font.pixelSize: 17
                 selectByMouse: true
@@ -120,11 +125,11 @@ Rectangle {
                 height: 49
                 background: Rectangle {
                     radius: 8
-                    color: resultRow.index === bar.selectedRow || resultRow.hovered ? (shell.dark ? "#20ffffff" : "#0c000000") : "transparent"
+                    color: resultRow.index === bar.selectedRow || resultRow.hovered ? ("#20ffffff") : "transparent"
                 }
                 contentItem: RowLayout {
                     Image {
-                        source: "icons/" + (shell.dark ? "dark/" : "") + (resultRow.modelData.kind === "tab" ? "globe" : resultRow.modelData.kind === "bookmark" ? "bookmark" : resultRow.modelData.kind === "calculation" ? "corner-down-left" : "history") + ".svg"
+                        source: "icons/" + "dark/" + (resultRow.modelData.kind === "tab" ? "globe" : resultRow.modelData.kind === "bookmark" ? "bookmark" : resultRow.modelData.kind === "calculation" ? "corner-down-left" : "history") + ".svg"
                         sourceSize.width: 18
                         sourceSize.height: 18
                         Layout.preferredWidth: 24
@@ -137,7 +142,7 @@ Rectangle {
                         Text {
                             textFormat: Text.PlainText
                             text: resultRow.modelData.title
-                            color: shell.ink
+                            color: "#f1f4f6"
                             font.family: kyoFontFamily
                             font.pixelSize: 12
                             elide: Text.ElideRight
@@ -146,7 +151,7 @@ Rectangle {
                         Text {
                             textFormat: Text.PlainText
                             text: resultRow.modelData.url
-                            color: shell.muted
+                            color: "#b4bec7"
                             font.family: kyoFontFamily
                             font.pixelSize: 10
                             elide: Text.ElideRight
@@ -156,7 +161,7 @@ Rectangle {
                     Text {
                         textFormat: Text.PlainText
                         text: resultRow.modelData.kind === "tab" ? qsTr("Switch to tab") : resultRow.modelData.kind === "calculation" ? qsTr("Copy result") : qsTr("Open")
-                        color: shell.muted
+                        color: "#b4bec7"
                         font.family: kyoFontFamily
                         font.pixelSize: 10
                     }
@@ -172,7 +177,7 @@ Rectangle {
             Text {
                 textFormat: Text.PlainText
                 text: qsTr("Tabs, bookmarks & history")
-                color: shell.muted
+                color: "#b4bec7"
                 font.family: kyoFontFamily
                 font.pixelSize: 10
                 Layout.fillWidth: true
@@ -180,7 +185,7 @@ Rectangle {
             Text {
                 textFormat: Text.PlainText
                 text: qsTr("↑ ↓ to navigate   ↵ to open   esc to close")
-                color: shell.muted
+                color: "#b4bec7"
                 font.family: kyoFontFamily
                 font.pixelSize: 10
             }

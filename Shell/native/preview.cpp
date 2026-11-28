@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFileInfo>
 #include <QFontDatabase>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -43,6 +44,16 @@ int main(int argc, char** argv)
     auto constructStart = startup.elapsed();
     ShellView view(qEnvironmentVariable("KYO_CORE_BINARY", KYO_CORE_BINARY), session, args.contains("--private"));
     timings->insert("shell_constructor_ms", startup.elapsed() - constructStart);
+    // UI iteration can load QML directly from the checkout without rebuilding resources.
+    if (args.contains("--live-qml"))
+        view.quick().setSource(QUrl::fromLocalFile(QFileInfo(QStringLiteral(__FILE__)).absolutePath() + "/qml/Shell.qml"));
+    if (args.contains("--media-preview")) {
+        QObject::connect(&view.backend(), &ShellBackend::readyChanged, &view, [&view] {
+            if (!view.backend().ready()) return;
+            view.backend().setNowPlaying({{"title", "Media preview"}, {"artist", "Preview fixture"}, {"playing", true}, {"canPause", true}, {"canPrevious", true}, {"canNext", true}});
+            view.backend().setTabAudio(view.backend().state().value("active_tab").toULongLong(), {{"playing", true}, {"muted", false}});
+        });
+    }
     view.setWindowTitle("Kyo — Shell Preview (no web engine)");
     view.resize(1200, 800);
     view.show();

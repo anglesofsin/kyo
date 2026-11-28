@@ -428,6 +428,7 @@ void HubConnection::pip_close(u64 view_id)
 
 void HubConnection::media_session_update(Optional<Web::MediaSession::MediaSessionState> state)
 {
+    m_kyo_media_state = state;
     if (auto* backend = Application::the().media_session_platform_backend())
         backend->update(state);
 }

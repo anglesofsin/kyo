@@ -129,3 +129,16 @@ profiles. Backups exclude credentials, cookies and browsing history.
 cargo test --manifest-path Shell/core/Cargo.toml --locked
 cargo test --manifest-path Shell/vault/Cargo.toml --locked
 ```
+
+### Fast visual iteration
+
+After building the shell preview once, load edited QML directly from the checkout:
+
+```sh
+Build/kyo-native/native/kyo-shell-preview --live-qml
+Build/kyo-native/native/kyo-shell-preview --live-qml --media-preview
+```
+
+Restart the preview to load further QML edits. `--media-preview` supplies clearly marked
+fixture metadata for checking the player layout; it does not test Ladybird playback.
+The full browser embeds QML resources and still needs a build to ship UI changes.
