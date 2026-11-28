@@ -159,7 +159,7 @@ private slots:
         QTRY_VERIFY(root->property("immersive").toBool());
         QCOMPARE(root->property("sidebarWidth").toInt(), 0);
         QVERIFY(!root->property("horizontalTabs").toBool());
-        QTRY_COMPARE(page->geometry().y(), 6);
+        QTRY_COMPARE(page->geometry().y(), 9);
         QTRY_VERIFY(page->isVisible());
         // Exercise the native-page pointer bridge outside the six-pixel QML edge.
         shell.backend().setPointerPosition(QPoint(18, 200));
@@ -167,7 +167,7 @@ private slots:
         QVERIFY(popup);
         QTRY_VERIFY(popup->property("visible").toBool());
         QVERIFY(page->isVisible());
-        QCOMPARE(page->geometry().y(), 6);
+        QCOMPARE(page->geometry().y(), 9);
         QVERIFY(root->property("panel").toString().isEmpty());
         shell.backend().setPointerPosition(QPoint(600, 200));
         QTest::qWait(350);

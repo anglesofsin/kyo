@@ -95,7 +95,7 @@ Rectangle {
                 reducedMotion: shell.look.reduced_motion
                 objectName: "commandGo"
                 text: qsTr("Go")
-                dark: shell.dark
+                dark: true
                 size: 34
                 onClicked: bar.choose()
             }
@@ -103,7 +103,7 @@ Rectangle {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 1
-            color: shell.dark ? "#20ffffff" : "#10000000"
+            color: "#20ffffff"
         }
         ListView {
             id: results

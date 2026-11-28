@@ -21,7 +21,7 @@ Item {
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 6
-        spacing: 6
+        spacing: shell.metrics.rowGap
         RowLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: 41
@@ -144,9 +144,10 @@ Item {
                     }
                     background: Rectangle {
                         radius: 10
-                        color: shell.dark ? "#16ffffff" : "#60ffffff"
-                        border.color: shell.browserState.active_tab === pinnedButton.modelData.id ? "#609093a0" : "#20ffffff"
+                        color: pinnedButton.down ? shell.metrics.pressedFill : shell.browserState.active_tab === pinnedButton.modelData.id ? shell.metrics.selectedFill : pinnedButton.hovered ? shell.metrics.hoverFill : shell.metrics.pinFill
+                        border.color: shell.browserState.active_tab === pinnedButton.modelData.id ? shell.metrics.selectedBorder : shell.metrics.pinStroke
                         border.width: 1
+                        Behavior on color { ColorAnimation { duration: shell.look.reduced_motion ? 0 : shell.metrics.fast } }
                     }
                     KyoToolTip {
                         parent: pinnedButton

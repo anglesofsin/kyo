@@ -37,8 +37,9 @@ Button {
         }
     }
     background: Rectangle {
-        radius: 8
-        color: newTabButton.hovered ? "#10000000" : "transparent"
+        radius: shell.metrics.rowRadius
+        color: newTabButton.down ? shell.metrics.pressedFill : newTabButton.hovered ? shell.metrics.hoverFill : "transparent"
+        Behavior on color { ColorAnimation { duration: shell.look.reduced_motion ? 0 : shell.metrics.fast } }
     }
     onClicked: shell.openNewTabCommand()
 }

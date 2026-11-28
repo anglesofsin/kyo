@@ -22,15 +22,15 @@ Item {
         shell.unregisterRow(row)
     Rectangle {
         anchors.fill: parent
-        radius: 9
-        color: row.active ? (shell.dark ? (row.selectionStyle === "off" ? "#183a3c40" : row.selectionStyle === "soft" ? "#303a3c40" : "#563a3c40") : row.selectionStyle === "off" ? "#30ffffff" : row.selectionStyle === "soft" ? "#70ffffff" : "#bfffffff") : rowHover.hovered ? (shell.dark ? "#16ffffff" : "#0b000000") : "transparent"
+        radius: shell.metrics.rowRadius
+        color: hit.pressed ? shell.metrics.pressedFill : row.active ? (row.selectionStyle === "off" ? "transparent" : row.selectionStyle === "soft" ? Qt.rgba(shell.metrics.selectedFill.r, shell.metrics.selectedFill.g, shell.metrics.selectedFill.b, shell.metrics.selectedFill.a * 0.65) : shell.metrics.selectedFill) : rowHover.hovered ? shell.metrics.hoverFill : "transparent"
         Behavior on color {
             ColorAnimation {
-                duration: shell.look.reduced_motion ? 0 : 100
+                duration: shell.look.reduced_motion ? 0 : shell.metrics.fast
             }
         }
         border.width: row.activeFocus ? 2 : row.active || row.selected ? 1 : 0
-        border.color: row.activeFocus || row.selected ? "#809fbb" : shell.dark ? "#1fffffff" : "#40ffffff"
+        border.color: row.activeFocus || row.selected ? "#809fbb" : shell.metrics.selectedBorder
     }
     MouseArea {
         id: hit
@@ -85,7 +85,7 @@ Item {
         Text {
             textFormat: Text.PlainText
             text: row.tab.title || qsTr("New Tab")
-            color: shell.sidebarInk
+            color: row.active ? shell.metrics.selectedText : shell.sidebarInk
             opacity: row.tab.sleeping && (shell.browserState.preferences || {}).fade_unloaded_tabs !== false ? 0.6 : 1
             font.family: kyoFontFamily
             font.pixelSize: shell.fontSize
@@ -98,7 +98,7 @@ Item {
             symbol: row.audio.muted ? "♪" : "volume"
             text: row.audio.muted ? qsTr("Unmute tab") : qsTr("Mute tab")
             dark: shell.dark
-            size: 24
+            size: shell.metrics.closeSlot
             visible: !!row.audio.playing || !!row.audio.muted
             onClicked: shell.send({type: "mute", id: row.tab.id})
         }
@@ -107,7 +107,7 @@ Item {
             symbol: "×"
             text: qsTr("Close tab")
             dark: shell.dark
-            size: 24
+            size: shell.metrics.closeSlot
             visible: rowHover.hovered || row.activeFocus
             onClicked: shell.send({
                 type: "request_close",

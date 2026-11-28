@@ -46,13 +46,15 @@ Item {
         }
         return dismissed;
     }
+    ChromeMetrics { id: chromeMetrics; dark: appShell.dark }
+    readonly property alias metrics: chromeMetrics
     readonly property bool highContrast: !!(browserState.preferences || {}).high_contrast
     readonly property real uiScale: ((browserState.preferences || {}).ui_scale || 100) / 100
-    readonly property color ink: highContrast ? (dark ? "#ffffff" : "#000000") : dark ? "#f1f1f3" : "#303635"
-    readonly property color muted: highContrast ? (dark ? "#eeeeee" : "#303030") : dark ? "#a9adb1" : "#737b78"
+    readonly property color ink: highContrast ? (dark ? "#ffffff" : "#000000") : chromeMetrics.selectedText
+    readonly property color muted: highContrast ? (dark ? "#eeeeee" : "#303030") : chromeMetrics.secondary
     readonly property real sidebarTextFactor: (browserState.preferences || {}).sidebar_text_size === "larger" ? 1.3 : (browserState.preferences || {}).sidebar_text_size === "large" ? 1.15 : 1
     readonly property bool sidebarHighContrast: highContrast || (browserState.preferences || {}).sidebar_text_contrast === "high" || ((browserState.preferences || {}).sidebar_text_contrast !== "standard" && look.opacity < 60 && !look.reduced_transparency && look.material !== "solid")
-    readonly property color sidebarInk: sidebarHighContrast ? (dark ? "#ffffff" : "#000000") : ink
+    readonly property color sidebarInk: sidebarHighContrast ? (dark ? "#ffffff" : "#000000") : chromeMetrics.tabText
     readonly property color sidebarMuted: sidebarHighContrast ? (dark ? "#dddddd" : "#303030") : muted
     readonly property int fontSize: Math.round((look.density === "comfortable" ? 14 : look.density === "compact" ? 12 : 13) * uiScale * sidebarTextFactor)
     readonly property int rowHeight: Math.max(Math.round((look.density === "comfortable" ? 38 : look.density === "compact" ? 28 : 34) * uiScale), fontSize + Math.round(14 * uiScale))
@@ -62,8 +64,8 @@ Item {
     readonly property int sidebarWidth: !immersive && !horizontalTabs && browserState.preferences && browserState.preferences.sidebar_visible ? (resizingSidebarWidth >= 0 ? resizingSidebarWidth : look.sidebar_width) : 0
     readonly property bool sidebarOnRight: !!browserState.preferences && browserState.preferences.sidebar_side === "right"
     readonly property int sidebarX: sidebarOnRight ? width - sidebarWidth : 0
-    readonly property int pageX: sidebarWidth > 0 && !sidebarOnRight ? sidebarWidth : 6
-    readonly property int pageWidth: width - sidebarWidth - (sidebarWidth > 0 ? 6 : 12)
+    readonly property int pageX: sidebarWidth > 0 && !sidebarOnRight ? sidebarWidth : chromeMetrics.pageInset
+    readonly property int pageWidth: width - sidebarWidth - (sidebarWidth > 0 ? chromeMetrics.pageInset : 2 * chromeMetrics.pageInset)
     readonly property var visibleTabs: (browserState.tabs || []).filter(t => t.space === browserState.active_space)
     property var selectedTabIds: []
     property var selectionAnchor: 0
@@ -379,9 +381,9 @@ Item {
     }
     Rectangle {
         x: appShell.pageX
-        y: 6
+        y: chromeMetrics.pageInset
         width: appShell.pageWidth
-        height: appShell.height - 12
+        height: appShell.height - 2 * chromeMetrics.pageInset
         radius: appShell.look.radius
         color: appShell.dark ? "#202224" : "#f9faf9"
         visible: !appShell.immersive && !appShell.look.toolbar_in_sidebar && !appShell.horizontalTabs
@@ -776,9 +778,9 @@ Item {
     Rectangle {
         id: page
         x: appShell.pageX
-        y: (backend.preview ? 42 : immersive ? 6 : horizontalTabs ? 86 : look.toolbar_in_sidebar && sidebarWidth > 0 && !sidebarOnRight ? 6 : 47) + bookmarksBarHeight
+        y: (backend.preview ? 42 : immersive ? chromeMetrics.pageInset : horizontalTabs ? 2 * chromeMetrics.toolbarHeight + chromeMetrics.pageInset : look.toolbar_in_sidebar && sidebarWidth > 0 && !sidebarOnRight ? chromeMetrics.pageInset : chromeMetrics.toolbarHeight + chromeMetrics.pageInset) + bookmarksBarHeight
         width: Math.max(0, appShell.pageWidth)
-        height: Math.max(0, appShell.height - y - 6)
+        height: Math.max(0, appShell.height - y - chromeMetrics.pageInset)
         radius: look.radius
         color: dark ? "#202224" : "#f9faf9"
         border.width: 1

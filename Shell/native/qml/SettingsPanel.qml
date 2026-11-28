@@ -17,7 +17,7 @@ Rectangle {
         const aliases = {"Appearance":"appearance", "Tabs & spaces":"tabs", "Privacy":"privacy", "Shortcuts":"shortcuts", "About Kyo":"about", "Search":"search"};
         if (aliases[category]) category = aliases[category];
     }
-    readonly property int sidebarWidth: width < 680 ? 138 : 210
+    readonly property int sidebarWidth: width < 680 ? 138 : 214
     function categoryName(id) {
         return ({
             appearance: settings.tr("Appearance", "Aparência"), tabs: settings.tr("Tabs & spaces", "Guias e espaços"),

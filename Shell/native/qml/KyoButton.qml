@@ -13,7 +13,7 @@ Button {
     property bool hintEnabled: ["▥", "♪", "home", "briefcase", "book", "coffee", "globe", "circle"].includes(symbol)
     property color ink: dark ? "#e4e1e4" : "#484448"
     property int size: 30
-    property int glyphSize: 15
+    property int glyphSize: 13
     readonly property var icons: ({
             "volume": "volume-2",
             "play": "play",
@@ -43,7 +43,7 @@ Button {
             "♪": "volume-x",
             "☷": "sliders-horizontal"
         })
-    readonly property real renderedGlyphSize: glyphSize * (symbol === "‹" || symbol === "›" ? 22 / 15 : symbol === "◧" ? 16 / 15 : 1)
+    readonly property real renderedGlyphSize: glyphSize * (symbol === "‹" || symbol === "›" ? 22 / 13 : symbol === "◧" ? 16 / 13 : 1)
     readonly property string iconName: icons[symbol] || ""
     implicitWidth: size
     implicitHeight: size
@@ -76,7 +76,7 @@ Button {
     }
     background: Rectangle {
         radius: control.size <= 24 ? 5 : 7
-        color: control.down ? (control.dark ? "#30ffffff" : "#18000000") : control.selected || control.hovered ? (control.dark ? "#18ffffff" : "#0d000000") : "transparent"
+        color: control.down ? (control.dark ? "#2effffff" : "#1a000000") : control.selected || control.hovered ? (control.dark ? "#1affffff" : "#0f000000") : "transparent"
         Behavior on color { ColorAnimation { duration: control.reducedMotion ? 0 : 90 } }
         border.width: control.visualFocus ? 1 : 0
         border.color: colors.focus

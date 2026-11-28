@@ -7,8 +7,8 @@ RowLayout {
     id: lights
     objectName: "windowControls"
     required property var shell
-    spacing: 9
-    implicitWidth: 60
+    spacing: 8
+    implicitWidth: 52
     implicitHeight: 28
     Repeater {
         model: ["#ff5f57", "#febc2e", "#28c840"]
@@ -20,12 +20,12 @@ RowLayout {
             required property string modelData
             required property int index
             readonly property bool glyphVisible: hovered || activeFocus
-            implicitWidth: 14
-            implicitHeight: 14
+            implicitWidth: 12
+            implicitHeight: 12
             padding: 0
             Accessible.name: [qsTr("Close window"), qsTr("Minimize window"), qsTr("Maximize window")][index]
             background: Rectangle {
-                radius: 7
+                radius: 6
                 color: windowButton.modelData
                 border.width: windowButton.visualFocus ? 2 : 1
                 border.color: windowButton.visualFocus ? "#5589d6" : "#18000000"
