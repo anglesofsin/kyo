@@ -4,19 +4,20 @@ import QtQuick
 
 QtObject {
     property bool dark: false
-    readonly property int rowHeight: 34
-    readonly property int rowGap: 3
-    readonly property int rowRadius: 10
-    readonly property int iconBox: 16
-    readonly property int navigationGlyph: 13
-    readonly property int closeSlot: 22
-    readonly property int toolbarHeight: 41
-    readonly property int buttonSize: 30
-    readonly property int fieldHeight: 30
-    readonly property int pageInset: 9
-    readonly property int fast: 100
-    readonly property int base: 150
-    readonly property int slow: 250
+    readonly property var source: backend.presentation.metrics || ({})
+    readonly property int rowHeight: source.row_height || 34
+    readonly property int rowGap: source.row_gap || 3
+    readonly property int rowRadius: source.row_radius || 10
+    readonly property int iconBox: source.icon_box || 16
+    readonly property int navigationGlyph: source.navigation_glyph || 13
+    readonly property int closeSlot: source.close_slot || 22
+    readonly property int toolbarHeight: source.toolbar_height || 41
+    readonly property int buttonSize: source.button_size || 30
+    readonly property int fieldHeight: source.field_height || 30
+    readonly property int pageInset: source.page_inset || 9
+    readonly property int fast: source.fast || 100
+    readonly property int base: source.base || 150
+    readonly property int slow: source.slow || 250
     readonly property color tabText: dark ? "#c7ffffff" : "#ad000000"
     readonly property color secondary: dark ? "#80ffffff" : "#80000000"
     readonly property color selectedText: dark ? "#ffffff" : "#000000"

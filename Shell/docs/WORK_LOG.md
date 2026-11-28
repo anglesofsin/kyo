@@ -153,3 +153,35 @@ First-navigation follow-up: fresh profile originally still showed Welcome beneat
 - Acrylic material keeps space color saturation; docked and floating sidebar derive their tint from the space palette.
 - Added --live-qml and --media-preview to the lightweight preview; render.py verifies the file URL rather than an embedded resource hash in live mode.
 - Validation: five Qt test results passed (three targeted cases plus setup/cleanup); 17 isolated OpenGL live-source captures passed without QML errors, output/kyo-media-validated. Adapter and HubConnection passed syntax-only compilation. Media preview uses fixture metadata, not real playback. No full runtime build or native-page/fullscreen end-to-end validation was performed for this batch; the installed browser executable still contains the prior UI.
+
+
+### Ardia reference and stable chrome validation
+
+- Added Rust-owned presentation catalog and transactional selected closed-tab restore
+  (commit 4f0a35055c5; 103 Rust tests passed).
+- Reconciled tab delegates by ID and cached group topology; metadata updates no longer
+  rebuild the tab rows. Added open/recently closed overflow and its preference.
+- Normalized settings typography, category icon tiles and neutral panel surfaces;
+  corrected the project Fontconfig Arial fallback from FreeMono to Liberation Sans.
+- Captured 43 OpenGL preview scenes in output/kyo-ardia-final-settings. These predate
+  the final fontconfig/focus fixes; they are not final appearance proof.
+- Ran Ardia itself in Xvfb with a disposable profile and captured its main UI in
+  output/ardia-reference-live/04-inspected-chrome.png.
+- Isolated UI tests exposed Escape closing the underlying bookmarks panel together
+  with its menu; fixed the preview event routing to dismiss the top menu first.
+- Full runtime was not rebuilt. Current scope remains Rust state + Qt Quick chrome,
+  not an identical complete port. See ARDIA_INTERFACE_PORT.md for outstanding areas.
+
+- A rapid Escape/reopen test exposed a deferred root-focus callback stealing focus
+  from the new command field. Guarded it against newly opened panels and focused
+  input at Loader completion as well as Popup opening. The targeted keyboard flow
+  now passes (Build/ardia-focus-only.log), including direct URL submission without
+  creating an intermediate blank tab.
+- Reproducible isolated Qt runner is available at Shell/tests/ui_isolated.py.
+
+- Final isolated Qt suite: 34 passed, 0 failed, 0 skipped; log
+  Build/ardia-current-acceptance.log. The test now checks the active focus item,
+  avoiding a previously closed Popup awaiting deferred deletion.
+- Current OpenGL scene audit: 43 captures, no QML diagnostics, in
+  output/kyo-ardia-verified-settings. Reviewed appearance/command/reference images;
+  this is finite flow coverage, not exact whole-browser equivalence.

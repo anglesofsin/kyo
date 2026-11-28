@@ -41,12 +41,10 @@ int main(int argc, char** argv)
     QString session;
     if (args.contains("--session-file"))
         session = args.value(args.indexOf("--session-file") + 1);
+    app.setProperty("kyoLiveQml", args.contains("--live-qml"));
     auto constructStart = startup.elapsed();
     ShellView view(qEnvironmentVariable("KYO_CORE_BINARY", KYO_CORE_BINARY), session, args.contains("--private"));
     timings->insert("shell_constructor_ms", startup.elapsed() - constructStart);
-    // UI iteration can load QML directly from the checkout without rebuilding resources.
-    if (args.contains("--live-qml"))
-        view.quick().setSource(QUrl::fromLocalFile(QFileInfo(QStringLiteral(__FILE__)).absolutePath() + "/qml/Shell.qml"));
     if (args.contains("--media-preview")) {
         QObject::connect(&view.backend(), &ShellBackend::readyChanged, &view, [&view] {
             if (!view.backend().ready()) return;
@@ -172,7 +170,36 @@ int main(int argc, char** argv)
                 QCoreApplication::sendEvent(&view.quick(), &move);
             });
             enqueue(11200, &view, [capture] { capture("17-window-controls-hover"); });
-            enqueue(11500, &app, &QApplication::quit);
+            if (app.arguments().contains("--audit-all-settings")) {
+                int tick = 11500;
+                int index = 18;
+                auto entries = view.backend().presentation().value("categories").toList();
+                if (entries.isEmpty()) {
+                    fprintf(stderr, "Kyo: Rust presentation catalog was not supplied.\n");
+                    app.exit(5);
+                    return;
+                }
+                for (auto mode : {QStringLiteral("light"), QStringLiteral("dark")}) {
+                    for (auto const& entry : entries) {
+                        auto id = entry.toMap().value("id").toString();
+                        enqueue(tick, &view, [&view, root, category, id, mode] {
+                            view.resize(1200, 800);
+                            auto spaces = view.backend().state().value("spaces").toList();
+                            auto look = spaces.last().toMap().value("look").toMap();
+                            look["mode"] = mode;
+                            view.backend().command({{"type", "appearance"}, {"look", look}});
+                            root->setProperty("panel", "appearance");
+                            QTimer::singleShot(60, root, [category, id] { category(id); });
+                        });
+                        auto name = QString("%1-settings-%2-%3").arg(index++, 2, 10, QLatin1Char('0')).arg(mode, id);
+                        enqueue(tick + 350, &view, [capture, name] { capture(name); });
+                        tick += 450;
+                    }
+                }
+                enqueue(tick, &app, &QApplication::quit);
+            } else {
+                enqueue(11500, &app, &QApplication::quit);
+            }
             // Delays begin after each action completes, so lazy QML compilation
             // cannot collapse several different scenes into one event-loop turn.
             auto* timer = new QTimer(&view);

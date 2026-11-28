@@ -99,7 +99,14 @@ Item {
         }
         return true;
     }
-    readonly property var groupRows: {
+    property var groupRows: []
+    property string groupSignature: ""
+    property bool groupsReady: false
+    function updateGroups() {
+        if (!groupsReady) return;
+        const signature = JSON.stringify([browserState.active_space, browserState.folders || []]);
+        if (signature === groupSignature) return;
+        groupSignature = signature;
         const groups = (browserState.folders || []).filter(group => group.space === browserState.active_space);
         let result = [], visited = [];
         function append(parent, depth, hidden) {
@@ -111,8 +118,9 @@ Item {
             }
         }
         append(null, 0, false);
-        return result;
+        groupRows = result;
     }
+    onBrowserStateChanged: updateGroups()
     readonly property var activeTab: (browserState.tabs || []).find(t => t.id === browserState.active_tab)
     readonly property string activeUrl: activeTab ? activeTab.url : "about:newtab"
     readonly property bool newTab: activeUrl === "about:newtab"
@@ -263,6 +271,12 @@ Item {
         if (panel !== "" && !panelWasOpen) backend.requestPanelBackdrop();
         panelWasOpen = panel !== "";
         floatingSidebar.close();
+        if (panel === "" && !backend.nativeContent) {
+            appShell.forceActiveFocus(Qt.ShortcutFocusReason);
+            Qt.callLater(function() {
+                if (appShell.panel === "") appShell.forceActiveFocus(Qt.ShortcutFocusReason);
+            });
+        }
         publishViewport();
     }
     onNewTabChanged: publishViewport()
@@ -501,7 +515,7 @@ Item {
         onPressed: appShell.resizingSidebarWidth = appShell.look.sidebar_width
         onPositionChanged: mouse => {
             if (pressed)
-                appShell.resizingSidebarWidth = Math.max(190, Math.min(400, appShell.sidebarOnRight ? appShell.width - mapToItem(appShell, mouse.x, mouse.y).x : mapToItem(appShell, mouse.x, mouse.y).x));
+                appShell.resizingSidebarWidth = Math.max(160, Math.min(400, Math.max(160, appShell.width - 310), appShell.sidebarOnRight ? appShell.width - mapToItem(appShell, mouse.x, mouse.y).x : mapToItem(appShell, mouse.x, mouse.y).x));
         }
         onReleased: {
             let look = JSON.parse(JSON.stringify(appShell.look));
@@ -705,15 +719,11 @@ Item {
         Row {
             id: horizontalRow
             spacing: 3
-            Repeater {
-                model: appShell.visibleTabs
-                delegate: TabRow {
-                    required property var modelData
-                    tab: modelData
-                    shell: appShell
-                    width: 180
-                    height: 36
-                }
+            StableTabList {
+                horizontal: true
+                width: implicitWidth
+                shell: appShell
+                tabs: appShell.horizontalTabs ? appShell.visibleTabs : []
             }
             KyoButton {
                 reducedMotion: appShell.look.reduced_motion
@@ -869,7 +879,13 @@ Item {
                 }
                 Loader {
                     id: panelLoader
-                    onLoaded: if (chromePanel.opened) { panelFade.restart(); panelMove.restart(); }
+                    onLoaded: {
+                        if (chromePanel.opened) { panelFade.restart(); panelMove.restart(); }
+                        // Loader completion and Popup opening can happen in either order.
+                        // Give the command field focus as soon as it exists, including
+                        // keystrokes arriving while the entrance animation is running.
+                        if (chromePanel.visible && item && typeof item.focusInput === "function") item.focusInput();
+                    }
                     NumberAnimation {
                         id: panelFade
                         target: panelLoader
@@ -928,6 +944,10 @@ Item {
     Component {
         id: nameDialog
         Rectangle {
+            function focusInput() {
+                nameField.forceActiveFocus(Qt.ShortcutFocusReason);
+                nameField.selectAll();
+            }
             radius: 14
             color: appShell.dark ? "#292b2d" : "#fafafa"
             ColumnLayout {
@@ -942,7 +962,7 @@ Item {
                     font.pixelSize: 18
                     font.weight: Font.DemiBold
                 }
-                TextField {
+                TextField { font.family: kyoFontFamily;
                     id: nameField
                     Layout.fillWidth: true
                     objectName: "nameInput"
@@ -968,11 +988,11 @@ Item {
                 }
                 RowLayout {
                     Layout.alignment: Qt.AlignRight
-                    Button {
+                    Button { font.family: kyoFontFamily;
                         text: qsTr("Cancel")
                         onClicked: appShell.panel = ""
                     }
-                    Button {
+                    Button { font.family: kyoFontFamily;
                         text: qsTr("Save")
                         enabled: nameField.text.trim().length > 0
                         onClicked: appShell.submitName(nameField.text)
@@ -1133,31 +1153,32 @@ Item {
             onPressed: backend.resizeWindow(modelData.edges)
         }
     }
+    function activateShortcut(id) {
+        if (id === "tab_switcher_forward" || id === "tab_switcher_backward") appShell.openTabSwitcher(id === "tab_switcher_backward");
+        else if (id === "next_tab" || id === "previous_tab" || (id.startsWith("tab_") && id.length === 5) || ["duplicate","pin","mute","close_others","close_right","unsplit"].includes(id)) appShell.send({type:"activate_shortcut",action:id});
+        else if (id === "address") appShell.openCommand();
+        else if (id === "command") { appShell.commandText = ""; appShell.panel = "command"; }
+        else if (id === "settings") appShell.panel = "appearance";
+        else if (id === "history" || id === "bookmarks") appShell.panel = id;
+        else if (id === "close_tab") appShell.send({type:"request_close",id:browserState.active_tab});
+        else if (id === "new_tab") appShell.openNewTabCommand();
+        else if (["bookmark","reopen"].includes(id)) appShell.send({type:id});
+        else if (id === "sidebar") appShell.send({type:"toggle_sidebar"});
+        else if (id === "tab_layout") {
+            let prefs = JSON.parse(JSON.stringify(browserState.preferences));
+            prefs.tab_layout = horizontalTabs ? "vertical" : "horizontal";
+            appShell.send({type:"preferences",preferences:prefs});
+        } else appShell.nativeAction(id);
+    }
     Repeater {
         model: backend.shortcutCatalog
         delegate: Item {
             required property var modelData
             Shortcut {
                 sequences: modelData.bindings
+                context: Qt.ApplicationShortcut
                 enabled: !backend.nativeContent && !backend.shortcutRecording
-                onActivated: {
-                    const id = modelData.id;
-                    if (id === "tab_switcher_forward" || id === "tab_switcher_backward") appShell.openTabSwitcher(id === "tab_switcher_backward");
-                    else if (id === "next_tab" || id === "previous_tab" || (id.startsWith("tab_") && id.length === 5) || ["duplicate","pin","mute","close_others","close_right","unsplit"].includes(id)) appShell.send({type:"activate_shortcut",action:id});
-                    else if (id === "address") appShell.openCommand();
-                    else if (id === "command") { appShell.commandText = ""; appShell.panel = "command"; }
-                    else if (id === "settings") appShell.panel = "appearance";
-                    else if (id === "history" || id === "bookmarks") appShell.panel = id;
-                    else if (id === "close_tab") appShell.send({type:"request_close",id:browserState.active_tab});
-                    else if (id === "new_tab") appShell.openNewTabCommand();
-                    else if (["bookmark","reopen"].includes(id)) appShell.send({type:id});
-                    else if (id === "sidebar") appShell.send({type:"toggle_sidebar"});
-                    else if (id === "tab_layout") {
-                        let prefs = JSON.parse(JSON.stringify(browserState.preferences));
-                        prefs.tab_layout = horizontalTabs ? "vertical" : "horizontal";
-                        appShell.send({type:"preferences",preferences:prefs});
-                    } else appShell.nativeAction(id);
-                }
+                onActivated: appShell.activateShortcut(modelData.id)
             }
         }
     }
@@ -1166,5 +1187,5 @@ Item {
         enabled: panel !== ""
         onActivated: panel = ""
     }
-    Component.onCompleted: Qt.callLater(publishViewport)
+    Component.onCompleted: { groupsReady = true; updateGroups(); Qt.callLater(publishViewport); }
 }

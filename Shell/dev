@@ -7,6 +7,21 @@ export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-${KYO_DEV_JOBS:-2}}"
 kyo_dev_mode="${1:-run}"
 if [[ $# -gt 0 ]]; then shift; fi
 case "$kyo_dev_mode" in
+    preview)
+        kyo_preview_binary="${KYO_PREVIEW_BINARY:-$kyo_dev_root/Build/kyo-native/native/kyo-shell-preview}"
+        if [[ ! -x "$kyo_preview_binary" ]]; then
+            kyo_preview_binary="$kyo_dev_build/native/kyo-shell-preview"
+        fi
+        if [[ ! -x "$kyo_preview_binary" ]]; then
+            printf 'Build the lightweight preview once with Shell/dev run.\n' >&2
+            exit 1
+        fi
+        exec "$kyo_preview_binary" --live-qml "$@"
+        ;;
+    watch-ui)
+        cd "$kyo_dev_root/Shell/core"
+        exec cargo watch -w ../native/qml -s '../../Shell/dev preview'
+        ;;
     core)
         cd "$kyo_dev_root/Shell/core"
         export CARGO_TARGET_DIR="$kyo_dev_build/cargo"
@@ -27,7 +42,7 @@ case "$kyo_dev_mode" in
         exec "$kyo_dev_build/native/kyo-shell-preview" "$@"
         ;;
     *)
-        printf 'Usage: Shell/dev [run|watch|core]\n' >&2
+        printf 'Usage: Shell/dev [preview|watch-ui|run|watch|core]\n' >&2
         exit 2
         ;;
 esac

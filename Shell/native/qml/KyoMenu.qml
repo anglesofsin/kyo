@@ -4,6 +4,9 @@ import QtQuick.Controls.Basic
 
 Menu {
     id: menu
+    font.family: kyoFontFamily
+    font.pixelSize: 13
+    Connections { target: backend; function onDismissMenusRequested() { menu.close(); } }
     property bool trackedOpen: false
     onAboutToShow: {
         if (!trackedOpen) { trackedOpen = true; backend.trackChromeMenu(true); }

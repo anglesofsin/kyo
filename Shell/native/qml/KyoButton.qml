@@ -15,6 +15,7 @@ Button {
     property int size: 30
     property int glyphSize: 13
     readonly property var icons: ({
+            "⌄": "chevron-down",
             "volume": "volume-2",
             "play": "play",
             "pause": "pause",
@@ -55,7 +56,7 @@ Button {
     contentItem: Text {
         textFormat: Text.PlainText
         text: control.iconName ? "" : control.symbol || control.text
-        font.family: Qt.platform.os === "osx" ? ".AppleSystemUIFont" : "Inter"
+        font.family: kyoFontFamily
         font.pixelSize: control.symbol ? 18 : 12
         color: control.enabled ? control.ink : (control.dark ? "#77777f" : "#99999d")
         horizontalAlignment: Text.AlignHCenter

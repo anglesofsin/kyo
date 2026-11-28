@@ -10,6 +10,7 @@
 class ShellBackend final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap state READ state NOTIFY stateChanged)
+    Q_PROPERTY(QVariantMap presentation READ presentation NOTIFY stateChanged)
     Q_PROPERTY(QVariantList downloads READ downloads NOTIFY downloadsChanged)
     Q_PROPERTY(QPoint pointerPosition READ pointerPosition NOTIFY pointerPositionChanged)
     Q_PROPERTY(bool panelBackdropReady READ panelBackdropReady NOTIFY panelBackdropChanged)
@@ -33,11 +34,13 @@ class ShellBackend final : public QObject {
     Q_PROPERTY(QVariantMap tabAudio READ tabAudio NOTIFY mediaChanged)
     Q_PROPERTY(QVariantMap nowPlaying READ nowPlaying NOTIFY mediaChanged)
 public:
+    QVariantMap presentation() const { return m_presentation; }
     QVariantMap tabAudio() const { return m_tabAudio; }
     QVariantMap nowPlaying() const { return m_nowPlaying; }
     void setTabAudio(qulonglong id, QVariantMap const& value) { auto key = QString::number(id); if (m_tabAudio.value(key).toMap() != value) { m_tabAudio[key] = value; emit mediaChanged(); } }
     void removeTabAudio(qulonglong id) { if (m_tabAudio.remove(QString::number(id))) emit mediaChanged(); }
     void setNowPlaying(QVariantMap const& value) { if (m_nowPlaying != value) { m_nowPlaying = value; emit mediaChanged(); } }
+    Q_INVOKABLE void dismissMenus() { emit dismissMenusRequested(); }
     Q_INVOKABLE void mediaAction(QString const& action) { emit mediaActionRequested(action); }
     explicit ShellBackend(QString binary, QString session, bool privateMode, QObject* parent = nullptr);
     ~ShellBackend() override;
@@ -91,6 +94,7 @@ public:
     Q_INVOKABLE void resizeWindow(int edges) { emit resizeWindowRequested(edges); }
     void fail(QString const& message);
 signals:
+    void dismissMenusRequested();
     void mediaChanged();
     void mediaActionRequested(QString action);
     void pointerPositionChanged();
@@ -118,6 +122,7 @@ signals:
     void nativeTabRejected(QString const& token);
 
 private:
+    QVariantMap m_presentation;
     QVariantMap m_tabAudio;
     QVariantMap m_nowPlaying;
     QVariantList m_lastViewport;

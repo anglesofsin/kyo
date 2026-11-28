@@ -9,7 +9,7 @@ Rectangle {
     required property var shell
     function tr(value) { let language=(shell.browserState.preferences || {}).ui_language || "system"; return SettingsLocale.text(value,language === "system" ? Qt.locale().name : language); }
     objectName: "searchSettings"
-    color: shell.dark ? "#242527" : "#fafaf9"
+    color: shell.dark ? "#1e1e1e" : "#f2f2f2"
     radius: 16
     readonly property var engines: shell.browserState.preferences ? shell.browserState.preferences.custom_search_engines || [] : []
     readonly property var engineNames: [panel.tr("DuckDuckGo"), panel.tr("Brave"), panel.tr("Google")].concat(engines.map(e => e.name))
@@ -67,7 +67,7 @@ Rectangle {
             font.pixelSize: 13
             color: shell.ink
             selectByMouse: true
-            background: Rectangle { radius: 7; color: shell.dark ? "#353039" : "#eeebf1"; border.width: 1; border.color: name.activeFocus ? "#8097b8" : "transparent" }
+            background: Rectangle { radius: 7; color: shell.dark ? "#303030" : "#f0f0f0"; border.width: 1; border.color: name.activeFocus ? "#8097b8" : "transparent" }
         }
         TextField {
             id: keyword
@@ -79,7 +79,7 @@ Rectangle {
             font.pixelSize: 13
             color: shell.ink
             selectByMouse: true
-            background: Rectangle { radius: 7; color: shell.dark ? "#353039" : "#eeebf1"; border.width: 1; border.color: keyword.activeFocus ? "#8097b8" : "transparent" }
+            background: Rectangle { radius: 7; color: shell.dark ? "#303030" : "#f0f0f0"; border.width: 1; border.color: keyword.activeFocus ? "#8097b8" : "transparent" }
         }
         TextField {
             id: url
@@ -91,7 +91,7 @@ Rectangle {
             font.pixelSize: 13
             color: shell.ink
             selectByMouse: true
-            background: Rectangle { radius: 7; color: shell.dark ? "#353039" : "#eeebf1"; border.width: 1; border.color: url.activeFocus ? "#8097b8" : "transparent" }
+            background: Rectangle { radius: 7; color: shell.dark ? "#303030" : "#f0f0f0"; border.width: 1; border.color: url.activeFocus ? "#8097b8" : "transparent" }
         }
         KyoAction {
             objectName: "saveSearchEngine"

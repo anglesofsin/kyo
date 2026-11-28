@@ -18,8 +18,7 @@ Item {
     Component.onCompleted: {
         shell.registerRow(row);
     }
-    Component.onDestruction: if (shell)
-        shell.unregisterRow(row)
+    Component.onDestruction: if (shell) shell.unregisterRow(row)
     Rectangle {
         anchors.fill: parent
         radius: shell.metrics.rowRadius

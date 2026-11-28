@@ -142,3 +142,26 @@ Build/kyo-native/native/kyo-shell-preview --live-qml --media-preview
 Restart the preview to load further QML edits. `--media-preview` supplies clearly marked
 fixture metadata for checking the player layout; it does not test Ladybird playback.
 The full browser embeds QML resources and still needs a build to ship UI changes.
+
+For UI-only iteration with the existing preview executable:
+
+```sh
+./Shell/dev preview
+./Shell/dev preview --media-preview
+./Shell/dev watch-ui
+```
+
+These commands do not invoke CMake or compile the runtime. `watch-ui` uses
+`cargo watch` to restart the live-source preview on QML/asset edits. Rust or
+native bridge changes still require rebuilding the lightweight shell.
+
+Run the interaction suite in a disposable X server, using the current QML files:
+
+```sh
+python3 Shell/tests/ui_isolated.py
+# To repeat one flow after a relevant change:
+python3 Shell/tests/ui_isolated.py controlsAndKeyboard
+```
+
+This validates chrome against the Rust state process; it does not load Ladybird
+or exercise real website rendering. The binary must be rebuilt after C++ changes.

@@ -24,8 +24,8 @@ ScrollView {
         vaultService.request({op:op, origin:origin.text, username:username.text, password:password.text});
         password.clear();
     }
-    Label { textFormat:Text.PlainText; text: panel.tr("Passwords and autofill"); color: shell.ink; font.pixelSize: 21 }
-    Label { textFormat:Text.PlainText; text: panel.tr("Credentials are stored in the Linux keyring. Unlock it before saving or revealing a password."); wrapMode: Text.WordWrap; Layout.fillWidth:true; color:shell.muted }
+    Label { font.family: kyoFontFamily; textFormat:Text.PlainText; text: panel.tr("Passwords and autofill"); color: shell.ink; font.pixelSize: 21 }
+    Label { font.family: kyoFontFamily; textFormat:Text.PlainText; text: panel.tr("Credentials are stored in the Linux keyring. Unlock it before saving or revealing a password."); wrapMode: Text.WordWrap; Layout.fillWidth:true; color:shell.muted }
     SettingsTextField { dark: shell.dark; id:origin; placeholderText:panel.tr("Origin, e.g. https://example.com"); Layout.fillWidth:true }
     SettingsTextField { dark: shell.dark; id:username; placeholderText:panel.tr("Username"); Layout.fillWidth:true }
     SettingsTextField { dark: shell.dark; id:password; placeholderText:panel.tr("Password"); echoMode:TextInput.Password; Layout.fillWidth:true }
@@ -37,11 +37,11 @@ ScrollView {
         SettingsAction { dark: shell.dark; text:panel.tr("Reveal"); enabled:!vaultService.state.busy; onClicked:panel.request("credentials.reveal") }
         SettingsAction { dark: shell.dark; text:panel.tr("Delete"); enabled:!shell.privateMode&&!vaultService.state.busy; onClicked:confirm.open() }
     }
-    Label { textFormat:Text.PlainText; text:panel.errorText(vaultService.state.error); color:shell.ink; wrapMode:Text.Wrap; Layout.fillWidth:true }
-    Label { textFormat:Text.PlainText; text:(vaultService.state.value || {}).password || ""; color:shell.ink }
-    Repeater { model:vaultService.state.entries || []; delegate:Label { textFormat:Text.PlainText; required property var modelData; text:modelData.username || ""; color:shell.ink } }
+    Label { font.family: kyoFontFamily; textFormat:Text.PlainText; text:panel.errorText(vaultService.state.error); color:shell.ink; wrapMode:Text.Wrap; Layout.fillWidth:true }
+    Label { font.family: kyoFontFamily; textFormat:Text.PlainText; text:(vaultService.state.value || {}).password || ""; color:shell.ink }
+    Repeater { model:vaultService.state.entries || []; delegate:Label { font.family: kyoFontFamily; textFormat:Text.PlainText; required property var modelData; text:modelData.username || ""; color:shell.ink } }
     Dialog { id:confirm; title:panel.tr("Delete saved credential?"); modal:true; standardButtons:Dialog.Yes|Dialog.Cancel; onAccepted:panel.request("credentials.delete") }
-    Label { textFormat:Text.PlainText; text:panel.tr("Addresses"); color:shell.ink; font.pixelSize:16 }
+    Label { font.family: kyoFontFamily; textFormat:Text.PlainText; text:panel.tr("Addresses"); color:shell.ink; font.pixelSize:16 }
     GridLayout {
         columns:2; Layout.fillWidth:true
         Repeater {

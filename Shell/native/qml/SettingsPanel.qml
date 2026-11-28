@@ -9,16 +9,35 @@ Rectangle {
     objectName: "settingsPanel"
     required property var shell
     property string category: "appearance"
+    property var scrollPositions: ({})
+    property string previousCategory: "appearance"
+    property var paneScroll: null
+    function rememberAndRestoreScroll() {
+        if (paneScroll && paneScroll.contentItem) scrollPositions[previousCategory] = paneScroll.contentItem.contentY;
+        previousCategory = category;
+        Qt.callLater(function() {
+            if (paneScroll && paneScroll.contentItem) {
+                const maximum = Math.max(0, paneScroll.contentHeight - paneScroll.availableHeight);
+                paneScroll.contentItem.contentY = Math.max(0, Math.min(maximum, scrollPositions[category] || 0));
+            }
+        });
+    }
     readonly property string uiLanguage: shell.browserState.preferences.ui_language || "system"
     readonly property bool portuguese: uiLanguage === "pt-BR" || (uiLanguage === "system" && Qt.locale().name.toLowerCase().startsWith("pt"))
     function tr(en, pt) { return portuguese ? (pt || SettingsLocale.text(en,"pt-BR")) : en; }
     // Preserve callers using the original category names; internal IDs stay locale-independent.
     onCategoryChanged: {
+        rememberAndRestoreScroll();
         const aliases = {"Appearance":"appearance", "Tabs & spaces":"tabs", "Privacy":"privacy", "Shortcuts":"shortcuts", "About Kyo":"about", "Search":"search"};
         if (aliases[category]) category = aliases[category];
     }
-    readonly property int sidebarWidth: width < 680 ? 138 : 214
+    readonly property var categories: backend.presentation.categories || []
+    readonly property var categoryIds: categories.length ? categories.map(c => c.id) : ["appearance", "tabs", "shortcuts", "profiles", "search", "privacy", "passwords", "downloads", "navigation", "accessibility", "languages", "permissions", "about"]
+    function categoryInfo(id) { return categories.find(c => c.id === id) || ({}); }
+    readonly property int sidebarWidth: width < 680 ? 138 : (backend.presentation.metrics || {}).settings_sidebar || 214
     function categoryName(id) {
+        const item = categoryInfo(id);
+        if (item.title) return portuguese ? item.title_pt : item.title;
         return ({
             appearance: settings.tr("Appearance", "Aparência"), tabs: settings.tr("Tabs & spaces", "Guias e espaços"),
             shortcuts: settings.tr("Keyboard shortcuts", "Atalhos do teclado"), profiles: settings.tr("Profiles & local backup", "Perfis e backup local"),
@@ -30,9 +49,10 @@ Rectangle {
         })[id] || id;
     }
     function searchTerms(id) {
+        if (categoryInfo(id).keywords) return categoryInfo(id).keywords;
         return ({appearance:"theme colors tema cores", tabs:"session restore sleep pinned sessões restaurar suspensão fixadas", shortcuts:"keyboard keys Ctrl Alt F5 atalhos teclado",profiles:"backup export import perfis importar exportar", search:"Google DuckDuckGo Brave engines mecanismo keyword palavra-chave",privacy:"tracking history cookies rastreamento histórico",passwords:"credentials login password autofill senhas preencher",downloads:"folder files pasta arquivos",navigation:"sidebar URL address zoom endereço barra",accessibility:"contrast motion transparency scale contraste movimento transparência escala",languages:"language português english idioma",permissions:"site microphone location notifications cache data microfone localização notificações dados",about:"version commit license versão licença"})[id] || "";
     }
-    color: shell.dark ? "#242326" : "#faf9fb"
+    color: shell.dark ? "#1e1e1e" : "#f2f2f2"
     radius: 16
     border.width: 1
     border.color: shell.dark ? "#30ffffff" : "#22000000"
@@ -48,7 +68,7 @@ Rectangle {
     Rectangle {
         width: settings.sidebarWidth
         height: parent.height
-        color: shell.dark ? "#202024" : "#eeedf1"
+        color: shell.dark ? "#252525" : "#e9e9e9"
         radius: 16
         Rectangle {
             anchors.right: parent.right
@@ -92,32 +112,32 @@ Rectangle {
                 }
             }
             Repeater {
-                model: ["appearance", "tabs", "shortcuts", "profiles", "search", "privacy",
-                        "passwords", "downloads", "navigation", "accessibility", "languages", "permissions", "about"]
+                model: settings.categoryIds
                 delegate: Button {
                     id: categoryButton
                     required property string modelData
                     readonly property string label: settings.categoryName(modelData)
                     visible: !categorySearch.text || (label + " " + settings.searchTerms(modelData)).toLocaleLowerCase().includes(categorySearch.text.toLocaleLowerCase())
                     Layout.fillWidth: true
-                    implicitHeight: Math.max(36, categoryLabel.implicitHeight + 16)
+                    implicitHeight: Math.max(32, categoryLabel.implicitHeight + 12)
                     leftPadding: 33
                     rightPadding: 9
                     Accessible.name: label
-                    Image {
+                    Rectangle {
                         anchors.left: parent.left
-                        anchors.leftMargin: 9
+                        anchors.leftMargin: 7
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 16
-                        height: 16
-                        source: "icons/" + (shell.dark ? "dark/" : "") + ({
-                            appearance: "sliders-horizontal", tabs: "panel-left",
-                            shortcuts: "corner-down-left", profiles: "folder",
-                            search: "search", privacy: "shield-check",
-                            passwords: "shield-check", downloads: "folder",
-                            navigation: "panel-left", accessibility: "sliders-horizontal",
-                            languages: "globe", permissions: "shield-check", about: "globe"
-                        })[categoryButton.modelData] + ".png"
+                        width: 20
+                        height: 20
+                        radius: 5
+                        color: settings.categoryInfo(categoryButton.modelData).tint || "#8e8e93"
+                        Image {
+                            anchors.centerIn: parent
+                            width: 13; height: 13
+                            sourceSize.width: 26; sourceSize.height: 26
+                            source: "icons/dark/" + (settings.categoryInfo(categoryButton.modelData).icon || ({appearance:"sliders-horizontal",tabs:"panel-left",shortcuts:"corner-down-left",profiles:"folder",search:"search",privacy:"shield-check",passwords:"shield-check",downloads:"download",navigation:"panel-left",accessibility:"sliders-horizontal",languages:"globe",permissions:"shield-check",about:"globe"})[categoryButton.modelData]) + ".png"
+                            Accessible.ignored: true
+                        }
                     }
                     contentItem: Text {
                         id: categoryLabel
@@ -132,7 +152,7 @@ Rectangle {
                         radius: 6
                         border.width: categoryButton.activeFocus ? 1 : 0
                         border.color: shell.ink
-                        color: settings.category === categoryButton.modelData ? (shell.dark ? "#45444d" : "#dcdde6") : categoryButton.hovered ? (shell.dark ? "#16ffffff" : "#08000000") : "transparent"
+                        color: settings.category === categoryButton.modelData ? (shell.dark ? "#3a3a3c" : "#d6d6d8") : categoryButton.hovered ? (shell.dark ? "#16ffffff" : "#08000000") : "transparent"
                     }
                     onClicked: settings.category = modelData
                 }
@@ -206,6 +226,8 @@ Rectangle {
                 }
                 ScrollView {
                     id: settingsScroll
+                    Component.onCompleted: { settings.paneScroll = settingsScroll; settings.rememberAndRestoreScroll(); }
+                    Component.onDestruction: if (settings.paneScroll === settingsScroll) settings.paneScroll = null
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true

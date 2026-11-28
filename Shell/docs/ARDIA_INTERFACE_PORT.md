@@ -26,10 +26,10 @@ Consulted `lib/themeLook.ts`, `lib/windowLayout.ts`, `lib/toolbarRow.ts`,
 | Window controls | Smaller equal circles and spacing; individual hover retained | Fullscreen traffic-light behavior and native platform metrics |
 | Page frame | 9-point base inset | Fullscreen/borderless settings and concentric radii |
 | Settings | 214-point category column | Separate settings-window behavior, complete forms, all page layouts |
-| New-tab row | Same hover/press role as tab rows | Trailing menu, alternate placement details |
+| New-tab row | Same hover/press role as tab rows | Trailing open/recently closed menu implemented; alternate placement details remain |
 | Command | Approved gradient preserved; legible Go action | Groups, breadcrumb rendering, result categories, keyboard edge cases |
 | Motion | Shared 100/150/250 timing foundation | Springs, interruption velocity, fold settling, drag transitions |
-| Font | Native system on macOS; Inter fallback on Linux | Linux does not ship Apple SF font files; glyph metrics are not identical |
+| Font | Native system on macOS; Arial-compatible Liberation Sans on Linux | Linux does not ship Apple SF font files; glyph metrics are not identical |
 
 ## Areas still requiring component-by-component port and verification
 
@@ -69,3 +69,34 @@ handling the applicable license. No Ardia implementation source was copied in th
   are reviewed separately; passing it is not proof of pixel parity or zero dropped frames.
 - Tests run in a disposable X server. No user desktop automation or full runtime build.
 - No real-website/GPU/fullscreen Ladybird end-to-end claim is made by these preview tests.
+
+## Rust presentation and interaction validation update
+
+The initial Rust IPC response now carries measured chrome metrics and the settings
+catalog. Selected recently closed tabs can be restored by ID without discarding
+other closed entries; stale IDs fail transactionally. This does not replace the
+Qt Quick renderer with a Rust renderer.
+
+Tab delegates now reconcile by stable IDs, including grouped and horizontal rows;
+title/audio updates preserve item identity. Invisible horizontal rows are not
+instantiated. The new-tab overflow includes open/recently closed tabs and clearing
+closed history; its visibility preference persists in Rust. Escape dismisses a
+menu before its underlying panel. Preview shortcuts route through the embedding
+widget; the real browser continues using its existing native adapter.
+
+A real Ardia 0.2.49 Linux reference was launched on a disposable X server with a
+fresh temporary profile. Onboarding was skipped without setting it as the default
+browser. The main interface screenshot and DOM inspection are in
+`output/ardia-reference-live`; they are reference evidence, not proof of parity.
+The restricted project Fontconfig previously resolved Arial to FreeMono; an explicit
+Liberation Sans alias fixes that mismatch without modifying system fonts.
+
+The current 13-category settings organization still differs from Ardia's settings.
+The circular multi-stop theme editor, full media interactions, onboarding and the
+remaining inventory above still require implementation and parity validation.
+
+Latest verification: `Build/ardia-current-acceptance.log` records 34 Qt tests passed,
+zero failed. `output/kyo-ardia-verified-settings` contains 43 current OpenGL scenes.
+The live command capture `output/kyo-ardia-focus-font-flow/02-command-typed.png`
+confirms immediate typing with the intended sans-serif fallback. Preview media
+metadata is a fixture, not evidence of real website playback.

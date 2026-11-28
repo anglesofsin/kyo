@@ -1,5 +1,7 @@
 add_library(kyo-shell STATIC ShellBackend.cpp ShellBackend.h ShellView.cpp ShellView.h VaultBridge.cpp VaultBridge.h)
-target_compile_definitions(kyo-shell PRIVATE KYO_BUILD_COMMIT="${KYO_BUILD_COMMIT}")
+# A new Git commit only invalidates the build-info translation unit.
+set_property(SOURCE ShellBackend.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+    "KYO_BUILD_COMMIT=\"${KYO_BUILD_COMMIT}\"")
 target_link_libraries(kyo-shell PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Quick Qt6::QuickWidgets Qt6::QuickControls2 Qt6::Svg)
 target_include_directories(kyo-shell PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 get_target_property(KYO_QT_QML_LIBRARY Qt6::Quick IMPORTED_LOCATION_RELEASE)

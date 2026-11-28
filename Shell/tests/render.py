@@ -17,7 +17,14 @@ parser.add_argument("output", type=Path)
 parser.add_argument("--session", type=Path)
 parser.add_argument("--live-qml", action="store_true")
 parser.add_argument("--media-preview", action="store_true")
+parser.add_argument("--all-settings", action="store_true")
 args = parser.parse_args()
+source = Path(__file__).resolve().parents[1] / "native" / "qml"
+def source_hash():
+    files = sorted((p for p in source.rglob("*") if p.is_file() and p.suffix in (".qml", ".svg", ".png", ".ttf")), key=str)
+    return hashlib.sha256("".join(hashlib.sha256(p.read_bytes()).hexdigest() for p in files).encode()).hexdigest()[:16]
+starting_hash = source_hash()
+
 xvfb = shutil.which("Xvfb")
 if not xvfb:
     parser.error("Xvfb is required for isolated OpenGL rendering")
@@ -48,6 +55,8 @@ with (args.output / "xvfb.log").open("wb") as log:
                 command.append("--live-qml")
             if args.media_preview:
                 command.append("--media-preview")
+            if args.all_settings:
+                command.append("--audit-all-settings")
             if args.session:
                 command += ["--session-file", str(args.session.resolve())]
             result = subprocess.run(command,
@@ -58,11 +67,12 @@ with (args.output / "xvfb.log").open("wb") as log:
         if "Kyo:" in diagnostics or "QML:" in diagnostics:
             raise RuntimeError("Qt reported an application error; inspect render.log")
         images = sorted(args.output.glob("[0-9][0-9]-*.png"))
-        if len(images) != 17 or any(image.stat().st_size < 1024 for image in images):
-            raise RuntimeError("Expected seventeen nonempty Qt captures")
-        source = Path(__file__).resolve().parents[1] / "native" / "qml"
-        files = sorted((p for p in source.rglob("*") if p.is_file() and p.suffix in (".qml", ".svg", ".png", ".ttf")), key=str)
-        digest = hashlib.sha256("".join(hashlib.sha256(p.read_bytes()).hexdigest() for p in files).encode()).hexdigest()[:16]
+        expected_scenes = 43 if args.all_settings else 17
+        if len(images) != expected_scenes or any(image.stat().st_size < 1024 for image in images):
+            raise RuntimeError(f"Expected {expected_scenes} nonempty Qt captures; got {len(images)}")
+        digest = source_hash()
+        if digest != starting_hash:
+            raise RuntimeError("QML changed during capture; repeat against a stable source snapshot")
         startup = json.loads((args.output / "startup.json").read_text())
         if args.live_qml:
             expected = (source / "Shell.qml").resolve().as_uri()

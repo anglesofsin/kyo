@@ -28,7 +28,7 @@ Rectangle {
             font.pixelSize: 12
             font.weight: Font.Medium
         }
-        Text {
+        Text { font.family: kyoFontFamily;
             Layout.fillWidth: true
             visible: playerHover.hovered && !!player.media.artist
             text: player.media.artist || ""

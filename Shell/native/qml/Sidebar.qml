@@ -366,25 +366,17 @@ Item {
                                 })
                             }
                         }
-                        Repeater {
-                            model: folder.modelData.collapsed ? [] : shell.visibleTabs.filter(t => t.folder === folder.modelData.id && !t.pinned)
-                            delegate: TabRow {
-                                required property var modelData
-                                width: parent.width
-                                tab: modelData
-                                shell: sidebar.shell
-                            }
+                        StableTabList {
+                            width: folder.width - 8
+                            shell: sidebar.shell
+                            tabs: folder.modelData.collapsed ? [] : shell.visibleTabs.filter(t => t.folder === folder.modelData.id && !t.pinned)
                         }
                     }
                 }
-                Repeater {
-                    model: shell.visibleTabs.filter(t => !t.pinned && !t.folder)
-                    delegate: TabRow {
-                        required property var modelData
-                        width: parent.width
-                        tab: modelData
-                        shell: sidebar.shell
-                    }
+                StableTabList {
+                    width: parent.width
+                    shell: sidebar.shell
+                    tabs: shell.visibleTabs.filter(t => !t.pinned && !t.folder)
                 }
                 Loader {
                     width: parent.width

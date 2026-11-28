@@ -43,6 +43,10 @@ try:
             subprocess.run(['import', '-display', ':' + number, '-window', 'root', str(args.output / (name + '.png'))], env=env, check=True, timeout=10)
         time.sleep(0.5)
         capture('01-initial')
+        xdo('mousemove', '--window', window, '166', '125')
+        xdo('click', '1')
+        capture('01b-overflow-menu')
+        xdo('key', 'Escape')
         # New-tab action opens the command input; typing requires no extra click.
         xdo('mousemove', '--window', window, '80', '135')
         xdo('click', '1')

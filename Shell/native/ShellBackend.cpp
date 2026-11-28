@@ -32,6 +32,11 @@ ShellBackend::ShellBackend(QString binary, QString session, bool privateMode, QO
             }
             auto response = document.object().toVariantMap();
             bool changed = false;
+            if (response.contains("presentation")) {
+                auto presentation = response.value("presentation").toMap();
+                changed = presentation != m_presentation;
+                m_presentation = presentation;
+            }
             if (response.contains("can_undo_bookmark")) {
                 bool available = response.value("can_undo_bookmark").toBool();
                 changed = available != m_canUndoBookmark;

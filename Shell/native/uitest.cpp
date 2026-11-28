@@ -19,17 +19,84 @@
 
 static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 {
-    if (root->objectName() == name)
+    if (root->objectName() == name && root->isVisible())
         return root;
     for (auto* child : root->childItems())
         if (auto* match = findVisualItem(child, name))
             return match;
+    // A Popup belongs to the logical tree but its visual content is reparented
+    // under the window overlay. ListView delegates may only be in that visual tree.
+    for (auto* logical : root->findChildren<QQuickItem*>()) {
+        if (logical->objectName() == name && logical->isVisible()) return logical;
+        for (auto* child : logical->childItems())
+            if (child->objectName() == name && child->isVisible()) return child;
+    }
+    for (auto* window : QGuiApplication::allWindows()) {
+        if (auto* quick = qobject_cast<QQuickWindow*>(window)) {
+            QList<QQuickItem*> queue { quick->contentItem() };
+            for (qsizetype i = 0; i < queue.size(); ++i) {
+                if (queue[i]->objectName() == name && queue[i]->isVisible()) return queue[i];
+                queue.append(queue[i]->childItems());
+            }
+        }
+    }
     return nullptr;
 }
 
 class ShellTest : public QObject {
     Q_OBJECT
 private slots:
+    void initTestCase()
+    {
+        if (qEnvironmentVariableIsSet("KYO_TEST_LIVE_QML")) qApp->setProperty("kyoLiveQml", true);
+    }
+    void metadataUpdatesPreserveTabDelegates()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        auto id = shell.backend().state().value("active_tab").toULongLong();
+        QQuickItem* row = nullptr;
+        auto* root = shell.quick().rootObject();
+        shell.backend().command({{"type", "new_folder"}, {"name", "Stable group"}});
+        QTRY_COMPARE(shell.backend().state().value("folders").toList().size(), 1);
+        auto group = shell.backend().state().value("folders").toList().first().toMap().value("id");
+        shell.backend().command({{"type", "move_tab"}, {"id", QVariant::fromValue(id)}, {"space", shell.backend().state().value("active_space")}, {"folder", group}});
+        QTRY_COMPARE(shell.backend().state().value("tabs").toList().first().toMap().value("folder"), group);
+        QTest::qWait(50); // Settle the intentional move into a different list before tracking identity.
+        QTRY_VERIFY((row = findVisualItem(root, QString("tabRow-%1").arg(id))));
+        QPointer<QQuickItem> original(row);
+        for (int i = 0; i < 8; ++i) {
+            shell.backend().command({{"type", "engine_update"}, {"id", QVariant::fromValue(id)}, {"url", "https://fixture.example/"}, {"title", QString("Frame %1").arg(i)}, {"loading", i % 2 == 0}});
+            QTest::qWait(20);
+        }
+        QTRY_VERIFY(original);
+        QCOMPARE(findVisualItem(root, QString("tabRow-%1").arg(id)), original.data());
+        QVERIFY(!shell.backend().presentation().value("categories").toList().isEmpty());
+    }
+    void newTabOverflowOpensWithoutCreatingAnEmptyTab()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        auto* root = shell.quick().rootObject();
+        QQuickItem* button = nullptr;
+        QTRY_VERIFY((button = findVisualItem(root, "tabOverflowButton")));
+        QTRY_VERIFY(button->isVisible() && button->width() > 0 && button->height() > 0);
+        QTest::qWait(150);
+        auto before = shell.backend().state().value("tabs").toList().size();
+        auto center = button->mapToItem(root, QPointF(button->width()/2, button->height()/2)).toPoint();
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, center);
+        auto* menu = root->findChild<QObject*>("tabOverflowMenu");
+        QVERIFY(menu);
+        QTRY_VERIFY(menu->property("visible").toBool());
+        QCOMPARE(shell.backend().state().value("tabs").toList().size(), before);
+        QVERIFY(root->property("panel").toString().isEmpty());
+        QMetaObject::invokeMethod(menu, "close");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+    }
     void directTabSwitchAndMediaChrome()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);
@@ -222,7 +289,7 @@ private slots:
         shell.backend().command({ { "type", "preferences" }, { "preferences", prefs } });
         auto* root = shell.quick().rootObject();
         QTRY_VERIFY(root->property("sidebarOnRight").toBool());
-        QCOMPARE(root->property("pageX").toInt(), 6);
+        QCOMPARE(root->property("pageX").toInt(), 9);
         QCOMPARE(root->property("sidebarX").toInt(), 1200 - root->property("sidebarWidth").toInt());
         QQuickItem* button = nullptr;
         QTRY_VERIFY((button = findVisualItem(root, "newTabButton")));
@@ -330,7 +397,10 @@ private slots:
         QTRY_VERIFY(!shell.backend().shortcutRecording());
         QTRY_COMPARE(shell.backend().state().value("preferences").toMap().value("custom_bindings").toMap().value("sidebar").toStringList(), QStringList{"Ctrl+F9"});
         root->setProperty("panel", "");
+        shell.activateWindow();
         shell.quick().setFocus();
+        QTRY_VERIFY(shell.quick().hasFocus());
+        QTest::qWait(100); // Allow the window to regain focus after the popup closes.
         QTest::keyClick(&shell.quick(), Qt::Key_F9, Qt::ControlModifier);
         QTRY_VERIFY(!shell.backend().state().value("preferences").toMap().value("sidebar_visible").toBool());
         shell.backend().command({{"type", "reset_shortcuts"}});
@@ -370,36 +440,26 @@ private slots:
         QTRY_COMPARE(root->property("activeUrl").toString(), QString("https://search.example/?q=hello+world"));
         QVERIFY(shell.backend().error().isEmpty());
     }
-    void switcherCommitsOnControlReleaseAndCancelsOnEscape()
+    void tabSwitchingCommitsImmediatelyWithoutAMenu()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);
         shell.resize(1200, 800);
         shell.show();
         QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
         for (auto const& url : {"https://one.example/", "https://two.example/"})
-            shell.backend().command({ { "type", "new_tab" }, { "input", url } });
+            shell.backend().command({{"type", "new_tab"}, {"input", url}});
         QTRY_COMPARE(shell.backend().state().value("tabs").toList().size(), 3);
         auto* root = shell.quick().rootObject();
-        QVERIFY(root);
         auto original = shell.backend().state().value("active_tab");
         QVERIFY(QMetaObject::invokeMethod(root, "openTabSwitcher", Q_ARG(QVariant, false)));
-        QQuickItem* switcher = nullptr;
-        QTRY_VERIFY((switcher = findVisualItem(root, "tabSwitcher")));
-        QTRY_VERIFY(switcher->hasActiveFocus());
-        QTest::qWait(120);
-        QDir().mkpath("output/kyo-switcher-evidence");
-        QVERIFY(shell.quick().grab().save("output/kyo-switcher-evidence/switcher.png"));
-        auto entries = root->property("switcherTabs").toList();
-        auto selected = entries.at(root->property("switcherIndex").toInt()).toMap().value("id");
+        QTRY_VERIFY(shell.backend().state().value("active_tab") != original);
+        auto selected = shell.backend().state().value("active_tab");
+        QVERIFY(root->property("panel").toString().isEmpty());
         QTest::keyRelease(&shell.quick(), Qt::Key_Control);
-        QTRY_COMPARE(root->property("panel").toString(), QString());
-        QTRY_COMPARE(shell.backend().state().value("active_tab"), selected);
-        QVERIFY(QMetaObject::invokeMethod(root, "openTabSwitcher", Q_ARG(QVariant, true)));
-        QTRY_COMPARE(root->property("panel").toString(), QString("switcher"));
-        QTest::keyClick(&shell.quick(), Qt::Key_Escape);
-        QTRY_COMPARE(root->property("panel").toString(), QString());
         QCOMPARE(shell.backend().state().value("active_tab"), selected);
-        QVERIFY(original != selected);
+        QVERIFY(QMetaObject::invokeMethod(root, "openTabSwitcher", Q_ARG(QVariant, true)));
+        QTRY_COMPARE(shell.backend().state().value("active_tab"), original);
+        QVERIFY(root->property("panel").toString().isEmpty());
     }
     void addressPreferencesUpdateLive()
     {
@@ -479,6 +539,7 @@ private slots:
         QTRY_VERIFY(menu->property("visible").toBool());
         QTest::keyClick(&shell.quick(), Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(root->property("panel").toString(), QString("bookmarks"));
         auto bookmark = shell.backend().state().value("bookmarks").toList().first().toMap();
         QVERIFY(QMetaObject::invokeMethod(panel, "editEntry", Q_ARG(QVariant, QVariant(bookmark))));
         auto* editor = panel->findChild<QObject*>("bookmarkEditor");
@@ -525,7 +586,9 @@ private slots:
         QTRY_COMPARE(shell.backend().state().value("tabs").toList().size(), 2);
         auto target = shell.backend().state().value("active_tab");
         shell.backend().command({ { "type", "select_tab" }, { "id", 2 } });
+        shell.activateWindow();
         shell.quick().setFocus();
+        QTest::qWait(100);
         QTest::keyClick(&shell.quick(), Qt::Key_L, Qt::ControlModifier);
         auto* root = shell.quick().rootObject();
         QTRY_COMPARE(root->property("panel").toString(), QString("command"));
@@ -590,10 +653,12 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
         QTRY_COMPARE_WITH_TIMEOUT(shell.quick().status(), QQuickWidget::Ready, 10000);
         auto* scene = shell.quick().quickWindow()->contentItem();
+        QTest::qWait(150);
         for (int hovered = 0; hovered < 3; ++hovered) {
             auto* target = findVisualItem(scene, "windowControl-" + QString::number(hovered));
             QVERIFY(target);
-            QTest::mouseMove(&shell.quick(), target->mapToScene(QPointF(7, 7)).toPoint());
+            QTest::mouseMove(&shell.quick(), QPoint(600, 400));
+            QTest::mouseMove(&shell.quick(), target->mapToScene(QPointF(target->width()/2, target->height()/2)).toPoint());
             QTRY_VERIFY(target->property("hovered").toBool());
             for (int index = 0; index < 3; ++index) {
                 auto* button = findVisualItem(scene, "windowControl-" + QString::number(index));
@@ -846,20 +911,35 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(shell.quick().status(), QQuickWidget::Ready, 10000);
         auto root = shell.quick().rootObject();
         QVERIFY(root);
-        QImageReader icon(":" + shell.quick().source().resolved(QUrl("icons/search.svg")).path());
+        auto iconUrl = shell.quick().source().resolved(QUrl("icons/search.svg"));
+        QImageReader icon(iconUrl.isLocalFile() ? iconUrl.toLocalFile() : ":" + iconUrl.path());
         QVERIFY2(!icon.read().isNull(), qPrintable(icon.errorString()));
         QCOMPARE(shell.backend().state().value("tabs").toList().size(), 1);
         auto button = root->findChild<QQuickItem*>("newTabButton");
         QVERIFY(button);
         QTRY_VERIFY(button->width() > 0 && button->height() > 0);
+        shell.activateWindow();
+        shell.quick().setFocus();
         QTest::qWait(150);
         auto center = button->mapToItem(root, QPointF(button->width() / 2, button->height() / 2)).toPoint();
         QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, center);
         QTRY_COMPARE(shell.backend().state().value("tabs").toList().size(), 1);
         shell.backend().command({ { "type", "navigate" }, { "input", "https://example.com/" } });
         QTRY_COMPARE(root->property("activeUrl").toString(), QString("https://example.com/"));
+        QTest::keyClick(&shell.quick(), Qt::Key_Escape);
+        QTRY_COMPARE(root->property("panel").toString(), QString());
         QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, center);
+        QTRY_COMPARE(root->property("panel").toString(), QString("command"));
+        QCOMPARE(shell.backend().state().value("tabs").toList().size(), 1);
+        // A just-closed Popup can remain in the logical tree until deferred deletion.
+        // Assert against the actual active field rather than finding that stale item.
+        QQuickItem* commandInput = nullptr;
+        QTRY_VERIFY((commandInput = shell.quick().quickWindow()->activeFocusItem())
+            && commandInput->objectName() == "commandInput");
+        QTest::keyClicks(&shell.quick(), "https://example.org/");
+        QTest::keyClick(&shell.quick(), Qt::Key_Return);
         QTRY_COMPARE(shell.backend().state().value("tabs").toList().size(), 2);
+        QTRY_COMPARE(root->property("activeUrl").toString(), QString("https://example.org/"));
         shell.quick().setFocus();
         QTest::keyClick(&shell.quick(), Qt::Key_L, Qt::ControlModifier);
         QTRY_COMPARE(root->property("panel").toString(), QString("command"));

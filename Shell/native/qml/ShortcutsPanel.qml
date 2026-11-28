@@ -59,9 +59,9 @@ FocusScope {
         anchors.margins: 24
         spacing: 16
         Label { textFormat:Text.PlainText; text: editor.tr("Keyboard shortcuts"); color: editor.ink; font.pixelSize: 21; font.family:kyoFontFamily; font.bold: true }
-        Label { textFormat:Text.PlainText; Layout.fillWidth: true; text: editor.recording ? editor.tr("Press a combination. Escape cancels; Delete disables.") : editor.tr("Personalize your browser. Changes are saved to this profile."); wrapMode: Text.Wrap; color: editor.muted }
+        Label { font.family: kyoFontFamily; textFormat:Text.PlainText; Layout.fillWidth: true; text: editor.recording ? editor.tr("Press a combination. Escape cancels; Delete disables.") : editor.tr("Personalize your browser. Changes are saved to this profile."); wrapMode: Text.Wrap; color: editor.muted }
         SettingsTextField { dark: editor.dark; Layout.fillWidth: true; placeholderText: editor.tr("Search actions or keys"); onTextChanged: editor.filter = text.toLowerCase(); Accessible.name: placeholderText }
-        Label { textFormat:Text.PlainText; visible: !editor.bridge; text: editor.tr("Shortcut service is unavailable."); color: editor.muted }
+        Label { font.family: kyoFontFamily; textFormat:Text.PlainText; visible: !editor.bridge; text: editor.tr("Shortcut service is unavailable."); color: editor.muted }
         ScrollView {
             Layout.fillWidth: true; Layout.fillHeight: true; clip: true
             ColumnLayout {
@@ -108,7 +108,7 @@ FocusScope {
     Dialog {
         id:conflictDialog; title:editor.tr("Replace conflicting shortcut?"); modal:true
         standardButtons:Dialog.Yes | Dialog.Cancel
-        contentItem:Label { textFormat:Text.PlainText; text:editor.message; wrapMode:Text.Wrap }
+        contentItem:Label { font.family: kyoFontFamily; textFormat:Text.PlainText; text:editor.message; wrapMode:Text.Wrap }
         onAccepted: { let command=Object.assign({},editor.pending); command.replace=true; editor.send(command); }
     }
     Dialog {

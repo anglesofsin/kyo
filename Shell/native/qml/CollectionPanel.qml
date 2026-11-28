@@ -7,7 +7,7 @@ Rectangle {
     id: panel
     required property var shell
     required property string kind
-    color: shell.dark ? "#292b2d" : "#fafafa"
+    color: shell.dark ? "#2a2a2a" : "#ffffff"
     radius: 14
     objectName: "collectionPanel-" + kind
     property var menuEntry: ({})
@@ -214,7 +214,7 @@ Rectangle {
             leftPadding: 10
             background: Rectangle {
                 radius: 8
-                color: shell.dark ? "#353039" : "#eeebf1"
+                color: shell.dark ? "#303030" : "#f0f0f0"
                 border.width: 1
                 border.color: filter.activeFocus ? "#8097b8" : "transparent"
             }
@@ -642,7 +642,7 @@ Rectangle {
                 selectByMouse: true
                 background: Rectangle {
                     radius: 7
-                    color: shell.dark ? "#353039" : "#eeebf1"
+                    color: shell.dark ? "#303030" : "#f0f0f0"
                     border.width: 1
                     border.color: editTitle.activeFocus ? "#8097b8" : "transparent"
                 }
@@ -660,7 +660,7 @@ Rectangle {
                 selectByMouse: true
                 background: Rectangle {
                     radius: 7
-                    color: shell.dark ? "#353039" : "#eeebf1"
+                    color: shell.dark ? "#303030" : "#f0f0f0"
                     border.width: 1
                     border.color: editUrl.activeFocus ? "#8097b8" : "transparent"
                 }

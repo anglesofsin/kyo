@@ -134,6 +134,11 @@ Rectangle {
                 }
                 PreferenceRow {
                     shell: panel.shell
+                    setting: "show_tab_menu_button"
+                    label: panel.tr("Show tab menu button")
+                }
+                PreferenceRow {
+                    shell: panel.shell
                     setting: "new_tab_button_position"
                     label: panel.tr("New tab button position")
                     choices: [panel.tr("Top"), panel.tr("Bottom")]
@@ -247,7 +252,7 @@ Rectangle {
                     spacing: 12
                     Repeater {
                         model: [["#e1e9e5", "#e6e4ed", "#e9e1da"], ["#d4e5e8", "#b6cbd9", "#e5e8e4"], ["#e9d8df", "#e7c9c4", "#e9e2da"], ["#d6dfcd", "#bfcfbe", "#e8e5cf"], ["#dcd5ec", "#c8cbe3", "#e6dae2"], ["#e9dcbf", "#e6cdb1", "#eee7d9"], ["#d4d7dc", "#e0e1e4", "#e8e9eb"], ["#b8c3d6", "#c2b6ce", "#bec9d6"]]
-                        delegate: Button {
+                        delegate: Button { font.family: kyoFontFamily;
                             id: swatch
                             required property var modelData
                             implicitWidth: 35
@@ -282,7 +287,7 @@ Rectangle {
                             required property int index
                             Layout.fillWidth: true
                             spacing: 5
-                            Button {
+                            Button { font.family: kyoFontFamily;
                                 implicitWidth: 25
                                 implicitHeight: 27
                                 Accessible.name: panel.tr("Choose gradient color %1").arg(colorEntry.index + 1)
@@ -460,7 +465,7 @@ Rectangle {
                         {
                             key: "sidebar_width",
                             name: panel.tr("Sidebar width"),
-                            min: 190,
+                            min: 160,
                             max: 400
                         },
                         {

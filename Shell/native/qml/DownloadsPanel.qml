@@ -7,7 +7,7 @@ Rectangle {
     id: panel
     required property var shell
     objectName: "downloadsPanel"
-    color: shell.dark ? "#292b2d" : "#fafafa"
+    color: shell.dark ? "#2a2a2a" : "#ffffff"
     radius: 14
     Component.onCompleted: if (backend.nativeContent) backend.downloadCommand("refresh")
     ColumnLayout {
