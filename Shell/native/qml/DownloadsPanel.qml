@@ -54,11 +54,47 @@ Rectangle {
             delegate: Rectangle {
                 id: row
                 required property var modelData
+                readonly property bool hasMenuActions: ["completed", "downloading", "paused", "failed"].includes(modelData.status)
                 width: downloads.width
                 height: details.implicitHeight + 24
                 radius: 9
                 color: shell.dark ? "#303235" : "#f0f0f1"
                 Accessible.name: modelData.name + ". " + modelData.description
+                TapHandler {
+                    enabled: row.hasMenuActions
+                    acceptedButtons: Qt.RightButton
+                    onTapped: downloadMenu.popup()
+                }
+                KyoMenu {
+                    id: downloadMenu
+                    dark: shell.dark
+                    reducedMotion: shell.look.reduced_motion
+                    KyoMenuItem {
+                        text: qsTr("Open")
+                        visible: row.modelData.status === "completed"
+                        height: visible ? implicitHeight : 0
+                        onTriggered: backend.downloadCommand("open", row.modelData.id)
+                    }
+                    KyoMenuItem {
+                        text: qsTr("Show in Folder")
+                        visible: row.modelData.status === "completed"
+                        height: visible ? implicitHeight : 0
+                        onTriggered: backend.downloadCommand("reveal", row.modelData.id)
+                    }
+                    KyoMenuItem {
+                        text: row.modelData.status === "downloading" ? qsTr("Pause") : qsTr("Resume")
+                        visible: ["downloading", "paused", "failed"].includes(row.modelData.status)
+                        height: visible ? implicitHeight : 0
+                        enabled: !!row.modelData.canResume
+                        onTriggered: backend.downloadCommand(row.modelData.status === "downloading" ? "pause" : "resume", row.modelData.id)
+                    }
+                    KyoMenuItem {
+                        text: qsTr("Cancel")
+                        visible: ["downloading", "paused"].includes(row.modelData.status)
+                        height: visible ? implicitHeight : 0
+                        onTriggered: backend.downloadCommand("cancel", row.modelData.id)
+                    }
+                }
                 ColumnLayout {
                     id: details
                     anchors.left: parent.left
@@ -76,6 +112,16 @@ Rectangle {
                             font.weight: Font.Medium
                             elide: Text.ElideMiddle
                             Layout.fillWidth: true
+                        }
+                        KyoButton {
+                            objectName: "downloadMenu-" + row.modelData.id
+                            enabled: row.hasMenuActions
+                            symbol: "···"
+                            size: 24
+                            dark: shell.dark
+                            reducedMotion: shell.look.reduced_motion
+                            text: qsTr("Download actions")
+                            onClicked: downloadMenu.popup()
                         }
                         KyoAction {
                             text: row.modelData.status === "downloading" ? qsTr("Pause") : qsTr("Resume")

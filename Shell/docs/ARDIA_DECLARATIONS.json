@@ -1,0 +1,4057 @@
+{
+  "reference": "https://github.com/ardia-browser/ardia",
+  "revision": "c24296745b5c7460b8bf1494290a331716b34bf5",
+  "scope": "Static named declarations; dynamic variants, plugins and runtime choices also require manual audit. No entry is automatically marked implemented.",
+  "user_direction": "Preserve Kyo sidebar/tab identity. Use Ardia for other screens, menus and flows. Exclude AI; retain Ladybird.",
+  "counts": {
+    "command": 123,
+    "setting": 158,
+    "menu-choice": 215
+  },
+  "declarations": [
+    {
+      "kind": "command",
+      "id": "newTab",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 31,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "newWindow",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 32,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "newIncognitoWindow",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 33,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "newLittleArdia",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 34,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "toggleOpenLinksInLittleArdia",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 35,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "reopenClosedTab",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 36,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "reopenClosedWindow",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 37,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "restoreClosed",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 38,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "clearRecentlyClosed",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 39,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "focusCommandBar",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 40,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "closeTab",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 41,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "closeAllTabs",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 42,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "closeDuplicateTabs",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 43,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "print",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 44,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "copyUrl",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 45,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "copyUrlAsMarkdown",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 46,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "findInPage",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 47,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "findNext",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 48,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "findPrevious",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 49,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "hideElement",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 50,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "showHiddenElements",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 51,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "setAppearance",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 52,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "reload",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 60,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "forceReload",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 61,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "toggleTabLayout",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 62,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "setTabLayout",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 63,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "toggleSidebarSide",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 71,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "toggleSidebar",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 72,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "toggleCompactToolbar",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 73,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "togglePinnedFold",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 74,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "openSplitPane",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 75,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "openSplitPaneBelow",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 76,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "useSelectionForFind",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 77,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "findAndReplace",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 78,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "jumpToSelection",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 79,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "focusNextPane",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 80,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "focusPreviousPane",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 81,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "moveSplitPaneLeft",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 82,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "moveSplitPaneRight",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 83,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "moveSplitPaneUp",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 84,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "moveSplitPaneDown",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 85,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "toggleFullUrl",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 86,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "toggleJavaScriptFromAppleEvents",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 87,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "toggleAddressBar",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 88,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "toggleMinimalism",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 89,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "cast",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 90,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "zoomReset",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 91,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "zoomIn",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 92,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "zoomOut",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 93,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "devTools",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 94,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "toggleDevTools",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 95,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "javaScriptConsole",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 96,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "inspectElements",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 97,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "viewSource",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 98,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "back",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 99,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "forward",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 100,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "nextTab",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 101,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "previousTab",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 102,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "selectTab",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 103,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "selectLastTab",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 107,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "togglePin",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 108,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "togglePinnedRow",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 114,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "duplicateTab",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 115,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "moveTabToProfile",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 116,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "moveTabToWindow",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 117,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "bookmarkPage",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 118,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "addBookmarkToFolder",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 119,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "openBookmark",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 120,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "addFolderToSidebar",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 121,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "restoreArcFolders",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 122,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "toggleMute",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 123,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "togglePageEngine",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 124,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "toggleReader",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 125,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "downloads",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 126,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "mergeAllWindows",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 127,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "switchProfile",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 128,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "nextProfile",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 129,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "previousProfile",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 130,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "newProfile",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 131,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "openSettings",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 132,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "importBrowserData",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 133,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "showHistory",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 134,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "clearBrowsingData",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 135,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "manageBookmarks",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 136,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "exportBookmarks",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 137,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "bookmarkAllTabs",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 138,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "setBookmarksBar",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 139,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "toggleBookmarksBar",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 140,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "newTabInGroup",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 141,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "newGroupWithTabs",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 142,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "cleanUpTabs",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 143,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "tidyPins",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 144,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "sortTabs",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 145,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "searchTabs",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 153,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "renameTab",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 154,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "changeTabIcon",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 155,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "returnToPinnedUrl",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 156,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "tabSwitcher",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 157,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "share",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 164,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "reportProblem",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 165,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "keyboardShortcuts",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 166,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "copyDiagnostics",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 167,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "copyLastFreeze",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 168,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "toolTour",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 169,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "videoTour",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 170,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "releaseNotes",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 171,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "showOnboarding",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 172,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "taskManager",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 173,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "openExtension",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 174,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "addExtension",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 175,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "manageExtensions",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 176,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "pinExtensions",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 177,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "autofill",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 178,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "openFile",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 182,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "savePage",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 183,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "emailPageLocation",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 184,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "printWithSystemDialog",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 185,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "stop",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 186,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "caretBrowsing",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 187,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "moveTabDown",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 188,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "moveTabUp",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 189,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "closeTabGroup",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 190,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "command",
+      "id": "openProfileMenu",
+      "source": "apps/browser/src/state/commands/commandCatalog.ts",
+      "line": 191,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.showFullUrl",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 19,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.commandScrollZoom",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 24,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.chromeSettings",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 31,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.memorySaver",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 42,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.sleepUnusedTabsAfter",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 48,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.keepActiveSites",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 56,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.busyTabWarnings",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 64,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.batterySaver",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 71,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.pageEngine",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 80,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.websiteEngines",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 88,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.offerWebKitForProtectedVideo",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 95,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.engineSwitchKeepsPage",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 108,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.engineSwitchAsksAboutUnsavedWork",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 115,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.engineSwitchCarriesSiteData",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 122,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.webKitFraudWarnings",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 134,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.enginesDiffer",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 142,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.programControl",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 155,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.allowedPrograms",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 162,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.programs",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 169,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.ardiaCommand",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 174,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.showCliPill",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 179,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.compactCliPill",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 186,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "advanced.automationRules",
+      "source": "apps/browser/src/components/settings/rows/advancedRows.ts",
+      "line": 193,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.theme",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 16,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.interfaceStyle",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 21,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.glassTint",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 27,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.elementOutlines",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 34,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.extendWebsiteColor",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 40,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.selectedTabGlow",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 44,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.selectedTopApp",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 49,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.appIcon",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 55,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.windowButtons",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 66,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.interfaceScale",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 77,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.sidebarTextSize",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 84,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.sidebarTextContrast",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 91,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.ctrlTab",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 103,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.tabSwitcherView",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 108,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.afterClosingTab",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 113,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.addressBar",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 123,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.compactToolbar",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 130,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.commandBarPlacement",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 138,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.commandBarOnClick",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 144,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.addressBarButtons",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 150,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.minimalismMode",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 156,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.minimalismPinnedIcons",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 162,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.bookmarksBar",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 170,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.pageFrame",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 180,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.fullScreenFrame",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 185,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "appearance.tabCornerRadius",
+      "source": "apps/browser/src/components/settings/rows/appearanceRows.ts",
+      "line": 192,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "automation.calendarAccess",
+      "source": "apps/browser/src/components/settings/rows/automationRows.ts",
+      "line": 14,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "automation.meetingAlert",
+      "source": "apps/browser/src/components/settings/rows/automationRows.ts",
+      "line": 19,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "automation.meetingAlertCondition",
+      "source": "apps/browser/src/components/settings/rows/automationRows.ts",
+      "line": 25,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "automation.calendarPreview",
+      "source": "apps/browser/src/components/settings/rows/automationRows.ts",
+      "line": 33,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "automation.countdown",
+      "source": "apps/browser/src/components/settings/rows/automationRows.ts",
+      "line": 40,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "automation.groupMeetingTabs",
+      "source": "apps/browser/src/components/settings/rows/automationRows.ts",
+      "line": 47,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "automation.liveFolders",
+      "source": "apps/browser/src/components/settings/rows/automationRows.ts",
+      "line": 59,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "automation.github",
+      "source": "apps/browser/src/components/settings/rows/automationRows.ts",
+      "line": 65,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "automation.bitbucket",
+      "source": "apps/browser/src/components/settings/rows/automationRows.ts",
+      "line": 70,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "automation.notion",
+      "source": "apps/browser/src/components/settings/rows/automationRows.ts",
+      "line": 75,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "automation.confluence",
+      "source": "apps/browser/src/components/settings/rows/automationRows.ts",
+      "line": 80,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "automation.gdrive",
+      "source": "apps/browser/src/components/settings/rows/automationRows.ts",
+      "line": 85,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "automation.linkRules",
+      "source": "apps/browser/src/components/settings/rows/automationRows.ts",
+      "line": 95,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "automation.testLink",
+      "source": "apps/browser/src/components/settings/rows/automationRows.ts",
+      "line": 101,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "automation.linkFallback",
+      "source": "apps/browser/src/components/settings/rows/automationRows.ts",
+      "line": 107,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "automation.linkFallbackGroup",
+      "source": "apps/browser/src/components/settings/rows/automationRows.ts",
+      "line": 113,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "automation.appLinks",
+      "source": "apps/browser/src/components/settings/rows/automationRows.ts",
+      "line": 118,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.defaultBrowser",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 15,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.openAtLogin",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 25,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.windowsAndTabs",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 29,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.askBefore",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 34,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.engineMode",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 44,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.downloadsFolder",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 50,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.separateDownloadFolders",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 57,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.askWhereToSave",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 62,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.blockAds",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 71,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.blockTrackers",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 76,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.blockCookieBanners",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 81,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.filterLists",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 86,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.sync",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 98,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.syncFolder",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 104,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.whatSyncs",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 110,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.syncDevices",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 117,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.autoUpdate",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 129,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.updateChannel",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 135,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.version",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 141,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.shareDiagnostics",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 150,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.crashDetails",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 154,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.importBrowser",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 164,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "general.redoSetup",
+      "source": "apps/browser/src/components/settings/rows/generalRows.ts",
+      "line": 169,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "plugin.official",
+      "source": "apps/browser/src/components/settings/rows/pluginRows.ts",
+      "line": 28,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "plugin.plugins",
+      "source": "apps/browser/src/components/settings/rows/pluginRows.ts",
+      "line": 39,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.profiles",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 14,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.themeColor",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 25,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.syncThisProfile",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 30,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.profileDownloadsFolder",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 36,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.preloadPages",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 42,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.siteSettings",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 49,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.searchEngine",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 59,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.otherEngines",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 64,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.suggestWhileTyping",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 69,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.showSelectionSearch",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 75,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.passwordManager",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 85,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.offerToSavePasswords",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 91,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.passwords",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 97,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.addresses",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 102,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.savedAddresses",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 107,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.cards",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 112,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.savedCards",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 118,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.extensions",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 127,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.webStore",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 132,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.exportBookmarks",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 142,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.clearBrowsingData",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 148,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.defaultProfile",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 157,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.showProfileDots",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 162,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.shareTopApps",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 168,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "profile.spacesFollowAppearance",
+      "source": "apps/browser/src/components/settings/rows/profileRows.ts",
+      "line": 172,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "shortcut.menuCommands",
+      "source": "apps/browser/src/components/settings/rows/shortcutRows.ts",
+      "line": 11,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "shortcut.extensionShortcuts",
+      "source": "apps/browser/src/components/settings/rows/shortcutRows.ts",
+      "line": 15,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "shortcut.undoReopensClosedTab",
+      "source": "apps/browser/src/components/settings/rows/shortcutRows.ts",
+      "line": 20,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "shortcut.peekModifier",
+      "source": "apps/browser/src/components/settings/rows/shortcutRows.ts",
+      "line": 31,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "shortcut.splitLinkModifier",
+      "source": "apps/browser/src/components/settings/rows/shortcutRows.ts",
+      "line": 36,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "shortcut.cmdClickCreatesTabGroup",
+      "source": "apps/browser/src/components/settings/rows/shortcutRows.ts",
+      "line": 42,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "shortcut.optShiftClickOpensInGroup",
+      "source": "apps/browser/src/components/settings/rows/shortcutRows.ts",
+      "line": 48,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.layout",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 14,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.sidebarSide",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 19,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.autoHideTabs",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 25,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.hideToolbarWhileScrolling",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 31,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.buttons",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 36,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.badges",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 47,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.sleepingTabs",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 53,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.pinnedTabsReopenAtPinnedUrl",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 58,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.keepTopAppsRunning",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 64,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.closedTopAppTiles",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 70,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.balancedTopApps",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 76,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.topAppFolders",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 83,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.tabReorderHaptics",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 89,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.swipeBetweenTabs",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 95,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.showTabHoverMenu",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 101,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.showFullUrlInTabHoverMenu",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 106,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.autoPictureInPicture",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 111,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.playingNowAcrossProfiles",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 116,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.videoUpscaling",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 122,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.newTabOpens",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 133,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.newTabUrl",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 138,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.newTabPosition",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 148,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.showTabMenuButton",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 153,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.appLinksFirst",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 158,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.shareTabsAcrossWindows",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 164,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.openLinksInLittleArdia",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 175,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.littleArdiaOpensNewTabLinks",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 179,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.littleArdiaShortcutFromAnyApp",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 186,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.peekLinksToOtherSites",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 193,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.newTabLinksOpenIn",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 199,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.popupsOpenAsTabs",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 205,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.peekButtons",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 211,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.cleanUp",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 222,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.suggestCleanUp",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 227,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "setting",
+      "id": "tab.tidyTabs",
+      "source": "apps/browser/src/components/settings/rows/tabRows.ts",
+      "line": 234,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "help",
+      "source": "apps/browser/src/state/app/appMenu.ts",
+      "line": 40,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "hide",
+      "source": "apps/browser/src/state/bookmarks/barMenus.ts",
+      "line": 20,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "edit",
+      "source": "apps/browser/src/state/bookmarks/barMenus.ts",
+      "line": 30,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "delete",
+      "source": "apps/browser/src/state/bookmarks/barMenus.ts",
+      "line": 30,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "addGroup",
+      "source": "apps/browser/src/state/bookmarks/barMenus.ts",
+      "line": 35,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "restoreArc",
+      "source": "apps/browser/src/state/bookmarks/barMenus.ts",
+      "line": 36,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "rename",
+      "source": "apps/browser/src/state/bookmarks/barMenus.ts",
+      "line": 38,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "delete",
+      "source": "apps/browser/src/state/bookmarks/barMenus.ts",
+      "line": 39,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "addPage",
+      "source": "apps/browser/src/state/bookmarks/barMenus.ts",
+      "line": 43,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "addFolder",
+      "source": "apps/browser/src/state/bookmarks/barMenus.ts",
+      "line": 44,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "manage",
+      "source": "apps/browser/src/state/bookmarks/barMenus.ts",
+      "line": 47,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "toggleBar",
+      "source": "apps/browser/src/state/bookmarks/barMenus.ts",
+      "line": 48,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "bookmark",
+      "source": "apps/browser/src/state/bookmarks/bookmarkMenus.ts",
+      "line": 16,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "folder",
+      "source": "apps/browser/src/state/bookmarks/bookmarkMenus.ts",
+      "line": 17,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "import",
+      "source": "apps/browser/src/state/bookmarks/bookmarkMenus.ts",
+      "line": 19,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "export",
+      "source": "apps/browser/src/state/bookmarks/bookmarkMenus.ts",
+      "line": 20,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "show",
+      "source": "apps/browser/src/state/bookmarks/bookmarkMenus.ts",
+      "line": 37,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "edit",
+      "source": "apps/browser/src/state/bookmarks/bookmarkMenus.ts",
+      "line": 41,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "delete",
+      "source": "apps/browser/src/state/bookmarks/bookmarkMenus.ts",
+      "line": 41,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "addGroup",
+      "source": "apps/browser/src/state/bookmarks/bookmarkMenus.ts",
+      "line": 46,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "restoreArc",
+      "source": "apps/browser/src/state/bookmarks/bookmarkMenus.ts",
+      "line": 47,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "edit",
+      "source": "apps/browser/src/state/bookmarks/bookmarkMenus.ts",
+      "line": 50,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "delete",
+      "source": "apps/browser/src/state/bookmarks/bookmarkMenus.ts",
+      "line": 51,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "delete",
+      "source": "apps/browser/src/state/bookmarks/bookmarkMenus.ts",
+      "line": 54,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "tab",
+      "source": "apps/browser/src/state/bookmarks/linkMenus.ts",
+      "line": 14,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "split",
+      "source": "apps/browser/src/state/bookmarks/linkMenus.ts",
+      "line": 15,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "openIn",
+      "source": "apps/browser/src/state/bookmarks/linkMenus.ts",
+      "line": 17,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "window",
+      "source": "apps/browser/src/state/bookmarks/linkMenus.ts",
+      "line": 21,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "incognito",
+      "source": "apps/browser/src/state/bookmarks/linkMenus.ts",
+      "line": 22,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "openAll",
+      "source": "apps/browser/src/state/bookmarks/linkMenus.ts",
+      "line": 31,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "openAllWindow",
+      "source": "apps/browser/src/state/bookmarks/linkMenus.ts",
+      "line": 34,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "openAllIncognito",
+      "source": "apps/browser/src/state/bookmarks/linkMenus.ts",
+      "line": 35,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "copy",
+      "source": "apps/browser/src/state/bookmarks/linkMenus.ts",
+      "line": 44,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "copyMarkdown",
+      "source": "apps/browser/src/state/bookmarks/linkMenus.ts",
+      "line": 45,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "keep",
+      "source": "apps/browser/src/state/downloads/downloadMenu.ts",
+      "line": 19,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "cancel",
+      "source": "apps/browser/src/state/downloads/downloadMenu.ts",
+      "line": 20,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "whenDone",
+      "source": "apps/browser/src/state/downloads/downloadMenu.ts",
+      "line": 24,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "resume",
+      "source": "apps/browser/src/state/downloads/downloadMenu.ts",
+      "line": 25,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "pause",
+      "source": "apps/browser/src/state/downloads/downloadMenu.ts",
+      "line": 25,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "cancel",
+      "source": "apps/browser/src/state/downloads/downloadMenu.ts",
+      "line": 26,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "open",
+      "source": "apps/browser/src/state/downloads/downloadMenu.ts",
+      "line": 29,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "reveal",
+      "source": "apps/browser/src/state/downloads/downloadMenu.ts",
+      "line": 30,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "copy",
+      "source": "apps/browser/src/state/downloads/downloadMenu.ts",
+      "line": 34,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "remove",
+      "source": "apps/browser/src/state/downloads/downloadMenu.ts",
+      "line": 36,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "trash",
+      "source": "apps/browser/src/state/downloads/downloadMenu.ts",
+      "line": 37,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "downloads:show",
+      "source": "apps/browser/src/state/downloads/downloadsMenu.ts",
+      "line": 14,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "downloads:clear",
+      "source": "apps/browser/src/state/downloads/downloadsMenu.ts",
+      "line": 15,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "remove",
+      "source": "apps/browser/src/state/history/historyMenus.ts",
+      "line": 19,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "more",
+      "source": "apps/browser/src/state/history/historyMenus.ts",
+      "line": 22,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "remove",
+      "source": "apps/browser/src/state/history/historyMenus.ts",
+      "line": 23,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "rename",
+      "source": "apps/browser/src/state/profiles/profileMenu.ts",
+      "line": 31,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "icon",
+      "source": "apps/browser/src/state/profiles/profileMenu.ts",
+      "line": 32,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "color",
+      "source": "apps/browser/src/state/profiles/profileMenu.ts",
+      "line": 33,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "topApps",
+      "source": "apps/browser/src/state/profiles/profileMenu.ts",
+      "line": 35,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "settings",
+      "source": "apps/browser/src/state/profiles/profileMenu.ts",
+      "line": 37,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "details",
+      "source": "apps/browser/src/state/profiles/profileMenu.ts",
+      "line": 39,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "default",
+      "source": "apps/browser/src/state/profiles/profileMenu.ts",
+      "line": 40,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "delete",
+      "source": "apps/browser/src/state/profiles/profileMenu.ts",
+      "line": 42,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "newTab",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 64,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "copy",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 65,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "copyMd",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 65,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "duplicate",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 66,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "pin",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 69,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "moveTo",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 71,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "moveToProfile",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 75,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "moveToWindow",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 76,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "bookmarkBar",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 77,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "customize",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 81,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "rename",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 85,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "icon",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 86,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "color",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 87,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "nest",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 89,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "sleep",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 97,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "ungroup",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 98,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "close",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 100,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "delete",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 100,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "close",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 102,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "delete",
+      "source": "apps/browser/src/state/sidebar/groupMenu.ts",
+      "line": 103,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "live",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 28,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "live:pullRequests",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 32,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "live:documents",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 33,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "filters",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 84,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "filter:authored",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 89,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "filter:reviewRequests",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 90,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "repos",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 92,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "repos:all",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 97,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "repos:none",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 98,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "repos:new",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 101,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "option:groupStacks",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 106,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "option:showCompleted",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 107,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "refresh",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 116,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "read",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 117,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "sources",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 122,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "settings",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 132,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "customize",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 136,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "rename",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 140,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "icon",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 141,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "color",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 142,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "delete",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 146,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "open",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 229,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "background",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 230,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "backToPin",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 231,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "copy",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 233,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "copyMd",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 233,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "unread",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 234,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "close",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 235,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "cal",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 271,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "cal:connect",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 275,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "cal:alerts",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 277,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "cal:preview",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 281,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "cal:badge",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 282,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "cal:active",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 284,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "cal:h1",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 288,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "cal:h2",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 289,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "cal:settings",
+      "source": "apps/browser/src/state/sidebar/liveMenus.ts",
+      "line": 293,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "cleaned",
+      "source": "apps/browser/src/state/sidebar/menus.ts",
+      "line": 49,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "restoreAll",
+      "source": "apps/browser/src/state/sidebar/menus.ts",
+      "line": 52,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "deleted",
+      "source": "apps/browser/src/state/sidebar/menus.ts",
+      "line": 54,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "clearClosed",
+      "source": "apps/browser/src/state/sidebar/menus.ts",
+      "line": 56,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "search",
+      "source": "apps/browser/src/state/sidebar/menus.ts",
+      "line": 59,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "open",
+      "source": "apps/browser/src/state/sidebar/menus.ts",
+      "line": 62,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "closed",
+      "source": "apps/browser/src/state/sidebar/menus.ts",
+      "line": 69,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "none",
+      "source": "apps/browser/src/state/sidebar/menus.ts",
+      "line": 69,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "clean",
+      "source": "apps/browser/src/state/sidebar/menus.ts",
+      "line": 71,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "closeDuplicates",
+      "source": "apps/browser/src/state/sidebar/menus.ts",
+      "line": 72,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "closeAll",
+      "source": "apps/browser/src/state/sidebar/menus.ts",
+      "line": 73,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "moveTo",
+      "source": "apps/browser/src/state/sidebar/multiTabMenu.ts",
+      "line": 45,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "pinTiles",
+      "source": "apps/browser/src/state/sidebar/multiTabMenu.ts",
+      "line": 50,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "pinRows",
+      "source": "apps/browser/src/state/sidebar/multiTabMenu.ts",
+      "line": 51,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "moveToGroup",
+      "source": "apps/browser/src/state/sidebar/multiTabMenu.ts",
+      "line": 54,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "ungroup",
+      "source": "apps/browser/src/state/sidebar/multiTabMenu.ts",
+      "line": 55,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "moveToProfile",
+      "source": "apps/browser/src/state/sidebar/multiTabMenu.ts",
+      "line": 58,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "moveToWindow",
+      "source": "apps/browser/src/state/sidebar/multiTabMenu.ts",
+      "line": 59,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "bookmarkTo",
+      "source": "apps/browser/src/state/sidebar/multiTabMenu.ts",
+      "line": 61,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "copy",
+      "source": "apps/browser/src/state/sidebar/multiTabMenu.ts",
+      "line": 66,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "copyMd",
+      "source": "apps/browser/src/state/sidebar/multiTabMenu.ts",
+      "line": 66,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "duplicate",
+      "source": "apps/browser/src/state/sidebar/multiTabMenu.ts",
+      "line": 67,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "unpin",
+      "source": "apps/browser/src/state/sidebar/multiTabMenu.ts",
+      "line": 70,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "pinRows",
+      "source": "apps/browser/src/state/sidebar/multiTabMenu.ts",
+      "line": 70,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "newGroup",
+      "source": "apps/browser/src/state/sidebar/multiTabMenu.ts",
+      "line": 71,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "close",
+      "source": "apps/browser/src/state/sidebar/multiTabMenu.ts",
+      "line": 75,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "closeOthers",
+      "source": "apps/browser/src/state/sidebar/multiTabMenu.ts",
+      "line": 76,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "layout:sidebarLeft",
+      "source": "apps/browser/src/state/sidebar/sidebarMenu.ts",
+      "line": 36,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "layout:sidebarRight",
+      "source": "apps/browser/src/state/sidebar/sidebarMenu.ts",
+      "line": 37,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "layout:top",
+      "source": "apps/browser/src/state/sidebar/sidebarMenu.ts",
+      "line": 38,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "layout:addressToolbar",
+      "source": "apps/browser/src/state/sidebar/sidebarMenu.ts",
+      "line": 41,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "layout:addressSidebar",
+      "source": "apps/browser/src/state/sidebar/sidebarMenu.ts",
+      "line": 42,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "layout:compactToolbar",
+      "source": "apps/browser/src/state/sidebar/sidebarMenu.ts",
+      "line": 43,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "layout:autoHide",
+      "source": "apps/browser/src/state/sidebar/sidebarMenu.ts",
+      "line": 46,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "layout:minimalism",
+      "source": "apps/browser/src/state/sidebar/sidebarMenu.ts",
+      "line": 47,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "layout:bookmarksBar",
+      "source": "apps/browser/src/state/sidebar/sidebarMenu.ts",
+      "line": 48,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "newTab",
+      "source": "apps/browser/src/state/sidebar/sidebarMenu.ts",
+      "line": 85,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "newTabInSplit",
+      "source": "apps/browser/src/state/sidebar/sidebarMenu.ts",
+      "line": 87,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "reopen",
+      "source": "apps/browser/src/state/sidebar/sidebarMenu.ts",
+      "line": 89,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "newGroup",
+      "source": "apps/browser/src/state/sidebar/sidebarMenu.ts",
+      "line": 92,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "addShared",
+      "source": "apps/browser/src/state/sidebar/sidebarMenu.ts",
+      "line": 94,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "closeDuplicates",
+      "source": "apps/browser/src/state/sidebar/sidebarMenu.ts",
+      "line": 99,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "closeAll",
+      "source": "apps/browser/src/state/sidebar/sidebarMenu.ts",
+      "line": 100,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "backToPin",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 66,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "unpinMember",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 67,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "pinRow",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 68,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "pin",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 69,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "unsplit",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 73,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "split",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 75,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "copy",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 81,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "copyMd",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 82,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "duplicate",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 86,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "leaveFolder",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 102,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "newFolder",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 103,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "ungroupTab",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 110,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "newGroup",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 111,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "moveToGroup",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 112,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "pinRow",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 121,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "pinTile",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 122,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "moveTo",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 124,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "moveToProfile",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 128,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "moveToWindow",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 129,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "exitPip",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 135,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "bookmark",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 141,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "bookmark",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 142,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "unbookmark",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 143,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "mute",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 150,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "muteSite",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 152,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "allUnread",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 158,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "siteUnread",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 161,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "customize",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 167,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "rename",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 172,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "resetName",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 173,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "icon",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 174,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "resetIcon",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 175,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "letters",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 176,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "resetLetters",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 177,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "replacePin",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 181,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "editPin",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 182,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "reopenAtPin",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 183,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "engine",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 186,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "unloadTopApp",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 199,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "sleep",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 200,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "close",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 206,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "closeTabs",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 208,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "closeOthers",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 213,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "closeBelow",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 214,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "closeAbove",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 215,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "closeSplit",
+      "source": "apps/browser/src/state/sidebar/tabMenu.ts",
+      "line": 217,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "reload",
+      "source": "apps/browser/src/state/site/reloadMenu.ts",
+      "line": 58,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "forceReload",
+      "source": "apps/browser/src/state/site/reloadMenu.ts",
+      "line": 59,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "blocking",
+      "source": "apps/browser/src/state/site/reloadMenu.ts",
+      "line": 61,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "clearData",
+      "source": "apps/browser/src/state/site/reloadMenu.ts",
+      "line": 62,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "original",
+      "source": "apps/browser/src/state/site/translateMenu.ts",
+      "line": 16,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "translate",
+      "source": "apps/browser/src/state/site/translateMenu.ts",
+      "line": 16,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "choose",
+      "source": "apps/browser/src/state/site/translateMenu.ts",
+      "line": 18,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "never",
+      "source": "apps/browser/src/state/site/translateMenu.ts",
+      "line": 24,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "translatePage",
+      "source": "apps/browser/src/state/site/translateMenu.ts",
+      "line": 33,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "showOriginal",
+      "source": "apps/browser/src/state/site/translateMenu.ts",
+      "line": 34,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    },
+    {
+      "kind": "menu-choice",
+      "id": "translatePage",
+      "source": "apps/browser/src/state/site/translateMenu.ts",
+      "line": 35,
+      "scope": "audit-required",
+      "parity": "not-verified"
+    }
+  ],
+  "screen_sources": [
+    "apps/browser/src/components/bookmarks/BookmarkDialog.tsx",
+    "apps/browser/src/components/bookmarks/DialogParts.tsx",
+    "apps/browser/src/components/bookmarks/EditBookmarkDialog.tsx",
+    "apps/browser/src/components/extensions/InstallDialog.tsx",
+    "apps/browser/src/components/extensions/SidePanel.tsx",
+    "apps/browser/src/components/iconPicker/IconPickerPanel.tsx",
+    "apps/browser/src/components/import/ImportWindow.tsx",
+    "apps/browser/src/components/littleArdia/LittleArdiaWindow.tsx",
+    "apps/browser/src/components/media/CastPicker.tsx",
+    "apps/browser/src/components/media/SharePicker.tsx",
+    "apps/browser/src/components/ntp/NewTabPage.tsx",
+    "apps/browser/src/components/omnibox/CommandPanel.tsx",
+    "apps/browser/src/components/omnibox/PanelBox.tsx",
+    "apps/browser/src/components/onboarding/DevResetOnboarding.tsx",
+    "apps/browser/src/components/onboarding/IntroWindow.tsx",
+    "apps/browser/src/components/onboarding/OnboardingFlow.tsx",
+    "apps/browser/src/components/onboarding/OnboardingOverlay.tsx",
+    "apps/browser/src/components/onboarding/previews/MockPages.tsx",
+    "apps/browser/src/components/onboarding/previews/MockWindow.tsx",
+    "apps/browser/src/components/onboarding/previews/WindowState.tsx",
+    "apps/browser/src/components/pages/BookmarksPage.tsx",
+    "apps/browser/src/components/pages/ClearDataDialog.tsx",
+    "apps/browser/src/components/pages/DownloadsPage.tsx",
+    "apps/browser/src/components/pages/HistoryPage.tsx",
+    "apps/browser/src/components/pages/InternalPage.tsx",
+    "apps/browser/src/components/pages/PageLayout.tsx",
+    "apps/browser/src/components/plugins/PageBarButtons.tsx",
+    "apps/browser/src/components/plugins/PageBarScope.tsx",
+    "apps/browser/src/components/plugins/PluginConsentSheet.tsx",
+    "apps/browser/src/components/plugins/PluginPage.tsx",
+    "apps/browser/src/components/plugins/PluginPageBar.tsx",
+    "apps/browser/src/components/plugins/PluginSidePanel.tsx",
+    "apps/browser/src/components/plugins/SettingsConsentSheet.tsx",
+    "apps/browser/src/components/profiles/ProfileIconPicker.tsx",
+    "apps/browser/src/components/report/ReportSheet.tsx",
+    "apps/browser/src/components/settings/MiniWindow.tsx",
+    "apps/browser/src/components/settings/SettingsWindow.tsx",
+    "apps/browser/src/components/settings/UtilityWindow.tsx",
+    "apps/browser/src/components/settings/panes/AirTrafficSheet.tsx",
+    "apps/browser/src/components/settings/panes/ConnectAccountSheet.tsx",
+    "apps/browser/src/components/settings/panes/FilterListsPage.tsx",
+    "apps/browser/src/components/settings/panes/FilterListsSheet.tsx",
+    "apps/browser/src/components/settings/panes/PaneSubPage.tsx",
+    "apps/browser/src/components/settings/panes/PreloadPagesRow.tsx",
+    "apps/browser/src/components/settings/panes/ProfileSubPage.tsx",
+    "apps/browser/src/components/settings/panes/SyncSheets.tsx",
+    "apps/browser/src/components/settings/panes/WebKitLimitsSheet.tsx",
+    "apps/browser/src/components/settings/panes/WindowButtonsPicker.tsx",
+    "apps/browser/src/components/sidebar/FolderPanel.tsx",
+    "apps/browser/src/components/sidebar/GroupPanel.tsx",
+    "apps/browser/src/components/sidebar/IconPicker.tsx",
+    "apps/browser/src/components/sidebar/PageRows.tsx",
+    "apps/browser/src/components/sidebar/SidebarPage.tsx",
+    "apps/browser/src/components/sidebar/SidebarPages.tsx",
+    "apps/browser/src/components/site/SelectionPopover.tsx",
+    "apps/browser/src/components/split/PaneSplitButton.tsx",
+    "apps/browser/src/components/tabstrip/StripPage.tsx",
+    "apps/browser/src/components/tabstrip/WindowDropGlow.tsx",
+    "apps/browser/src/components/toolbar/WindowToolbar.tsx",
+    "apps/browser/src/components/ui/Dialog.tsx",
+    "apps/browser/src/components/ui/OverPage.tsx",
+    "apps/browser/src/components/ui/Panel.tsx",
+    "apps/browser/src/components/ui/Popover.tsx",
+    "apps/browser/src/components/window/BrowserWindowControls.tsx",
+    "apps/browser/src/components/window/FrozenPage.tsx",
+    "apps/browser/src/components/window/HistoryPopover.tsx",
+    "apps/browser/src/components/window/LeadingWindowControls.tsx",
+    "apps/browser/src/components/window/PageOverlays.tsx",
+    "apps/browser/src/components/window/PaneOverlays.tsx",
+    "apps/browser/src/components/window/TabPane.tsx",
+    "apps/browser/src/components/window/WindowControls.tsx",
+    "apps/browser/src/components/window/WindowOverlays.tsx",
+    "apps/browser/src/components/window/WindowPopups.tsx",
+    "apps/browser/src/components/window/WindowProfile.tsx"
+  ]
+}

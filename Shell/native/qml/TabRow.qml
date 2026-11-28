@@ -83,6 +83,7 @@ Item {
         }
         Text {
             textFormat: Text.PlainText
+            objectName: "tabTitle-" + row.tab.id
             text: row.tab.title || qsTr("New Tab")
             color: row.active ? shell.metrics.selectedText : shell.sidebarInk
             opacity: row.tab.sleeping && (shell.browserState.preferences || {}).fade_unloaded_tabs !== false ? 0.6 : 1
@@ -107,7 +108,13 @@ Item {
             text: qsTr("Close tab")
             dark: shell.dark
             size: shell.metrics.closeSlot
-            visible: rowHover.hovered || row.activeFocus
+            objectName: "tabClose-" + row.tab.id
+            // Reserve the close slot at rest so hovering does not reflow the title.
+            opacity: rowHover.hovered || row.activeFocus ? 1 : 0
+            enabled: opacity > 0
+            focusPolicy: enabled ? Qt.TabFocus : Qt.NoFocus
+            Accessible.ignored: !enabled
+            Behavior on opacity { NumberAnimation { duration: shell.look.reduced_motion ? 0 : shell.metrics.fast } }
             onClicked: shell.send({
                 type: "request_close",
                 id: row.tab.id

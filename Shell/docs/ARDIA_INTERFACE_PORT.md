@@ -7,7 +7,8 @@ Website: https://ardia.dev/. Reference screenshot is kept locally in
 The machine-readable inventory lists reference source files by component area.
 
 This is an independent implementation in the current Rust state / Qt Quick presentation architecture.
-It is not yet an identical port or an all-Rust renderer. The approved dark-to-transparent
+It is not yet an identical port or an all-Rust renderer. Latest user direction preserves
+the current Kyo sidebar/tab identity; other menus/screens follow Ardia. The approved dark-to-transparent
 command gradient is an intentional visual exception. AI is excluded.
 
 ## Measured foundation
@@ -100,3 +101,17 @@ zero failed. `output/kyo-ardia-verified-settings` contains 43 current OpenGL sce
 The live command capture `output/kyo-ardia-focus-font-flow/02-command-typed.png`
 confirms immediate typing with the intended sans-serif fallback. Preview media
 metadata is a fixture, not evidence of real website playback.
+
+
+## Current-sidebar and menu maturity update
+
+Sidebar organization and icons are intentionally preserved, as requested. Close
+buttons now reserve their layout slot at rest, and the space-footer model ignores
+unrelated tab metadata updates. Settings category labels are vertically centered;
+glyphs use the reference 11px inset in their existing 20px tiles.
+
+The main application menu now groups existing tools and exposes Browser Layout,
+Help and direct settings destinations. It deliberately retains Kyo's Page/Library
+submenus; it is not an exact copy of the native Ardia app menu. History adds an
+exact-host More from This Site filter and Markdown link copy. Feature/screen gaps
+and the source declaration index are documented in ARDIA_FUNCTIONAL_PARITY.md.

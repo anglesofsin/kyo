@@ -115,11 +115,14 @@ Rectangle {
                 model: settings.categoryIds
                 delegate: Button {
                     id: categoryButton
+                    objectName: "settingsCategory-" + modelData
                     required property string modelData
                     readonly property string label: settings.categoryName(modelData)
                     visible: !categorySearch.text || (label + " " + settings.searchTerms(modelData)).toLocaleLowerCase().includes(categorySearch.text.toLocaleLowerCase())
                     Layout.fillWidth: true
                     implicitHeight: Math.max(32, categoryLabel.implicitHeight + 12)
+                    topPadding: 6
+                    bottomPadding: 6
                     leftPadding: 33
                     rightPadding: 9
                     Accessible.name: label
@@ -133,14 +136,16 @@ Rectangle {
                         color: settings.categoryInfo(categoryButton.modelData).tint || "#8e8e93"
                         Image {
                             anchors.centerIn: parent
-                            width: 13; height: 13
-                            sourceSize.width: 26; sourceSize.height: 26
+                            width: 11; height: 11
+                            sourceSize.width: 22; sourceSize.height: 22
                             source: "icons/dark/" + (settings.categoryInfo(categoryButton.modelData).icon || ({appearance:"sliders-horizontal",tabs:"panel-left",shortcuts:"corner-down-left",profiles:"folder",search:"search",privacy:"shield-check",passwords:"shield-check",downloads:"download",navigation:"panel-left",accessibility:"sliders-horizontal",languages:"globe",permissions:"shield-check",about:"globe"})[categoryButton.modelData]) + ".png"
                             Accessible.ignored: true
                         }
                     }
                     contentItem: Text {
                         id: categoryLabel
+                        objectName: "settingsCategoryLabel-" + categoryButton.modelData
+                        verticalAlignment: Text.AlignVCenter
                         text: categoryButton.label
                         wrapMode: Text.WordWrap
                         font.family: kyoFontFamily

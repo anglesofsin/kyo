@@ -185,3 +185,38 @@ First-navigation follow-up: fresh profile originally still showed Welcome beneat
 - Current OpenGL scene audit: 43 captures, no QML diagnostics, in
   output/kyo-ardia-verified-settings. Reviewed appearance/command/reference images;
   this is finite flow coverage, not exact whole-browser equivalence.
+
+### Preserve Kyo sidebar identity; mature menus and functional flows
+
+The user clarified that Kyo's current sidebar/tab organization and icons should
+remain. Other screens/menus follow Ardia; no AI. No sidebar icon replacement or
+player redesign was retained from the initial exploration of this batch.
+
+Implemented:
+- Vertically centered settings category labels with symmetric padding; reference
+  11px category glyphs inside the existing 20px tiles.
+- Stable footer records during tab metadata updates; reserved tab-close space so
+  hover no longer changes the available title width.
+- Extracted BrowserMenu with New Window, grouped Page/Library tools, checked Browser
+  Layout options and Help/settings destinations. Kyo retains these extra tool groups;
+  this is not a pixel-identical native Ardia menu.
+- Styled Qt-generated submenu rows explicitly to prevent platform-black highlights
+  and oversized arrows. Guarded a folder menu palette lookup during Repeater teardown.
+- History More from This Site with exact host matching, a clear-filter control and
+  Markdown link copy in history/bookmarks.
+- Per-download menu routes supported open/reveal/pause/resume/cancel actions through
+  the existing native bridge and disables actions according to status/capabilities.
+- Source declaration index: 123 commands, 158 settings, 215 literal menu choices,
+  74 screen paths. Counts are declarations, not completed features; see
+  ARDIA_FUNCTIONAL_PARITY.md for scope and remaining work.
+
+Evidence:
+- Build/kyo-sidebar-menu-final.log: 36 Qt interaction tests passed, 0 failed, no QML
+  diagnostics. New tests cover footer identity, stable hover geometry, exact-host
+  filtering, direct settings destinations and category-label center geometry.
+- output/kyo-preserved-sidebar-final: 43 current OpenGL captures, no QML diagnostics.
+- output/kyo-menu-layout-verified: manually reviewed full-size/compact application
+  menus and Browser Layout submenu; live clicks/typing/escape completed without
+  QML errors or crashes. Navigation is reducer-only in this preview.
+- Only lightweight chrome targets were built; no full runtime rebuild or claim of
+  real-site/full-browser equivalence. The complete Ardia port remains unfinished.

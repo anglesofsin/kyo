@@ -133,6 +133,13 @@ Item {
     }
     readonly property string displayAddress: browserState.preferences && browserState.preferences.show_full_url ? activeUrl : /^https?:/.test(activeUrl) ? activeUrl.replace(/^https?:\/\//, "").split(/[/?#]/)[0] : activeUrl
     property string panel: ""
+    property string settingsCategory: "appearance"
+    signal settingsCategoryRequested(string category)
+    function openSettingsCategory(category) {
+        settingsCategory = category;
+        panel = "appearance";
+        settingsCategoryRequested(category);
+    }
     readonly property bool commandAtField: panel === "command" && !!browserState.preferences && browserState.preferences.command_bar_placement === "field"
     property string commandText: ""
     property string namePurpose: ""
@@ -917,7 +924,13 @@ Item {
     Component {
         id: appearance
         SettingsPanel {
+            id: settingsView
             shell: appShell
+            category: appShell.settingsCategory
+            Connections {
+                target: appShell
+                function onSettingsCategoryRequested(category) { settingsView.category = category; }
+            }
         }
     }
     Component {
@@ -1002,111 +1015,10 @@ Item {
         }
     }
     ErrorBanner { shell: appShell }
-    KyoMenu {
-        reducedMotion: appShell.look.reduced_motion
+    BrowserMenu {
         id: browserMenu
-        objectName: "browserMenu"
         parent: appShell
-        dark: appShell.dark
-        KyoMenuItem {
-            text: qsTr("New tab")
-            keyHint: Qt.platform.os === "osx" ? "⌘T" : "Ctrl+T"
-            onTriggered: openNewTabCommand()
-        }
-        KyoMenuItem {
-            text: qsTr("Open profile…")
-            onTriggered: askName("profile")
-        }
-        KyoMenuItem {
-            text: qsTr("New private window")
-            keyHint: Qt.platform.os === "osx" ? "⇧⌘N" : "Ctrl+Shift+N"
-            onTriggered: nativeAction("private_window")
-        }
-        KyoMenuItem {
-            text: qsTr("Reopen closed tab")
-            keyHint: Qt.platform.os === "osx" ? "⇧⌘T" : "Ctrl+Shift+T"
-            onTriggered: send({
-                type: "reopen"
-            })
-        }
-        KyoMenuSeparator {}
-        KyoMenuItem {
-            text: qsTr("Bookmark all tabs in this space")
-            onTriggered: send({type: "bookmark_all_tabs"})
-        }
-        KyoMenuItem {
-            text: qsTr("Copy clean link")
-            onTriggered: nativeAction("copy_url")
-        }
-        KyoMenuItem {
-            text: qsTr("Find in page")
-            keyHint: Qt.platform.os === "osx" ? "⌘F" : "Ctrl+F"
-            onTriggered: nativeAction("find")
-        }
-        KyoMenuItem {
-            text: qsTr("Downloads")
-            keyHint: Qt.platform.os === "osx" ? "⌘J" : "Ctrl+J"
-            onTriggered: nativeAction("downloads")
-        }
-        KyoMenuItem {
-            text: qsTr("History")
-            keyHint: Qt.platform.os === "osx" ? "⌘H" : "Ctrl+H"
-            onTriggered: nativeAction("history")
-        }
-        KyoMenuItem {
-            text: qsTr("Bookmarks")
-            keyHint: Qt.platform.os === "osx" ? "⇧⌘O" : "Ctrl+Shift+O"
-            onTriggered: nativeAction("bookmarks")
-        }
-        KyoMenuSeparator {}
-        KyoMenuItem {
-            text: qsTr("Zoom in")
-            onTriggered: nativeAction("zoom_in")
-        }
-        KyoMenuItem {
-            text: qsTr("Zoom out")
-            onTriggered: nativeAction("zoom_out")
-        }
-        KyoMenuItem {
-            text: qsTr("Actual size")
-            onTriggered: nativeAction("zoom_reset")
-        }
-        KyoMenuItem {
-            text: qsTr("Print…")
-            enabled: false
-            onTriggered: nativeAction("print")
-        }
-        KyoMenuItem {
-            text: qsTr("Toggle reader view")
-            enabled: /^https?:/.test(appShell.activeUrl)
-            onTriggered: nativeAction("reader")
-        }
-        KyoMenuItem {
-            text: qsTr("Picture in picture")
-            onTriggered: nativeAction("picture_in_picture")
-        }
-        KyoMenuItem {
-            text: qsTr("Capture visible page…")
-            onTriggered: nativeAction("screenshot")
-        }
-        KyoMenuItem {
-            text: qsTr("Capture full page…")
-            onTriggered: nativeAction("screenshot_full")
-        }
-        KyoMenuItem {
-            text: qsTr("Developer tools")
-            onTriggered: nativeAction("devtools")
-        }
-        KyoMenuSeparator {}
-        KyoMenuItem {
-            text: qsTr("Customize Kyo…")
-            keyHint: Qt.platform.os === "osx" ? "⌘," : "Ctrl+,"
-            onTriggered: appShell.panel = "appearance"
-        }
-        KyoMenuItem {
-            text: qsTr("Advanced settings…")
-            onTriggered: nativeAction("engine_settings")
-        }
+        shell: appShell
     }
     Repeater {
         model: [

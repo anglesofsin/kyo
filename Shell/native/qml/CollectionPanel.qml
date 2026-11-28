@@ -11,6 +11,16 @@ Rectangle {
     radius: 14
     objectName: "collectionPanel-" + kind
     property var menuEntry: ({})
+    property string historyHost: ""
+    function hostOf(url) {
+        const match = String(url).match(/^[a-z]+:\/\/(?:[^/@]*@)?(\[[^\]]+\]|[^/:?#]+)/i);
+        return match ? match[1].toLowerCase() : "";
+    }
+    function moreFromSite(url) {
+        historyHost = hostOf(url);
+        filter.text = "";
+        filter.forceActiveFocus(Qt.ShortcutFocusReason);
+    }
     property var currentFolder: shell.bookmarkFolder || null
     property int dropIndex: -1
     property bool bookmarkDragging: false
@@ -202,6 +212,25 @@ Rectangle {
                 onClicked: panel.newFolder()
             }
         }
+        RowLayout {
+            visible: panel.kind === "history" && panel.historyHost.length > 0
+            Layout.fillWidth: true
+            Text {
+                text: panel.historyHost
+                textFormat: Text.PlainText
+                font.family: kyoFontFamily
+                font.pixelSize: 12
+                color: shell.muted
+                elide: Text.ElideMiddle
+                Layout.fillWidth: true
+            }
+            KyoAction {
+                text: qsTr("Show All History")
+                dark: shell.dark
+                reducedMotion: shell.look.reduced_motion
+                onClicked: panel.historyHost = ""
+            }
+        }
         TextField {
             id: filter
             onTextChanged: panel.selectedIds = []
@@ -280,7 +309,7 @@ Rectangle {
             model: {
                 const query = String(filter.text).toLowerCase();
                 if (panel.kind === "history")
-                    return (shell.browserState.history || []).filter(item => String(item.title + item.url).toLowerCase().includes(query)).map(item => Object.assign({}, item, {day: Qt.formatDate(new Date(item.at * 1000), Qt.locale().dateFormat())}));
+                    return (shell.browserState.history || []).filter(item => (!panel.historyHost || panel.hostOf(item.url) === panel.historyHost) && String(item.title + item.url).toLowerCase().includes(query)).map(item => Object.assign({}, item, {day: Qt.formatDate(new Date(item.at * 1000), Qt.locale().dateFormat())}));
                 const folders = panel.folders.filter(f => (query.length > 0 || (f.parent || null) === panel.currentFolder) && String(f.name).toLowerCase().includes(query)).map(f => ({id: f.id, title: f.name, url: "", isFolder: true}));
                 const entries = (shell.browserState.bookmarks || []).filter(item => (query.length > 0 || (item.folder || null) === panel.currentFolder) && String(item.title + item.url).toLowerCase().includes(query));
                 return folders.concat(entries);
@@ -535,6 +564,24 @@ Rectangle {
             visible: !panel.menuEntry.isFolder
             height: visible ? implicitHeight : 0
             onTriggered: shell.send({type: "copy_link", url: panel.menuEntry.url})
+        }
+        KyoMenuItem {
+            text: qsTr("Copy Link as Markdown")
+            visible: !panel.menuEntry.isFolder
+            height: visible ? implicitHeight : 0
+            onTriggered: {
+                const title = String(panel.menuEntry.title || panel.menuEntry.url).replace(/[\[\]\\]/g, "\\$&").replace(/[\r\n]+/g, " ");
+                const url = String(panel.menuEntry.url).replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29");
+                shell.send({type: "copy_value", text: "[" + title + "](" + url + ")"});
+            }
+        }
+        KyoMenuItem {
+            objectName: "historyMoreFromSite"
+            text: qsTr("More from This Site")
+            visible: panel.kind === "history"
+            enabled: panel.hostOf(panel.menuEntry.url).length > 0
+            height: visible ? implicitHeight : 0
+            onTriggered: panel.moreFromSite(panel.menuEntry.url)
         }
         KyoMenuItem {
             text: panel.menuEntry.isFolder ? qsTr("Rename folder…") : qsTr("Edit bookmark…")

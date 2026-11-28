@@ -7,12 +7,28 @@ Item {
     id: sidebar
     required property var shell
     property bool floating: false
-    readonly property bool toolbarInSidebar: floating || shell.look.toolbar_in_sidebar
-    readonly property bool hasPins: shell.visibleTabs.some(tab => tab.pinned)
+    readonly property bool toolbarInSidebar: floating || sidebar.shell.look.toolbar_in_sidebar
+    readonly property bool hasPins: sidebar.shell.visibleTabs.some(tab => tab.pinned)
+    // Tab metadata changes must not recreate the footer buttons under the pointer.
+    property var spaceRecords: []
+    property string spaceSignature: ""
+    function refreshSpaceRecords() {
+        const records = (sidebar.shell.browserState.spaces || []).map(space => ({id: space.id, name: space.name, symbol: space.symbol}));
+        const signature = JSON.stringify(records);
+        if (signature !== spaceSignature) {
+            spaceSignature = signature;
+            spaceRecords = records;
+        }
+    }
+    Component.onCompleted: refreshSpaceRecords()
+    Connections {
+        target: sidebar.shell
+        function onBrowserStateChanged() { sidebar.refreshSpaceRecords(); }
+    }
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.RightButton
-        onClicked: shell.openBrowserMenu()
+        onClicked: sidebar.shell.openBrowserMenu()
     }
     Component {
         id: newTabAction
@@ -21,7 +37,7 @@ Item {
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 6
-        spacing: shell.metrics.rowGap
+        spacing: sidebar.shell.metrics.rowGap
         RowLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: 41
@@ -29,7 +45,7 @@ Item {
             Layout.leftMargin: sidebar.width < 220 ? 6 : 12
             Layout.rightMargin: 1
             WindowControls {
-                visible: !shell.sidebarOnRight
+                visible: !sidebar.shell.sidebarOnRight
                 shell: sidebar.shell
             }
             Item {
@@ -37,41 +53,41 @@ Item {
                 visible: !sidebar.toolbarInSidebar
             }
             KyoButton {
-                reducedMotion: shell.look.reduced_motion
+                reducedMotion: sidebar.shell.look.reduced_motion
                 symbol: "◧"
-                iconMirrored: shell.sidebarOnRight
+                iconMirrored: sidebar.shell.sidebarOnRight
                 text: qsTr("Toggle sidebar")
-                dark: shell.dark
+                dark: sidebar.shell.dark
                 visible: sidebar.toolbarInSidebar && !backend.preview
-                onClicked: shell.send({
+                onClicked: sidebar.shell.send({
                     type: "toggle_sidebar"
                 })
             }
             KyoButton {
-                reducedMotion: shell.look.reduced_motion
+                reducedMotion: sidebar.shell.look.reduced_motion
                 symbol: "‹"
                 text: qsTr("Back")
                 enabled: backend.canGoBack
-                dark: shell.dark
+                dark: sidebar.shell.dark
                 visible: sidebar.toolbarInSidebar
-                onClicked: shell.nativeAction("back")
+                onClicked: sidebar.shell.nativeAction("back")
             }
             KyoButton {
-                reducedMotion: shell.look.reduced_motion
+                reducedMotion: sidebar.shell.look.reduced_motion
                 symbol: "›"
                 text: qsTr("Forward")
                 enabled: backend.canGoForward
-                dark: shell.dark
+                dark: sidebar.shell.dark
                 visible: sidebar.toolbarInSidebar && sidebar.width >= 240
-                onClicked: shell.nativeAction("forward")
+                onClicked: sidebar.shell.nativeAction("forward")
             }
             KyoButton {
-                reducedMotion: shell.look.reduced_motion
-                symbol: shell.activeTab && shell.activeTab.loading ? "×" : "↻"
+                reducedMotion: sidebar.shell.look.reduced_motion
+                symbol: sidebar.shell.activeTab && sidebar.shell.activeTab.loading ? "×" : "↻"
                 text: qsTr("Reload")
-                dark: shell.dark
+                dark: sidebar.shell.dark
                 visible: sidebar.toolbarInSidebar
-                onClicked: shell.nativeAction(shell.activeTab && shell.activeTab.loading ? "stop" : "reload")
+                onClicked: sidebar.shell.nativeAction(sidebar.shell.activeTab && sidebar.shell.activeTab.loading ? "stop" : "reload")
             }
         }
         Button {
@@ -84,21 +100,21 @@ Item {
             Accessible.name: qsTr("Search or enter address")
             background: Rectangle {
                 radius: 9
-                color: shell.dark ? "#16ffffff" : "#65ffffff"
+                color: sidebar.shell.dark ? "#16ffffff" : "#65ffffff"
                 border.width: 1
-                border.color: shell.dark ? "#20ffffff" : "#90ffffff"
+                border.color: sidebar.shell.dark ? "#20ffffff" : "#90ffffff"
             }
             contentItem: Text {
                 textFormat: Text.PlainText
-                text: shell.newTab ? qsTr("Search or enter address") : shell.displayAddress
-                color: shell.sidebarInk
+                text: sidebar.shell.newTab ? qsTr("Search or enter address") : sidebar.shell.displayAddress
+                color: sidebar.shell.sidebarInk
                 font.family: kyoFontFamily
-                font.pixelSize: shell.fontSize
+                font.pixelSize: sidebar.shell.fontSize
                 font.weight: Font.Medium
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
             }
-            onClicked: shell.openCommand()
+            onClicked: sidebar.shell.openCommand()
         }
         Flow {
             visible: sidebar.hasPins
@@ -106,7 +122,7 @@ Item {
             Layout.topMargin: 1
             spacing: 6
             Repeater {
-                model: shell.visibleTabs.filter(t => t.pinned)
+                model: sidebar.shell.visibleTabs.filter(t => t.pinned)
                 delegate: Button {
                     id: pinnedButton
                     required property var modelData
@@ -134,7 +150,7 @@ Item {
                             visible: !backend.icons[String(modelData.id)]
                             textFormat: Text.PlainText
                             text: modelData.title.slice(0, 1).toUpperCase()
-                            color: shell.sidebarInk
+                            color: sidebar.shell.sidebarInk
                             font.family: kyoFontFamily
                             font.pixelSize: 16
                             font.weight: Font.DemiBold
@@ -144,22 +160,22 @@ Item {
                     }
                     background: Rectangle {
                         radius: 10
-                        color: pinnedButton.down ? shell.metrics.pressedFill : shell.browserState.active_tab === pinnedButton.modelData.id ? shell.metrics.selectedFill : pinnedButton.hovered ? shell.metrics.hoverFill : shell.metrics.pinFill
-                        border.color: shell.browserState.active_tab === pinnedButton.modelData.id ? shell.metrics.selectedBorder : shell.metrics.pinStroke
+                        color: pinnedButton.down ? sidebar.shell.metrics.pressedFill : sidebar.shell.browserState.active_tab === pinnedButton.modelData.id ? sidebar.shell.metrics.selectedFill : pinnedButton.hovered ? sidebar.shell.metrics.hoverFill : sidebar.shell.metrics.pinFill
+                        border.color: sidebar.shell.browserState.active_tab === pinnedButton.modelData.id ? sidebar.shell.metrics.selectedBorder : sidebar.shell.metrics.pinStroke
                         border.width: 1
-                        Behavior on color { ColorAnimation { duration: shell.look.reduced_motion ? 0 : shell.metrics.fast } }
+                        Behavior on color { ColorAnimation { duration: sidebar.shell.look.reduced_motion ? 0 : sidebar.shell.metrics.fast } }
                     }
                     KyoToolTip {
                         parent: pinnedButton
-                        dark: shell.dark
+                        dark: sidebar.shell.dark
                         text: pinnedButton.modelData.title
                         visible: pinnedButton.hovered
                     }
-                    onClicked: shell.send({
+                    onClicked: sidebar.shell.send({
                         type: "select_tab",
                         id: modelData.id
                     })
-                    onPressAndHold: shell.send({
+                    onPressAndHold: sidebar.shell.send({
                         type: "pin",
                         id: modelData.id
                     })
@@ -173,22 +189,22 @@ Item {
             implicitHeight: 29
             padding: 7
             hoverEnabled: true
-            Accessible.name: qsTr("Space options for %1").arg(shell.space ? shell.space.name : "")
+            Accessible.name: qsTr("Space options for %1").arg(sidebar.shell.space ? sidebar.shell.space.name : "")
             contentItem: RowLayout {
                 spacing: 8
                 Image {
-                    source: "icons/" + (shell.dark ? "dark/" : "") + (shell.space ? shell.space.symbol : "circle") + ".png"
+                    source: "icons/" + (sidebar.shell.dark ? "dark/" : "") + (sidebar.shell.space ? sidebar.shell.space.symbol : "circle") + ".png"
                     sourceSize.width: 28
                     sourceSize.height: 28
                     Layout.preferredWidth: 14
                     Layout.preferredHeight: 14
                 }
                 Text {
-                    text: shell.space ? shell.space.name : ""
+                    text: sidebar.shell.space ? sidebar.shell.space.name : ""
                     textFormat: Text.PlainText
-                    color: shell.sidebarInk
+                    color: sidebar.shell.sidebarInk
                     font.family: kyoFontFamily
-                    font.pixelSize: shell.fontSize - 1
+                    font.pixelSize: sidebar.shell.fontSize - 1
                     font.weight: Font.Medium
                     Layout.fillWidth: true
                     elide: Text.ElideRight
@@ -196,7 +212,7 @@ Item {
             }
             background: Rectangle {
                 radius: 7
-                color: spaceHeader.down ? (shell.dark ? "#24ffffff" : "#18000000") : spaceHeader.hovered ? (shell.dark ? "#10ffffff" : "#08000000") : "transparent"
+                color: spaceHeader.down ? (sidebar.shell.dark ? "#24ffffff" : "#18000000") : spaceHeader.hovered ? (sidebar.shell.dark ? "#10ffffff" : "#08000000") : "transparent"
             }
             onClicked: spaceMenu.popup()
         }
@@ -208,13 +224,13 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 1
-                color: shell.dark ? "#25ffffff" : "#20000000"
+                color: sidebar.shell.dark ? "#25ffffff" : "#20000000"
             }
             Button {
                 id: clearButton
                 objectName: "clearSpaceTabsButton"
                 text: qsTr("Clear")
-                enabled: shell.visibleTabs.some(tab => !tab.pinned && tab.url !== "about:newtab")
+                enabled: sidebar.shell.visibleTabs.some(tab => !tab.pinned && tab.url !== "about:newtab")
                 hoverEnabled: true
                 implicitHeight: 22
                 leftPadding: 3
@@ -223,19 +239,19 @@ Item {
                 contentItem: Text {
                     text: clearButton.text
                     font.family: kyoFontFamily
-                    font.pixelSize: 10 * shell.uiScale
-                    color: clearButton.down || clearButton.hovered || clearButton.visualFocus ? shell.sidebarInk : shell.sidebarMuted
+                    font.pixelSize: 10 * sidebar.shell.uiScale
+                    color: clearButton.down || clearButton.hovered || clearButton.visualFocus ? sidebar.shell.sidebarInk : sidebar.shell.sidebarMuted
                     opacity: clearButton.enabled ? 1 : 0.45
                     verticalAlignment: Text.AlignVCenter
                 }
                 background: Item {}
-                onClicked: shell.send({type: "clear_space_tabs"})
+                onClicked: sidebar.shell.send({type: "clear_space_tabs"})
             }
         }
         Loader {
             Layout.fillWidth: true
-            Layout.preferredHeight: active ? shell.rowHeight : 0
-            active: !!shell.browserState.preferences && shell.browserState.preferences.new_tab_button_position === "top"
+            Layout.preferredHeight: active ? sidebar.shell.rowHeight : 0
+            active: !!sidebar.shell.browserState.preferences && sidebar.shell.browserState.preferences.new_tab_button_position === "top"
             sourceComponent: newTabAction
         }
         ScrollView {
@@ -251,7 +267,7 @@ Item {
                 width: sidebar.width - 12
                 spacing: 3
                 Repeater {
-                    model: shell.groupRows
+                    model: sidebar.shell.groupRows
                     delegate: Column {
                         id: folder
                         spacing: 3
@@ -262,9 +278,9 @@ Item {
                         Button {
                             id: folderButton
                             property var folderInfo: folder.modelData
-                            Component.onCompleted: shell.registerFolderDropZone(folderButton)
+                            Component.onCompleted: sidebar.shell.registerFolderDropZone(folderButton)
                             Component.onDestruction: if (shell)
-                                shell.unregisterFolderDropZone(folderButton)
+                                sidebar.shell.unregisterFolderDropZone(folderButton)
                             objectName: "folderButton-" + folder.modelData.id
                             width: parent.width
                             implicitHeight: 32
@@ -288,15 +304,15 @@ Item {
                                 Text {
                                     textFormat: Text.PlainText
                                     text: folder.modelData.name
-                                    color: shell.sidebarMuted
+                                    color: sidebar.shell.sidebarMuted
                                     font.family: kyoFontFamily
-                                    font.pixelSize: shell.fontSize
+                                    font.pixelSize: sidebar.shell.fontSize
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
                                 }
                             }
                             background: Rectangle {
-                                color: folderButton.hovered ? (shell.dark ? "#16ffffff" : "#10000000") : "transparent"
+                                color: folderButton.hovered ? (sidebar.shell.dark ? "#16ffffff" : "#10000000") : "transparent"
                                 radius: 7
                                 Rectangle {
                                     anchors.fill: parent
@@ -310,57 +326,59 @@ Item {
                                 acceptedButtons: Qt.RightButton
                                 onTapped: folderMenu.popup()
                             }
-                            onClicked: shell.send({
+                            onClicked: sidebar.shell.send({
                                 type: "toggle_folder",
                                 id: folder.modelData.id
                             })
                         }
                         KyoMenu {
-                            reducedMotion: shell.look.reduced_motion
+                            reducedMotion: sidebar.shell.look.reduced_motion
                             id: folderMenu
-                            dark: shell.dark
+                            // Qt may query a submenu's palette while its Repeater
+                            // creation context is being torn down after a move.
+                            dark: typeof sidebar !== "undefined" && sidebar && sidebar.shell ? sidebar.shell.dark : false
                             KyoMenuItem {
                                 text: qsTr("Rename folder…")
-                                onTriggered: shell.askName("rename_folder", folder.modelData.id, folder.modelData.name)
+                                onTriggered: sidebar.shell.askName("rename_folder", folder.modelData.id, folder.modelData.name)
                             }
                             KyoMenuItem {
                                 text: qsTr("New subgroup…")
-                                onTriggered: shell.askName("subfolder", folder.modelData.id)
+                                onTriggered: sidebar.shell.askName("subfolder", folder.modelData.id)
                             }
                             KyoMenu {
                                 title: qsTr("Move group into")
-                                dark: shell.dark
-                                reducedMotion: shell.look.reduced_motion
+                                dark: sidebar.shell.dark
+                                reducedMotion: sidebar.shell.look.reduced_motion
                                 KyoMenuItem {
                                     text: qsTr("Space root")
-                                    onTriggered: shell.send({type: "move_folder_parent", id: folder.modelData.id, parent: null})
+                                    onTriggered: sidebar.shell.send({type: "move_folder_parent", id: folder.modelData.id, parent: null})
                                 }
                                 Repeater {
-                                    model: shell.groupRows
+                                    model: sidebar.shell.groupRows
                                     delegate: KyoMenuItem {
                                         required property var modelData
                                         text: modelData.name
-                                        enabled: shell.canReparentGroup(folder.modelData.id, modelData.id)
-                                        onTriggered: shell.send({type: "move_folder_parent", id: folder.modelData.id, parent: modelData.id})
+                                        enabled: sidebar.shell.canReparentGroup(folder.modelData.id, modelData.id)
+                                        onTriggered: sidebar.shell.send({type: "move_folder_parent", id: folder.modelData.id, parent: modelData.id})
                                     }
                                 }
                             }
                             KyoMenu {
                                 title: qsTr("Group color")
-                                dark: shell.dark
-                                reducedMotion: shell.look.reduced_motion
+                                dark: sidebar.shell.dark
+                                reducedMotion: sidebar.shell.look.reduced_motion
                                 Repeater {
                                     model: [{name: qsTr("Default"), color: null}, {name: qsTr("Blue"), color: "#7096c2"}, {name: qsTr("Green"), color: "#7ba78d"}, {name: qsTr("Rose"), color: "#bf879c"}, {name: qsTr("Amber"), color: "#b99b67"}]
                                     delegate: KyoMenuItem {
                                         required property var modelData
                                         text: modelData.name
-                                        onTriggered: shell.send({type: "folder_color", id: folder.modelData.id, color: modelData.color})
+                                        onTriggered: sidebar.shell.send({type: "folder_color", id: folder.modelData.id, color: modelData.color})
                                     }
                                 }
                             }
                             KyoMenuItem {
                                 text: qsTr("Remove folder and keep tabs")
-                                onTriggered: shell.send({
+                                onTriggered: sidebar.shell.send({
                                     type: "delete_folder",
                                     id: folder.modelData.id
                                 })
@@ -369,19 +387,19 @@ Item {
                         StableTabList {
                             width: folder.width - 8
                             shell: sidebar.shell
-                            tabs: folder.modelData.collapsed ? [] : shell.visibleTabs.filter(t => t.folder === folder.modelData.id && !t.pinned)
+                            tabs: folder.modelData.collapsed ? [] : sidebar.shell.visibleTabs.filter(t => t.folder === folder.modelData.id && !t.pinned)
                         }
                     }
                 }
                 StableTabList {
                     width: parent.width
                     shell: sidebar.shell
-                    tabs: shell.visibleTabs.filter(t => !t.pinned && !t.folder)
+                    tabs: sidebar.shell.visibleTabs.filter(t => !t.pinned && !t.folder)
                 }
                 Loader {
                     width: parent.width
-                    height: active ? shell.rowHeight : 0
-                    active: !shell.browserState.preferences || (shell.browserState.preferences.new_tab_button_position || "bottom") !== "top"
+                    height: active ? sidebar.shell.rowHeight : 0
+                    active: !sidebar.shell.browserState.preferences || (sidebar.shell.browserState.preferences.new_tab_button_position || "bottom") !== "top"
                     sourceComponent: newTabAction
                 }
             }
@@ -405,18 +423,18 @@ Item {
                 symbol: "home"
                 text: qsTr("Home")
                 hintEnabled: false
-                dark: shell.dark
-                reducedMotion: shell.look.reduced_motion
+                dark: sidebar.shell.dark
+                reducedMotion: sidebar.shell.look.reduced_motion
                 size: 28
-                onClicked: shell.send({type: "new_tab"})
-                Keys.onMenuPressed: shell.openBrowserMenu()
+                onClicked: sidebar.shell.send({type: "new_tab"})
+                Keys.onMenuPressed: sidebar.shell.openBrowserMenu()
             }
             Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Flickable {
                     id: spaceStrip
-                    readonly property int activeIndex: (shell.browserState.spaces || []).findIndex(space => space.id === shell.browserState.active_space)
+                    readonly property int activeIndex: (sidebar.shell.browserState.spaces || []).findIndex(space => space.id === sidebar.shell.browserState.active_space)
                     function keepActiveVisible() {
                         const left = activeIndex * 32;
                         if (left < contentX) contentX = left;
@@ -448,7 +466,7 @@ Item {
                         id: spaceIcons
                         spacing: 4
                         Repeater {
-                            model: shell.browserState.spaces || []
+                            model: sidebar.spaceRecords
                             delegate: KyoButton {
                                 required property var modelData
                                 objectName: "spaceSwitch-" + modelData.id
@@ -456,15 +474,15 @@ Item {
                                 text: modelData.name
                                 hintEnabled: false
                                 size: 28
-                                dark: shell.dark
-                                reducedMotion: shell.look.reduced_motion
-                                selected: shell.browserState.active_space === modelData.id
+                                dark: sidebar.shell.dark
+                                reducedMotion: sidebar.shell.look.reduced_motion
+                                selected: sidebar.shell.browserState.active_space === modelData.id
                                 Accessible.selected: selected
-                                onClicked: shell.send({type: "select_space", id: modelData.id})
+                                onClicked: sidebar.shell.send({type: "select_space", id: modelData.id})
                                 TapHandler {
                                     acceptedButtons: Qt.RightButton
                                     onTapped: {
-                                        shell.send({type: "select_space", id: modelData.id});
+                                        sidebar.shell.send({type: "select_space", id: modelData.id});
                                         spaceMenu.popup();
                                     }
                                 }
@@ -477,48 +495,48 @@ Item {
                 objectName: "addSpaceButton"
                 symbol: "+"
                 text: qsTr("New space")
-                dark: shell.dark
-                reducedMotion: shell.look.reduced_motion
+                dark: sidebar.shell.dark
+                reducedMotion: sidebar.shell.look.reduced_motion
                 size: 28
-                onClicked: shell.askName("space")
+                onClicked: sidebar.shell.askName("space")
             }
         }
     }
     KyoMenu {
-        reducedMotion: shell.look.reduced_motion
+        reducedMotion: sidebar.shell.look.reduced_motion
         id: spaceMenu
         KyoMenuItem {
             text: qsTr("Browser menu…")
-            onTriggered: shell.openBrowserMenu()
+            onTriggered: sidebar.shell.openBrowserMenu()
         }
-        dark: shell.dark
+        dark: sidebar.shell.dark
         KyoMenuItem {
             text: qsTr("New space…")
-            onTriggered: shell.askName("space")
+            onTriggered: sidebar.shell.askName("space")
         }
         KyoMenuItem {
             text: qsTr("Rename space…")
-            onTriggered: shell.askName("rename")
+            onTriggered: sidebar.shell.askName("rename")
         }
         KyoMenuItem {
             text: qsTr("New folder…")
-            onTriggered: shell.askName("folder")
+            onTriggered: sidebar.shell.askName("folder")
         }
         KyoMenuItem {
             text: qsTr("Customize this space…")
-            onTriggered: shell.panel = "appearance"
+            onTriggered: sidebar.shell.panel = "appearance"
         }
         KyoMenuSeparator {}
         KyoMenuItem {
             text: qsTr("Reopen closed tab")
-            enabled: (shell.browserState.closed || []).length > 0
-            onTriggered: shell.send({
+            enabled: (sidebar.shell.browserState.closed || []).length > 0
+            onTriggered: sidebar.shell.send({
                 type: "reopen"
             })
         }
         KyoMenuItem {
             text: qsTr("Clean inactive tabs")
-            onTriggered: shell.send({
+            onTriggered: sidebar.shell.send({
                 type: "clean_tabs",
                 before: Math.floor(Date.now() / 1000) - 86400
             })
@@ -526,10 +544,10 @@ Item {
         KyoMenuSeparator {}
         KyoMenuItem {
             text: qsTr("Remove space and keep its tabs")
-            enabled: (shell.browserState.spaces || []).length > 1
-            onTriggered: shell.send({
+            enabled: (sidebar.shell.browserState.spaces || []).length > 1
+            onTriggered: sidebar.shell.send({
                 type: "delete_space",
-                id: shell.browserState.active_space
+                id: sidebar.shell.browserState.active_space
             })
         }
     }

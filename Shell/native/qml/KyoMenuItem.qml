@@ -8,7 +8,7 @@ MenuItem {
     property string keyHint: ""
     implicitWidth: 270
     implicitHeight: 28
-    leftPadding: 9
+    leftPadding: checkable ? 28 : 9
     rightPadding: 9
     font.family: kyoFontFamily
     font.pixelSize: 13
@@ -37,6 +37,17 @@ MenuItem {
         font.pixelSize: 11
         color: control.palette.windowText
         opacity: 0.5
+    }
+    indicator: Image {
+        visible: control.checkable && control.checked
+        source: "icons/" + (control.palette.window.hslLightness < 0.5 ? "dark/" : "") + "check.png"
+        sourceSize.width: 26
+        sourceSize.height: 26
+        width: 13
+        height: 13
+        x: 8
+        y: (control.height - height) / 2
+        Accessible.ignored: true
     }
     arrow: Image {
         visible: !!control.subMenu

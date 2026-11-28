@@ -902,6 +902,69 @@ private slots:
         QVERIFY(shell.backend().state().value("split").toList().isEmpty());
         QVERIFY(shell.backend().error().isEmpty());
     }
+    void sidebarHoverAndFooterSurviveMetadataChanges()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        auto* root = shell.quick().rootObject();
+        auto id = shell.backend().state().value("active_tab").toULongLong();
+        auto space = shell.backend().state().value("active_space").toULongLong();
+        QQuickItem* title = nullptr;
+        QQuickItem* row = nullptr;
+        QQuickItem* footer = nullptr;
+        QTRY_VERIFY((title = findVisualItem(root, QString("tabTitle-%1").arg(id))));
+        QTRY_VERIFY((row = findVisualItem(root, QString("tabRow-%1").arg(id))));
+        QTRY_VERIFY((footer = findVisualItem(root, QString("spaceSwitch-%1").arg(space))));
+        QPointer<QQuickItem> originalFooter(footer);
+        QTest::mouseMove(&shell.quick(), QPoint(700, 400));
+        QTest::qWait(150);
+        auto restingWidth = title->width();
+        QTest::mouseMove(&shell.quick(), row->mapToScene(QPointF(60, row->height()/2)).toPoint());
+        QTest::qWait(150);
+        QCOMPARE(title->width(), restingWidth);
+        for (int i = 0; i < 5; ++i) {
+            shell.backend().command({{"type", "engine_update"}, {"id", QVariant::fromValue(id)}, {"url", "https://sidebar.example/"}, {"title", QString("Sidebar title %1").arg(i)}, {"loading", false}});
+            QTest::qWait(30);
+        }
+        QVERIFY(originalFooter);
+        QCOMPARE(findVisualItem(root, QString("spaceSwitch-%1").arg(space)), originalFooter.data());
+    }
+    void historySiteFilterAndSettingsDestination()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        auto id = shell.backend().state().value("active_tab").toULongLong();
+        for (auto const& url : {"https://example.com/one", "https://example.com/two", "https://example.com.evil.test/"})
+            shell.backend().command({{"type", "engine_update"}, {"id", QVariant::fromValue(id)}, {"url", url}, {"title", url}, {"loading", false}});
+        QTRY_COMPARE(shell.backend().state().value("history").toList().size(), 3);
+        auto* root = shell.quick().rootObject();
+        root->setProperty("panel", "history");
+        QQuickItem* panel = nullptr;
+        QQuickItem* list = nullptr;
+        QTRY_VERIFY((panel = findVisualItem(root, "collectionPanel-history")));
+        QTRY_VERIFY((list = findVisualItem(root, "collectionList-history")));
+        QTRY_COMPARE(list->property("count").toInt(), 3);
+        QVERIFY(QMetaObject::invokeMethod(panel, "moreFromSite", Q_ARG(QVariant, QVariant("https://EXAMPLE.com/other"))));
+        QTRY_COMPARE(list->property("count").toInt(), 2);
+        QCOMPARE(panel->property("historyHost").toString(), QString("example.com"));
+        panel->setProperty("historyHost", "");
+        QTRY_COMPARE(list->property("count").toInt(), 3);
+        QVERIFY(QMetaObject::invokeMethod(root, "openSettingsCategory", Q_ARG(QVariant, QVariant("shortcuts"))));
+        QQuickItem* settings = nullptr;
+        QTRY_VERIFY((settings = findVisualItem(root, "settingsPanel")));
+        QCOMPARE(settings->property("category").toString(), QString("shortcuts"));
+        QVERIFY(QMetaObject::invokeMethod(root, "openSettingsCategory", Q_ARG(QVariant, QVariant("appearance"))));
+        QTRY_COMPARE(settings->property("category").toString(), QString("appearance"));
+        auto* button = findVisualItem(root, "settingsCategory-appearance");
+        auto* label = findVisualItem(root, "settingsCategoryLabel-appearance");
+        QVERIFY(button && label);
+        auto center = label->mapToItem(button, QPointF(0, label->height()/2)).y();
+        QVERIFY(qAbs(center - button->height()/2) < 1);
+    }
     void controlsAndKeyboard()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);
