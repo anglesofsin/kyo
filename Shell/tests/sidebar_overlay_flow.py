@@ -108,7 +108,18 @@ try:
             time.sleep(0.05)
         else:
             raise AssertionError('New tab did not reach the typed address')
+        time.sleep(0.7)  # Allow native frame presentation after WebDriver's load event.
         capture('06-new-page-from-command')
+        keys('ctrl+s')
+        time.sleep(0.3)
+        subprocess.run([xdotool, 'mousemove', '--window', window, '18', '220'], env=env, check=True)
+        time.sleep(0.5)
+        capture('07-hidden-sidebar-native-edge')
+        subprocess.run([xdotool, 'mousemove', '--window', window, '650', '220'], env=env, check=True)
+        time.sleep(0.3)
+        capture('08-sidebar-dismiss-grace')
+        time.sleep(1.3)
+        capture('09-sidebar-dismissed')
 
         (args.output / 'result.json').write_text(json.dumps({'checks': ['settings preserves original page', 'address command overlay', 'same-window navigation', 'Ctrl+T focuses input without creating an empty tab', 'submission creates exactly one target tab', 'no blank/home URL observed during address navigation'], 'observed_urls': seen, 'limitations': 'CPU/software Xvfb; screenshots require visual review, not GPU proof'}, indent=2))
         print('Sidebar/panel/navigation flow passed')
