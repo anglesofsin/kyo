@@ -128,19 +128,20 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     state.private = private;
     let mut stdout = io::BufWriter::new(io::stdout().lock());
-    serde_json::to_writer(
-        &mut stdout,
-        &Response {
-            rejected_native_tab: None,
-            state: state.clone(),
-            can_undo_bookmark: !state.deleted_bookmarks.is_empty(),
-            shortcut_catalog: kyo_core::shortcuts::catalog(&state.preferences.custom_bindings),
-            effects: vec![],
-            suggestions: vec![],
-            query: false,
-            error: None,
-        },
-    )?;
+    let mut initial = serde_json::to_value(Response {
+        rejected_native_tab: None,
+        state: state.clone(),
+        can_undo_bookmark: !state.deleted_bookmarks.is_empty(),
+        shortcut_catalog: kyo_core::shortcuts::catalog(&state.preferences.custom_bindings),
+        effects: vec![],
+        suggestions: vec![],
+        query: false,
+        error: None,
+    })?;
+    // Static UI definitions share the initial handshake, preserving one response
+    // per command and avoiding retransmission on every page metadata update.
+    initial["presentation"] = serde_json::to_value(kyo_core::presentation::contract())?;
+    serde_json::to_writer(&mut stdout, &initial)?;
     writeln!(stdout)?;
     stdout.flush()?;
     let stdin = io::stdin();

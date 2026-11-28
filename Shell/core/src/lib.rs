@@ -17,6 +17,7 @@ mod splits;
 pub use splits::SplitLayout;
 mod routing;
 pub use routing::HostRoute;
+pub mod presentation;
 pub mod shortcuts;
 pub type Id = u64;
 const NEW_TAB: &str = "about:newtab";
@@ -78,7 +79,7 @@ impl Look {
         if !(35..=100).contains(&self.opacity)
             || self.blur > 64
             || self.grain > 20
-            || !(190..=400).contains(&self.sidebar_width)
+            || !(160..=400).contains(&self.sidebar_width)
             || self.radius > 24
         {
             return Err("Appearance value outside its supported range".into());
@@ -168,6 +169,7 @@ pub struct Preferences {
     pub fade_unloaded_tabs: bool,
     pub strike_sleeping_tabs: bool,
     pub new_tab_button_position: String,
+    pub show_tab_menu_button: bool,
     pub tab_layout: String,
     pub new_tab_position: String,
     pub after_closing_tab: String,
@@ -281,6 +283,7 @@ impl Default for Preferences {
             selected_tab_glow: "full".into(),
             fade_unloaded_tabs: true,
             strike_sleeping_tabs: false,
+            show_tab_menu_button: true,
             new_tab_button_position: "top".into(),
             tab_layout: "vertical".into(),
             new_tab_position: "bottom".into(),
@@ -472,6 +475,10 @@ pub enum Command {
         id: Id,
     },
     Reopen,
+    ReopenTab {
+        id: Id,
+    },
+    ClearRecentlyClosed,
     Pin {
         id: Id,
     },
@@ -1327,7 +1334,24 @@ impl State {
                     None
                 };
             }
+            Command::ClearRecentlyClosed => self.closed.clear(),
+            Command::ReopenTab { id } => {
+                if self.tabs.len() >= MAX_TABS {
+                    return Err("Too many tabs".into());
+                }
+                let index = self
+                    .closed
+                    .iter()
+                    .position(|tab| tab.id == id)
+                    .ok_or("Closed tab no longer exists")?;
+                let tab = self.closed.remove(index);
+                self.closed.push(tab);
+                self.apply(Command::Reopen, now, effects, suggestions)?;
+            }
             Command::Reopen => {
+                if self.tabs.len() >= MAX_TABS {
+                    return Err("Too many tabs".into());
+                }
                 if let Some(mut tab) = self.closed.pop() {
                     if self.space_index(tab.space).is_err() {
                         tab.space = self.active_space;
@@ -3584,5 +3608,53 @@ mod deferred_tab_presence_tests {
         assert!(state.dispatch(Command::Preferences { preferences }, 1).error.is_none());
         assert_eq!(state.preferences.sleep_minutes, 0);
         state.validate().unwrap();
+    }
+    #[test]
+    fn overflow_restores_selected_closed_tab_without_losing_others() {
+        let mut state = State::default();
+        state.dispatch(
+            Command::Navigate {
+                input: "https://first.example/".into(),
+            },
+            1,
+        );
+        let first = state.active_tab;
+        state.tabs[0].session_history = Some("42".into());
+        state.dispatch(
+            Command::NewTab {
+                input: "https://second.example/".into(),
+            },
+            2,
+        );
+        let second = state.active_tab;
+        state.dispatch(Command::CloseTab { id: first }, 3);
+        state.dispatch(Command::CloseTab { id: second }, 4);
+        let response = state.dispatch(Command::ReopenTab { id: first }, 5);
+        assert!(response.error.is_none());
+        assert_eq!(state.active_tab, first);
+        assert_eq!(
+            state
+                .tabs
+                .iter()
+                .find(|t| t.id == first)
+                .unwrap()
+                .session_history
+                .as_deref(),
+            Some("42")
+        );
+        assert_eq!(state.closed.iter().map(|t| t.id).collect::<Vec<_>>(), vec![second]);
+        let before = serde_json::to_value(&state).unwrap();
+        assert!(state.dispatch(Command::ReopenTab { id: first }, 6).error.is_some());
+        assert_eq!(serde_json::to_value(&state).unwrap(), before);
+        let open = state.tabs.len();
+        state.dispatch(Command::ClearRecentlyClosed, 7);
+        assert!(state.closed.is_empty());
+        assert_eq!(state.tabs.len(), open);
+        state.validate().unwrap();
+    }
+    #[test]
+    fn legacy_preferences_enable_overflow_menu_by_default() {
+        let prefs: Preferences = serde_json::from_str("{}").unwrap();
+        assert!(prefs.show_tab_menu_button);
     }
 }
