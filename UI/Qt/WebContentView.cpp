@@ -308,6 +308,7 @@ WebContentView::WebContentView(QWidget* window, Optional<u64> hub_view_id, WebCo
 #endif
 
     on_ready_to_paint = [this]() {
+        emit frame_available();
         if (m_screenshot_selection_overlay)
             m_screenshot_selection_overlay->page_did_paint();
 

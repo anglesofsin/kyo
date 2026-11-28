@@ -162,9 +162,17 @@ Item {
                 action: action
             });
     }
+    property bool commandCreatesTab: false
     function openCommand() {
+        commandCreatesTab = false;
         commandText = newTab ? "" : activeUrl;
         panel = "command";
+    }
+    function openNewTabCommand() {
+        commandCreatesTab = true;
+        commandText = "";
+        panel = "command";
+        backend.command({type: "query", text: ""});
     }
     function askName(purpose, target = 0, initial = "") {
         namePurpose = purpose;
@@ -225,16 +233,22 @@ Item {
     }
     function publishViewport() {
         if (!page) return;
-        backend.viewport(page.x, page.y, page.width, page.height, !newTab && panel === "", look.radius);
+        backend.viewport(page.x, page.y, page.width, page.height, !newTab, look.radius);
     }
     Connections {
         target: backend
         function onEffect(effect) {
             if (!backend.nativeContent && effect.type === "show_command")
-                appShell.openCommand();
+                appShell.openNewTabCommand();
         }
     }
-    onPanelChanged: { floatingSidebar.close(); publishViewport(); }
+    property bool panelWasOpen: false
+    onPanelChanged: {
+        if (panel !== "" && !panelWasOpen) backend.requestPanelBackdrop();
+        panelWasOpen = panel !== "";
+        floatingSidebar.close();
+        publishViewport();
+    }
     onNewTabChanged: publishViewport()
     onWidthChanged: publishViewport()
     onHeightChanged: publishViewport()
@@ -245,7 +259,7 @@ Item {
         anchors.fill: parent
         color: privateMode ? "#292337" : dark ? "#27292c" : look.colors[0]
         gradient: Gradient {
-            orientation: Gradient.Vertical
+            orientation: appShell.look.horizontal_gradient ? Gradient.Horizontal : Gradient.Vertical
             GradientStop {
                 position: 0
                 color: privateMode ? "#343047" : dark ? Qt.darker(look.colors[0], 4) : look.colors[0]
@@ -778,30 +792,71 @@ Item {
     }
     Component {
         id: overlay
-        Item {
-            Rectangle {
-                anchors.fill: parent
-                color: appShell.commandAtField ? "transparent" : appShell.dark ? "#70000000" : "#18000000"
-                TapHandler {
-                    onTapped: appShell.panel = ""
-                }
+        Popup {
+            id: chromePanel
+            parent: Overlay.overlay
+            popupType: backend.nativeContent ? Popup.Window : Popup.Item
+            x: 0
+            y: 0
+            width: appShell.width
+            height: appShell.height
+            padding: 0
+            modal: true
+            focus: true
+            dim: false
+            closePolicy: Popup.CloseOnEscape
+            visible: backend.panelBackdropReady
+            onClosed: if (backend.panelBackdropReady) appShell.panel = ""
+            onOpened: {
+                chromePanel.contentItem.forceActiveFocus(Qt.ShortcutFocusReason);
+                panelFade.restart();
+                panelMove.restart();
+                if (panelLoader.item && typeof panelLoader.item.focusInput === "function") panelLoader.item.focusInput();
             }
-            Loader {
-                id: panelLoader
-                onLoaded: panelFade.restart()
-                NumberAnimation {
-                    id: panelFade
-                    target: panelLoader
-                    property: "opacity"
-                    from: 0
-                    to: 1
-                    duration: appShell.look.reduced_motion ? 0 : 100
+            background: Item {}
+            contentItem: Item {
+                Image {
+                    anchors.fill: parent
+                    source: backend.panelBackdropReady ? "image://panel-backdrop/1?v=" + backend.panelBackdropVersion : ""
+                    cache: false
+                    fillMode: Image.Stretch
+                    Accessible.ignored: true
                 }
-                x: appShell.commandAtField ? Math.max(12, Math.min(parent.width - width - 12, toolbar.visible ? addressButton.mapToItem(appShell, 0, 0).x : sidebar.x + 6)) : (parent.width - width) / 2
-                y: appShell.commandAtField ? (toolbar.visible ? addressButton.mapToItem(appShell, 0, addressButton.height).y + 6 : 88) : (parent.height - height) / 2
-                width: appShell.panel === "appearance" ? Math.min(760, appShell.width - 30) : Math.min(640, appShell.width - 36)
-                height: appShell.panel === "appearance" ? Math.min(680, appShell.height - 36) : appShell.panel === "command" ? Math.max(64, Math.min(480, appShell.height - (appShell.commandAtField ? y : 20) - 12, 116 + (backend.suggestions.length * 49))) : appShell.panel === "switcher" ? Math.min(480, 72 + appShell.switcherTabs.length * 42) : appShell.panel === "name" ? 200 : Math.min(620, appShell.height - 40)
-                sourceComponent: appShell.panel === "appearance" ? appearance : appShell.panel === "command" ? command : appShell.panel === "name" ? nameDialog : appShell.panel === "switcher" ? tabSwitcher : appShell.panel === "downloads" ? downloads : collection
+                Rectangle {
+                    anchors.fill: parent
+                    color: appShell.commandAtField ? "transparent" : appShell.dark ? "#70000000" : "#18000000"
+                    TapHandler {
+                        onTapped: appShell.panel = ""
+                    }
+                }
+                Loader {
+                    id: panelLoader
+                    onLoaded: if (chromePanel.opened) { panelFade.restart(); panelMove.restart(); }
+                    NumberAnimation {
+                        id: panelFade
+                        target: panelLoader
+                        property: "opacity"
+                        from: 0
+                        to: 1
+                        duration: appShell.look.reduced_motion ? 0 : 120
+                        easing.type: Easing.OutCubic
+                    }
+                    transform: Translate { id: panelLift }
+                    NumberAnimation {
+                        id: panelMove
+                        target: panelLift
+                        property: "y"
+                        from: appShell.look.reduced_motion ? 0 : 6
+                        to: 0
+                        duration: appShell.look.reduced_motion ? 0 : 140
+                        easing.type: Easing.OutCubic
+                    }
+                    x: appShell.commandAtField ? Math.max(12, Math.min(parent.width - width - 12, toolbar.visible ? addressButton.mapToItem(appShell, 0, 0).x : sidebar.x + 6)) : (parent.width - width) / 2
+                    y: appShell.commandAtField ? (toolbar.visible ? addressButton.mapToItem(appShell, 0, addressButton.height).y + 6 : 88) : (parent.height - height) / 2
+                    width: appShell.panel === "appearance" ? Math.min(760, appShell.width - 30) : Math.min(640, appShell.width - 36)
+                    height: appShell.panel === "appearance" ? Math.min(680, appShell.height - 36) : appShell.panel === "command" ? Math.max(64, Math.min(480, appShell.height - (appShell.commandAtField ? y : 20) - 12, 116 + (backend.suggestions.length * 49))) : appShell.panel === "switcher" ? Math.min(480, 72 + appShell.switcherTabs.length * 42) : appShell.panel === "name" ? 200 : Math.min(620, appShell.height - 40)
+                    sourceComponent: appShell.panel === "appearance" ? appearance : appShell.panel === "command" ? command : appShell.panel === "name" ? nameDialog : appShell.panel === "switcher" ? tabSwitcher : appShell.panel === "downloads" ? downloads : collection
+                }
             }
         }
     }
@@ -898,9 +953,7 @@ Item {
         KyoMenuItem {
             text: qsTr("New tab")
             keyHint: Qt.platform.os === "osx" ? "⌘T" : "Ctrl+T"
-            onTriggered: send({
-                type: "new_tab"
-            })
+            onTriggered: openNewTabCommand()
         }
         KyoMenuItem {
             text: qsTr("Open profile…")
@@ -1058,7 +1111,8 @@ Item {
                     else if (id === "settings") appShell.panel = "appearance";
                     else if (id === "history" || id === "bookmarks") appShell.panel = id;
                     else if (id === "close_tab") appShell.send({type:"request_close",id:browserState.active_tab});
-                    else if (["new_tab","bookmark","reopen"].includes(id)) appShell.send({type:id});
+                    else if (id === "new_tab") appShell.openNewTabCommand();
+                    else if (["bookmark","reopen"].includes(id)) appShell.send({type:id});
                     else if (id === "sidebar") appShell.send({type:"toggle_sidebar"});
                     else if (id === "tab_layout") {
                         let prefs = JSON.parse(JSON.stringify(browserState.preferences));

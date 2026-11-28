@@ -43,6 +43,8 @@ Button {
     implicitWidth: size
     implicitHeight: size
     hoverEnabled: true
+    scale: control.down ? 0.97 : 1
+    Behavior on scale { NumberAnimation { duration: control.reducedMotion ? 0 : 90; easing.type: Easing.OutCubic } }
     focusPolicy: Qt.TabFocus
     Accessible.name: text || symbol
     contentItem: Text {

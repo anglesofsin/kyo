@@ -39,6 +39,19 @@ void connectEngineSettings(ShellBackend& backend, BrowserWindow& window)
         snapshot.insert("languages", languages);
         snapshot.insert("gpc", settings.global_privacy_control() == WebView::GlobalPrivacyControl::Yes);
         snapshot.insert("contentBlocker", settings.content_blocker_enabled());
+        snapshot.insert("filterUpdates", settings.filter_list_updates_enabled());
+        snapshot.insert("customFilters", qtString(settings.custom_content_blocker_filters()));
+        QVariantList lists;
+        for (auto const& list : settings.content_blocker_lists())
+            lists.append(QVariantMap { { "id", qtString(list.identifier) }, { "name", qtString(list.name) }, { "enabled", list.enabled }, { "builtIn", list.built_in } });
+        snapshot.insert("filterLists", lists);
+        if (auto* page = window.current_tab(); page && page->is_loaded()) {
+            auto blocking = page->view().content_blocking_snapshot();
+            snapshot.insert("blockingSite", blocking.site.has_value() ? qtString(*blocking.site) : QString {});
+            snapshot.insert("blockingSiteEnabled", blocking.enabled());
+            snapshot.insert("blockingCanToggle", blocking.can_toggle());
+            snapshot.insert("blockedCount", static_cast<int>(blocking.blocked_resources.size()));
+        }
         snapshot.insert("zoom", settings.content_settings().default_zoom_level_factor);
         snapshot.insert("websiteAppearance", static_cast<int>(settings.appearance().website_color_scheme));
         snapshot.insert("downloadDirectory", qtString(settings.download_directory()));
@@ -148,6 +161,25 @@ void connectEngineSettings(ShellBackend& backend, BrowserWindow& window)
             settings.set_global_privacy_control(value.toBool() ? WebView::GlobalPrivacyControl::Yes : WebView::GlobalPrivacyControl::No);
         else if (action == "contentBlocker")
             settings.set_content_blocker_enabled(value.toBool());
+        else if (action == "filterUpdates")
+            settings.set_filter_list_updates_enabled(value.toBool());
+        else if (action == "filterList")
+            settings.set_content_blocker_list_enabled(engineString(request.value("id").toString()), value.toBool());
+        else if (action == "customFilters") {
+            auto text = value.toString();
+            if (text.toUtf8().size() > 256 * 1024)
+                error = QObject::tr("Custom filters exceed 256 KiB.");
+            else settings.set_custom_content_blocker_filters(engineString(text));
+        } else if (action == "blockingSite") {
+            auto* page = window.current_tab();
+            if (page && page->is_loaded()) {
+                auto blocking = page->view().content_blocking_snapshot();
+                if (blocking.can_toggle()) {
+                    auto result = settings.set_content_blocker_enabled_for_site(*blocking.site, value.toBool());
+                    if (result.is_error()) error = QObject::tr("Could not update this site's blocking preference.");
+                }
+            }
+        }
         else if (action == "languages") {
             Vector<String> languages;
             for (auto const& item : value.toString().split(',', Qt::SkipEmptyParts)) {

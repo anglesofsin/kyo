@@ -14,7 +14,9 @@ Item {
     property bool active: shell.browserState.active_tab === tab.id
     implicitHeight: shell.rowHeight
     HoverHandler { id: rowHover }
-    Component.onCompleted: shell.registerRow(row)
+    Component.onCompleted: {
+        shell.registerRow(row);
+    }
     Component.onDestruction: if (shell)
         shell.unregisterRow(row)
     Rectangle {

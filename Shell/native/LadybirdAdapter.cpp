@@ -10,6 +10,7 @@
 #include <AK/Time.h>
 #include <AK/JsonValue.h>
 #include <LibURL/Parser.h>
+#include <LibGfx/Bitmap.h>
 #include <LibURL/InternalURLs.h>
 #include <LibWebView/HistoryStore.h>
 #include <LibWebView/Profile.h>
@@ -48,6 +49,7 @@
 #include <UI/Qt/TabBar.h>
 #include <UI/Qt/WebContentView.h>
 #include <utility>
+#include <memory>
 
 namespace Ladybird {
 
@@ -85,6 +87,30 @@ KyoAdapter::KyoAdapter(BrowserWindow& window)
     }
     m_shell = new ShellView(binary, privateMode ? QString() : directory + "/" + name + ".json", privateMode, &window);
     connect(&m_shell->backend(), &ShellBackend::effect, this, &KyoAdapter::execute);
+    connect(m_shell, &ShellView::nativeBackdropRequested, this, [this](qulonglong token) {
+        QList<QPointer<Tab>> pages;
+        if (m_splitViews.isEmpty()) {
+            if (auto* current = m_window.current_tab(); current && current->is_loaded()) pages.append(current);
+        } else {
+            for (auto const& entry : m_splitViews)
+                if (auto* current = tab(entry.id); current && current->is_loaded()) pages.append(current);
+        }
+        if (pages.isEmpty()) { m_shell->completeBackdrop(token); return; }
+        auto remaining = std::make_shared<int>(pages.size());
+        for (auto page : pages) {
+            auto& view = page->view();
+            auto geometry = QRect(view.mapTo(m_shell, QPoint(0, 0)), view.size());
+            view.take_frame_snapshot([shell = QPointer<ShellView>(m_shell), page, geometry, token, remaining](Optional<Gfx::ShareableBitmap> bitmap) {
+                if (!shell) return;
+                if (page && bitmap.has_value() && bitmap->is_valid()) {
+                    auto* pixels = bitmap->bitmap();
+                    QImage image(pixels->scanline_u8(0), pixels->width(), pixels->height(), pixels->pitch(), QImage::Format_RGB32);
+                    shell->composeBackdropPage(token, image, geometry);
+                }
+                if (--*remaining == 0) shell->completeBackdrop(token);
+            });
+        }
+    });
     auto updateNavigation = [this] {
         auto& app = Application::the();
         m_shell->backend().navigationUpdated(app.navigate_back_action()->isEnabled(), app.navigate_forward_action()->isEnabled());
@@ -311,8 +337,10 @@ bool KyoAdapter::eventFilter(QObject* object, QEvent* event)
                 root->setProperty("commandText", "");
             core.command({ { "type", "query" }, { "text", "" } });
         }
-    } else if (control && code == Qt::Key_T)
-        core.command({ { "type", "new_tab" } });
+    } else if (control && code == Qt::Key_T) {
+        if (auto* root = m_shell->quick().rootObject())
+            QMetaObject::invokeMethod(root, "openNewTabCommand");
+    }
     else if (control && code == Qt::Key_W)
         core.command({ { "type", "request_close" }, { "id", id } });
     else if (control && code == Qt::Key_D)
@@ -888,7 +916,8 @@ void KyoAdapter::execute(QVariantMap const& effect)
         if (auto* page = materialize(id))
             m_window.detach_tab_to_new_window(m_window.tab_index(page), m_window.pos() + QPoint(40, 40));
     } else if (type == "show_command") {
-        showCommandBar();
+        if (auto* root = m_shell->quick().rootObject())
+            QMetaObject::invokeMethod(root, "openNewTabCommand");
     } else if (type == "open_profile") {
         if (!QProcess::startDetached(QCoreApplication::applicationFilePath(), { "--profile=" + effect.value("name").toString() }))
             m_shell->backend().fail(tr("The profile could not be opened."));
@@ -902,6 +931,7 @@ void KyoAdapter::execute(QVariantMap const& effect)
         QApplication::clipboard()->setText(effect.value("value").toString());
     else if (type == "open") {
         bool background = effect.value("background").toBool();
+        if (!background) m_shell->coverNavigation(id);
         if (!background)
             restoreSplit();
         auto nativeToken = effect.value("native_token").toString();
@@ -933,6 +963,11 @@ void KyoAdapter::execute(QVariantMap const& effect)
         }
         t.setProperty("kyoPending", false);
         attach(id, t);
+        if (!background && t.is_loaded()) {
+            connect(&t.view(), &WebContentView::frame_available, m_shell, [shell = QPointer<ShellView>(m_shell), id] {
+                if (shell) QTimer::singleShot(0, shell.data(), [shell, id] { if (shell) shell->revealNavigation(id); });
+            }, Qt::SingleShotConnection);
+        }
         if (pending) {
             // A native navigation can start or finish while the worker assigns
             // its shell ID. Catch up after this effect's reentrancy guard clears.

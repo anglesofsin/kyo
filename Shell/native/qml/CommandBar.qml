@@ -14,7 +14,8 @@ Rectangle {
     border.width: 1
     border.color: shell.dark ? "#30ffffff" : "#20000000"
     function focusInput() {
-        field.forceActiveFocus();
+        bar.forceActiveFocus(Qt.ShortcutFocusReason);
+        field.forceActiveFocus(Qt.ShortcutFocusReason);
         field.selectAll();
     }
     function choose() {
@@ -31,7 +32,7 @@ Rectangle {
             });
         else
             shell.send({
-                type: "navigate",
+                type: shell.commandCreatesTab ? "new_tab" : "navigate",
                 input: result ? result.url : field.text
             });
         shell.panel = "";
@@ -75,7 +76,7 @@ Rectangle {
                         bar.choose();
                     else {
                         shell.send({
-                            type: "navigate",
+                            type: shell.commandCreatesTab ? "new_tab" : "navigate",
                             input: text
                         });
                         shell.panel = "";

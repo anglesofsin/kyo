@@ -9,6 +9,8 @@ Button {
     property bool dark: false
     property bool reducedMotion: false
     hoverEnabled: true
+    scale: action.down ? 0.97 : 1
+    Behavior on scale { NumberAnimation { duration: action.reducedMotion ? 0 : 90; easing.type: Easing.OutCubic } }
     property bool destructive: false
     implicitHeight: 32
     implicitWidth: Math.max(80, label.implicitWidth + 24)

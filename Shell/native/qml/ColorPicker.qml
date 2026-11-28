@@ -6,6 +6,7 @@ import QtQuick.Layouts
 Popup {
     id: picker
     objectName: "colorPicker"
+    property bool reducedMotion: false
     required property bool dark
     property real hue: 0
     property real saturation: 0
@@ -13,7 +14,9 @@ Popup {
     property color initialColor: "#e9d6dc"
     readonly property color selectedColor: Qt.hsva(hue, saturation, brightness, 1)
     signal selected(color value)
-    popupType: Popup.Item
+    popupType: backend.nativeContent ? Popup.Window : Popup.Item
+    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: picker.reducedMotion ? 0 : 100 } }
+    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: picker.reducedMotion ? 0 : 70 } }
     width: 324
     height: contentItem.implicitHeight + 36
     padding: 18
@@ -47,7 +50,7 @@ Popup {
                 Layout.fillWidth: true
             }
             KyoButton {
-                reducedMotion: shell.look.reduced_motion
+                reducedMotion: picker.reducedMotion
                 symbol: "×"
                 text: qsTr("Close color picker")
                 dark: picker.dark
@@ -177,7 +180,7 @@ Popup {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
             KyoButton {
-                reducedMotion: shell.look.reduced_motion
+                reducedMotion: picker.reducedMotion
                 text: qsTr("Cancel")
                 dark: picker.dark
                 implicitWidth: 74

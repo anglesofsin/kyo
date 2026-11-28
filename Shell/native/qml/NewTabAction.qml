@@ -40,7 +40,5 @@ Button {
         radius: 8
         color: newTabButton.hovered ? "#10000000" : "transparent"
     }
-    onClicked: shell.send({
-        type: "new_tab"
-    })
+    onClicked: shell.openNewTabCommand()
 }

@@ -80,6 +80,7 @@ FocusScope {
                             RowLayout {
                                 Layout.fillWidth:true; spacing:6
                             KyoCombo {
+                                reducedMotion: shell.look.reduced_motion
                                 dark:editor.dark
                                 implicitWidth:100
                                 model:[editor.tr("Browser"),editor.tr("Site"),editor.tr("Ask")]

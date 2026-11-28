@@ -15,6 +15,79 @@ ColumnLayout {
     ColumnLayout { visible:!!panel.engineSnapshot.available; Layout.fillWidth:true
         KyoSwitch { reducedMotion: shell.look.reduced_motion; dark:shell.dark; Layout.fillWidth:true; visible:panel.category==="privacy"; text:panel.tr("Global Privacy Control"); checked:!!panel.engineSnapshot.gpc; onClicked:panel.change("gpc",checked) }
         KyoSwitch { reducedMotion: shell.look.reduced_motion; dark:shell.dark; Layout.fillWidth:true; visible:panel.category==="privacy"; text:panel.tr("Block unwanted content"); checked:!!panel.engineSnapshot.contentBlocker; onClicked:panel.change("contentBlocker",checked) }
+        ColumnLayout {
+            visible: panel.category === "privacy"
+            Layout.fillWidth: true
+            Text {
+                text: qsTr("Native ad and tracker blocking")
+                color: shell.ink
+                font.family: kyoFontFamily
+                font.pixelSize: 14
+            }
+            Text {
+                text: qsTr("Ladybird uses a native Rust filter engine. This is not the uBlock Origin extension.")
+                color: shell.muted
+                font.family: kyoFontFamily
+                font.pixelSize: 11
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+            KyoSwitch {
+                text: qsTr("Update filter lists automatically")
+                dark: shell.dark
+                reducedMotion: shell.look.reduced_motion
+                checked: !!panel.engineSnapshot.filterUpdates
+                Layout.fillWidth: true
+                onToggled: panel.change("filterUpdates", checked)
+            }
+            Repeater {
+                model: panel.engineSnapshot.filterLists || []
+                delegate: KyoSwitch {
+                    required property var modelData
+                    text: modelData.name
+                    checked: modelData.enabled
+                    dark: shell.dark
+                    reducedMotion: shell.look.reduced_motion
+                    Layout.fillWidth: true
+                    onToggled: backend.engineSettings({action: "filterList", id: modelData.id, value: checked})
+                }
+            }
+            KyoSwitch {
+                text: qsTr("Block on current site") + (panel.engineSnapshot.blockingSite ? " · " + panel.engineSnapshot.blockingSite : "")
+                checked: !!panel.engineSnapshot.blockingSiteEnabled
+                enabled: !!panel.engineSnapshot.blockingCanToggle
+                dark: shell.dark
+                reducedMotion: shell.look.reduced_motion
+                Layout.fillWidth: true
+                onToggled: panel.change("blockingSite", checked)
+            }
+            Text {
+                text: qsTr("Blocked resources on this page: %1").arg(panel.engineSnapshot.blockedCount || 0)
+                color: shell.muted
+                font.family: kyoFontFamily
+                font.pixelSize: 11
+            }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 120
+                TextArea {
+                    id: customFilters
+                    text: panel.engineSnapshot.customFilters || ""
+                    placeholderText: qsTr("Custom blocking filters")
+                    color: shell.ink
+                    font.family: kyoFontFamily
+                    font.pixelSize: 12
+                    wrapMode: TextEdit.Wrap
+                    background: Rectangle { color: shell.dark ? "#303030" : "white"; radius: 6 }
+                }
+            }
+            KyoAction {
+                text: qsTr("Save custom filters")
+                dark: shell.dark
+                reducedMotion: shell.look.reduced_motion
+                onClicked: panel.change("customFilters", customFilters.text)
+            }
+        }
         SettingsTextField { dark: shell.dark; id:languages; visible:panel.category==="languages"; text:(panel.engineSnapshot.languages||[]).join(", "); placeholderText:"pt-BR, en"; Layout.fillWidth:true }
         SettingsAction { dark: shell.dark; visible:panel.category==="languages"; text:panel.tr("Apply page languages"); onClicked:panel.change("languages",languages.text) }
         SettingsAction { dark: shell.dark; visible:panel.category==="downloads"; text:panel.tr("Choose download folder…"); onClicked:panel.change("downloadDirectory",null) }
@@ -62,6 +135,7 @@ ColumnLayout {
                     required property var modelData
                     Label { textFormat:Text.PlainText; text:modelData.name; color:shell.ink; Layout.fillWidth:true }
                     KyoCombo {
+                        reducedMotion: shell.look.reduced_motion
                         dark:shell.dark; model:[panel.tr("Ask"),panel.tr("Allow"),panel.tr("Allow once"),panel.tr("Block")]
                         currentIndex:Math.max(0,[-1,0,1,2].indexOf(modelData.decision))
                         onActivated:backend.engineSettings({action:"sitePermission",name:modelData.name,value:[-1,0,1,2][currentIndex]})

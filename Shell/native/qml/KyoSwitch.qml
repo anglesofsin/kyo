@@ -16,6 +16,7 @@ Switch {
         height: 20
         radius: 10
         color: control.checked ? "#73998a" : control.dark ? "#55595d" : "#d9ddda"
+        Behavior on color { ColorAnimation { duration: control.reducedMotion ? 0 : 100 } }
         border.width: control.visualFocus ? 2 : 0
         border.color: colors.focus
         Rectangle {

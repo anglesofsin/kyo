@@ -140,18 +140,13 @@ Rectangle {
             Item {
                 Layout.fillHeight: true
             }
-            Text {
-                text: "Kyo"
-                color: shell.muted
-                font.family: kyoFontFamily
-                font.pixelSize: 11
-                Layout.leftMargin: 9
-                Layout.bottomMargin: 6
-            }
         }
     }
     }
     Loader {
+        id: settingsContent
+        onLoaded: sectionFade.restart()
+        NumberAnimation { id: sectionFade; target: settingsContent; property: "opacity"; from: shell.look.reduced_motion ? 1 : 0.5; to: 1; duration: shell.look.reduced_motion ? 0 : 100 }
         x: settings.sidebarWidth
         width: parent.width - settings.sidebarWidth
         height: parent.height
@@ -292,6 +287,7 @@ Rectangle {
                                 Layout.fillWidth: true
                             }
                             KyoCombo {
+                                reducedMotion: shell.look.reduced_motion
                                 dark: shell.dark
                                 model: ["DuckDuckGo", "Brave", "Google"].concat((shell.browserState.preferences.custom_search_engines || []).map(e => e.name))
                                 currentIndex: ["duckduckgo", "brave", "google"].concat((shell.browserState.preferences.custom_search_engines || []).map(e => "custom:" + e.keyword)).indexOf(shell.browserState.preferences.search)
@@ -309,6 +305,7 @@ Rectangle {
                                 Layout.fillWidth: true
                             }
                             KyoCombo {
+                                reducedMotion: shell.look.reduced_motion
                                 dark: shell.dark
                                 model: [settings.tr("Previously active", "Anteriormente ativa"), settings.tr("Tab above", "Guia acima"), settings.tr("Tab below", "Guia abaixo")]
                                 currentIndex: ["recent", "above", "below"].indexOf(shell.browserState.preferences.after_closing_tab || "recent")
@@ -343,6 +340,7 @@ Rectangle {
                                 Layout.fillWidth: true
                             }
                             KyoCombo {
+                                reducedMotion: shell.look.reduced_motion
                                 dark: shell.dark
                                 model: [settings.tr("Top", "No início"), settings.tr("Bottom", "No fim"), settings.tr("After current tab", "Após a guia atual")]
                                 currentIndex: ["top", "bottom", "next"].indexOf(shell.browserState.preferences.new_tab_position || "bottom")
@@ -434,6 +432,7 @@ Rectangle {
                                 Layout.fillWidth: true
                             }
                             KyoCombo {
+                                reducedMotion: shell.look.reduced_motion
                                 dark: shell.dark
                                 model: [settings.tr("Down the side", "Na lateral"), settings.tr("Across the top", "No topo")]
                                 currentIndex: shell.horizontalTabs ? 1 : 0
@@ -451,6 +450,7 @@ Rectangle {
                                 Layout.fillWidth: true
                             }
                             KyoCombo {
+                                reducedMotion: shell.look.reduced_motion
                                 dark: shell.dark
                                 model: [settings.tr("Never", "Nunca"), settings.tr("After 5 minutes", "Após 5 minutos"), settings.tr("After 15 minutes", "Após 15 minutos"), settings.tr("After 30 minutes", "Após 30 minutos"), settings.tr("After 1 hour", "Após 1 hora")]
                                 currentIndex: [0, 5, 15, 30, 60].indexOf(shell.browserState.preferences.sleep_minutes)
@@ -540,6 +540,7 @@ Rectangle {
                             visible:settings.category === "accessibility"
                             Text { text:settings.tr("Tab text and row scale", "Escala do texto e das linhas das guias"); color:shell.ink; font.family:kyoFontFamily; font.pixelSize:13; wrapMode:Text.WordWrap; Layout.fillWidth:true }
                             KyoCombo {
+                                reducedMotion: shell.look.reduced_motion
                                 dark:shell.dark; model:["75%","100%","125%","150%","175%","200%"]
                                 currentIndex:Math.max(0,[75,100,125,150,175,200].indexOf(shell.browserState.preferences.ui_scale || 100))
                                 onActivated:settings.preference("ui_scale",[75,100,125,150,175,200][currentIndex])
@@ -557,6 +558,7 @@ Rectangle {
                                 Layout.fillWidth: true
                             }
                             KyoCombo {
+                                reducedMotion: shell.look.reduced_motion
                                 objectName: "settingsLanguage"
                                 dark: shell.dark
                                 model: [settings.tr("Follow system", "Seguir o sistema"), "Português (Brasil)", "English"]

@@ -30,6 +30,44 @@ static QQuickItem* findVisualItem(QQuickItem* root, QString const& name)
 class ShellTest : public QObject {
     Q_OBJECT
 private slots:
+    void sidebarFooterStaysAtBottomForShortTabLists()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        auto* root = shell.quick().rootObject();
+        auto* footer = findVisualItem(root, "sidebarFooter");
+        QVERIFY(footer);
+        QTRY_COMPARE(qRound(footer->height()), 30);
+        QTRY_VERIFY(footer->mapToScene(QPointF(0, footer->height())).y() >= shell.height() - 10);
+        shell.resize(900, 520);
+        QTRY_VERIFY(footer->mapToScene(QPointF(0, footer->height())).y() >= shell.height() - 10);
+        auto* home = findVisualItem(root, "sidebarHomeButton");
+        QVERIFY(home);
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, home->mapToScene(QPointF(14, 14)).toPoint());
+        QTRY_VERIFY(root->property("panel").toString().isEmpty());
+    }
+    void settingsOverlayRetainsNativePageVisibility()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        auto* content = new QWidget;
+        shell.setContent(content);
+        shell.show();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        shell.backend().command({ { "type", "navigate" }, { "input", "https://example.org/" } });
+        QTRY_VERIFY(content->isVisible());
+        auto geometry = content->geometry();
+        auto* root = shell.quick().rootObject();
+        root->setProperty("panel", "appearance");
+        QTRY_VERIFY(root->findChild<QObject*>("settingsPanel"));
+        QVERIFY(content->isVisible());
+        QCOMPARE(content->geometry(), geometry);
+        QVERIFY(QGuiApplication::topLevelWindows().size() >= 2);
+        root->setProperty("panel", "");
+        QTRY_VERIFY(content->isVisible());
+    }
     void viewportUpdatesAreDeduplicatedAndReplayedWhenContentAttaches()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);

@@ -32,6 +32,7 @@ Rectangle {
     }
     ColorPicker {
         id: colorPicker
+        reducedMotion: panel.shell.look.reduced_motion
         dark: panel.shell.dark
         onSelected: value => panel.applyColor(value)
     }
@@ -325,6 +326,39 @@ Rectangle {
                 }
                 RowLayout {
                     Layout.fillWidth: true
+                    KyoSwitch {
+                        text: qsTr("Horizontal gradient")
+                        checked: !!shell.look.horizontal_gradient
+                        dark: shell.dark
+                        reducedMotion: shell.look.reduced_motion
+                        Layout.fillWidth: true
+                        onToggled: panel.patch("horizontal_gradient", checked)
+                    }
+                    KyoAction {
+                        text: qsTr("Reverse colors")
+                        dark: shell.dark
+                        reducedMotion: shell.look.reduced_motion
+                        onClicked: panel.patch("colors", shell.look.colors.slice().reverse())
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    KyoAction {
+                        text: qsTr("Solid color")
+                        dark: shell.dark
+                        reducedMotion: shell.look.reduced_motion
+                        onClicked: panel.patch("colors", [shell.look.colors[0]])
+                    }
+                    KyoAction {
+                        text: qsTr("Add gradient stop")
+                        enabled: shell.look.colors.length < 3
+                        dark: shell.dark
+                        reducedMotion: shell.look.reduced_motion
+                        onClicked: panel.patch("colors", shell.look.colors.concat([shell.look.colors[shell.look.colors.length - 1]]))
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
                     Text {
                         textFormat: Text.PlainText
                         text: panel.tr("Tabs")
@@ -334,6 +368,7 @@ Rectangle {
                         Layout.fillWidth: true
                     }
                     KyoCombo {
+                        reducedMotion: shell.look.reduced_motion
                         dark: shell.dark
                         model: [panel.tr("Down the side"), panel.tr("Across the top")]
                         currentIndex: shell.browserState.preferences.tab_layout === "horizontal" ? 1 : 0
@@ -481,6 +516,7 @@ Rectangle {
                         Layout.fillWidth: true
                     }
                     KyoCombo {
+                        reducedMotion: shell.look.reduced_motion
                         dark: shell.dark
                         palette.text: shell.ink
                         palette.button: shell.dark ? "#363a3c" : "#f0f1ef"

@@ -250,3 +250,31 @@ It does not constitute evidence that the black-page or navigation flash issue
 is resolved: GPU/software, X11/Wayland, popup stacking, masks and split reparenting
 must be exercised in the final graphical build. The source geometry regression
 now checks the native-container attributes; it has not been executed.
+
+## Sidebar, command flow, panels and theme revision
+
+- Footer constrained to 30px; tab scroll area takes remaining height. Home now
+  navigates home instead of presenting a library action menu; browser actions
+  remain in the main menu and sidebar context menu, following Ardia's context
+  menu entry pattern rather than claiming both reference apps share one layout.
+- Removed per-row creation fade, which replayed whenever JS array models rebuilt.
+  Short button press, menu/combobox, settings-section and panel motion honors
+  reduced-motion settings. No page viewport geometry is animated.
+- Native panels use an independent popup with a composed chrome/page snapshot
+  background, avoiding black translucent windows without an X11 compositor.
+- Ctrl+T/New tab opens a focused command panel without allocating an empty tab.
+  Submission creates one page; Ctrl+L edits the current page. Both Enter paths
+  now respect this distinction. Snapshot cover bridges new-page first painting.
+- Native blocker settings expose built-in list toggles, updates, per-site switch,
+  resource count and bounded custom rules. Ladybird's Rust adblock engine remains
+  the engine: this is NOT integration of the uBlock Origin extension.
+- Removed settings footer Kyo label. Added solid/gradient stop controls, reverse
+  colors and horizontal/vertical gradient preference; fixed color picker motion
+  ownership and native popup placement. Full Arc/Ardia/Yab feature parity is not
+  established by these incremental theme controls.
+- Full Kyo builds and targeted Qt geometry/settings/traffic-light tests passed.
+  CPU/software Xvfb real-browser flows passed in output/kyo-theme-navigation-final:
+  typing immediately after Ctrl+L/Ctrl+T, same-window navigation and exactly one
+  additional tab on submission. Screenshots inspected for footer, settings and
+  command backgrounds. New-tab cover shows prior content while awaiting painting;
+  GPU/Wayland transition behavior and performance gains are not established.

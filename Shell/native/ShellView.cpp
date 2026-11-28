@@ -12,6 +12,8 @@
 #include <QMutex>
 #include <QMutexLocker>
 #include <QPainterPath>
+#include <QPainter>
+#include <QTimer>
 #include <QRegion>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -25,8 +27,9 @@
 // never fetches a site's icon URL or interprets an untrusted SVG on its own.
 class ShellIconProvider final : public QQuickImageProvider {
 public:
-    ShellIconProvider()
+    explicit ShellIconProvider(bool fullSize = false)
         : QQuickImageProvider(QQuickImageProvider::Image)
+        , m_fullSize(fullSize)
     {
     }
     bool update(qulonglong id, QImage const& image)
@@ -50,11 +53,12 @@ public:
         if (size)
             *size = image.size();
         if (!image.isNull() && requested.isValid())
-            return image.scaled(requested.boundedTo(QSize(128, 128)), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            return image.scaled(m_fullSize ? requested : requested.boundedTo(QSize(128, 128)), Qt::KeepAspectRatio, Qt::SmoothTransformation);
         return image;
     }
 
 private:
+    bool m_fullSize { false };
     QMutex m_mutex;
     QHash<qulonglong, QImage> m_images;
 };
@@ -74,6 +78,24 @@ ShellView::ShellView(QString const& binary, QString const& session, bool private
     , m_quick(new QQuickWidget(this))
 {
     loadResources();
+    m_backdropProvider = new ShellIconProvider(true);
+    m_quick->engine()->addImageProvider("panel-backdrop", m_backdropProvider);
+    connect(m_backend, &ShellBackend::panelBackdropRequested, this, [this] {
+        auto token = ++m_backdropToken;
+        m_backdropPending = true;
+        m_backdrop = m_quick->grabFramebuffer();
+        m_backdrop.setDevicePixelRatio(1);
+        if (m_backdrop.isNull()) {
+            m_backdrop = QImage(size(), QImage::Format_ARGB32_Premultiplied);
+            m_backdrop.fill(palette().color(QPalette::Window));
+        }
+        if (m_content && !m_content->isHidden()) {
+            emit nativeBackdropRequested(token);
+            QTimer::singleShot(250, this, [this, token] { completeBackdrop(token); });
+        } else {
+            completeBackdrop(token);
+        }
+    });
     m_icons = new ShellIconProvider;
     m_quick->engine()->addImageProvider("tab-icons", m_icons);
     if (!QStringLiteral(KYO_QT_SVG_PLUGIN_PATH).isEmpty())
@@ -134,6 +156,10 @@ ShellView::ShellView(QString const& binary, QString const& session, bool private
             m_content->setVisible(visible);
         if (visible)
             m_content->raise();
+        if (m_navigationCover && !m_navigationCover->isHidden()) {
+            m_navigationCover->setGeometry(m_content->geometry());
+            m_navigationCover->raise();
+        }
     });
 }
 void ShellView::applyViewportMask(QWidget* widget, int radius)
@@ -188,4 +214,52 @@ void ShellView::setTabIcon(qulonglong id, QIcon const& icon)
     auto image = icon.isNull() ? QImage() : icon.pixmap(32, 32).toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
     if (m_icons->update(id, image))
         m_backend->iconUpdated(id, !image.isNull());
+}
+
+void ShellView::composeBackdropPage(qulonglong token, QImage const& page, QRect const& geometry)
+{
+    if (token != m_backdropToken || !m_backdropPending || page.isNull())
+        return;
+    QPainter painter(&m_backdrop);
+    painter.scale(m_backdrop.width() / qMax(1.0, static_cast<double>(width())), m_backdrop.height() / qMax(1.0, static_cast<double>(height())));
+    painter.drawImage(geometry, page);
+}
+void ShellView::completeBackdrop(qulonglong token)
+{
+    if (token != m_backdropToken || !m_backdropPending)
+        return;
+    m_backdropPending = false;
+    m_backdropProvider->update(1, m_backdrop);
+    m_lastBackdrop = m_backdrop;
+    m_backdrop = {};
+    m_backend->panelBackdropCaptured();
+}
+
+void ShellView::coverNavigation(qulonglong id)
+{
+    if (!m_content || m_lastBackdrop.isNull())
+        return;
+    m_navigationId = id;
+    if (!m_navigationCover) {
+        m_navigationCover = new QLabel(this);
+        isolateNativeContent(m_navigationCover);
+        m_navigationCover->setScaledContents(true);
+    }
+    auto geometry = m_content->geometry();
+    double scaleX = static_cast<double>(m_lastBackdrop.width()) / qMax(1, width());
+    double scaleY = static_cast<double>(m_lastBackdrop.height()) / qMax(1, height());
+    QRect source(qRound(geometry.x() * scaleX), qRound(geometry.y() * scaleY), qRound(geometry.width() * scaleX), qRound(geometry.height() * scaleY));
+    m_navigationCover->setPixmap(QPixmap::fromImage(m_lastBackdrop.copy(source)));
+    m_navigationCover->setGeometry(geometry);
+    m_navigationCover->show();
+    m_navigationCover->raise();
+    QTimer::singleShot(10000, this, [this, id] { revealNavigation(id); });
+}
+void ShellView::revealNavigation(qulonglong id)
+{
+    if (id != m_navigationId || !m_navigationCover)
+        return;
+    m_navigationCover->hide();
+    m_navigationCover->clear();
+    m_navigationId = 0;
 }

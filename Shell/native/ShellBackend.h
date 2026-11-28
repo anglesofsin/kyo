@@ -10,6 +10,8 @@ class ShellBackend final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap state READ state NOTIFY stateChanged)
     Q_PROPERTY(QVariantList downloads READ downloads NOTIFY downloadsChanged)
+    Q_PROPERTY(bool panelBackdropReady READ panelBackdropReady NOTIFY panelBackdropChanged)
+    Q_PROPERTY(qulonglong panelBackdropVersion READ panelBackdropVersion NOTIFY panelBackdropChanged)
     Q_PROPERTY(QString powerStatus READ powerStatus NOTIFY powerStatusChanged)
     Q_PROPERTY(bool preview READ preview NOTIFY previewChanged)
     Q_PROPERTY(bool chromeMenusOpen READ chromeMenusOpen NOTIFY chromeMenusChanged)
@@ -29,6 +31,10 @@ class ShellBackend final : public QObject {
 public:
     explicit ShellBackend(QString binary, QString session, bool privateMode, QObject* parent = nullptr);
     ~ShellBackend() override;
+    bool panelBackdropReady() const { return m_panelBackdropReady; }
+    qulonglong panelBackdropVersion() const { return m_panelBackdropVersion; }
+    Q_INVOKABLE void requestPanelBackdrop() { m_panelBackdropReady = false; emit panelBackdropChanged(); emit panelBackdropRequested(); }
+    void panelBackdropCaptured() { ++m_panelBackdropVersion; m_panelBackdropReady = true; emit panelBackdropChanged(); }
     QString powerStatus() const { return m_powerStatus; }
     void setPowerStatus(QString const& value) { if (m_powerStatus != value) { m_powerStatus = value; emit powerStatusChanged(); } }
     bool preview() const { return m_preview; }
@@ -73,6 +79,8 @@ public:
     Q_INVOKABLE void resizeWindow(int edges) { emit resizeWindowRequested(edges); }
     void fail(QString const& message);
 signals:
+    void panelBackdropChanged();
+    void panelBackdropRequested();
     void powerStatusChanged();
     void previewChanged();
     void chromeMenusChanged();
@@ -113,6 +121,8 @@ private:
     bool m_nativeContent { false };
     bool m_canGoBack { false };
     bool m_canGoForward { false };
+    bool m_panelBackdropReady { false };
+    qulonglong m_panelBackdropVersion { 0 };
     QString m_powerStatus { "unknown" };
     QString m_sessionPath;
     bool m_preview { false };

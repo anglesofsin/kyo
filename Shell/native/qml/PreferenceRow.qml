@@ -26,6 +26,7 @@ RowLayout {
         wrapMode: Text.WordWrap
     }
     KyoCombo {
+        reducedMotion: shell.look.reduced_motion
         objectName: "preference-" + row.setting
         visible: row.choices.length > 0
         dark: shell.dark

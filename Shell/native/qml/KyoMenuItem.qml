@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 
 MenuItem {
     id: control
+    readonly property bool reducedMotion: ((backend.state.spaces || []).find(space => space.id === backend.state.active_space) || {look: {}}).look.reduced_motion === true
     property string keyHint: ""
     implicitWidth: 270
     implicitHeight: 28
@@ -14,6 +15,7 @@ MenuItem {
     background: Rectangle {
         radius: 5
         color: control.highlighted ? control.palette.highlight : "transparent"
+        Behavior on color { ColorAnimation { duration: control.reducedMotion ? 0 : 70 } }
     }
     contentItem: Text {
         textFormat: Text.PlainText

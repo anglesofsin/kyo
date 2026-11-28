@@ -8,6 +8,7 @@ ComboBox {
     focusPolicy: Qt.TabFocus
     hoverEnabled: true
     property bool dark: false
+    property bool reducedMotion: false
     implicitWidth: 154
     implicitHeight: 32
     leftPadding: 10
@@ -34,6 +35,7 @@ ComboBox {
     background: Rectangle {
         radius: 7
         color: control.down ? colors.pressed : control.hovered ? colors.hover : colors.surface
+        Behavior on color { ColorAnimation { duration: control.reducedMotion ? 0 : 90 } }
         border.width: 1
         border.color: control.visualFocus ? colors.focus : colors.border
     }
@@ -61,6 +63,8 @@ ComboBox {
     }
     popup: Popup {
         property bool trackedOpen: false
+        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: control.reducedMotion ? 0 : 90 } }
+        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: control.reducedMotion ? 0 : 60 } }
         onAboutToShow: {
             if (!trackedOpen) { trackedOpen = true; backend.trackChromeMenu(true); }
         }

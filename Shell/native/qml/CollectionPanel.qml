@@ -275,6 +275,8 @@ Rectangle {
             Layout.fillHeight: true
             clip: true
             reuseItems: true
+            add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: shell.look.reduced_motion ? 0 : 100 } }
+            remove: Transition { NumberAnimation { property: "opacity"; to: 0; duration: shell.look.reduced_motion ? 0 : 80 } }
             model: {
                 const query = String(filter.text).toLowerCase();
                 if (panel.kind === "history")
@@ -726,6 +728,7 @@ Rectangle {
                 wrapMode: Text.WordWrap
             }
             KyoCombo {
+                reducedMotion: shell.look.reduced_motion
                 id: historyRange
                 objectName: "historyRange"
                 dark: shell.dark

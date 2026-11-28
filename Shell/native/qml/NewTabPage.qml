@@ -95,6 +95,7 @@ Item {
                     color: shell.muted
                 }
                 KyoCombo {
+                    reducedMotion: shell.look.reduced_motion
                     dark: shell.dark
                     implicitHeight: 28
                     implicitWidth: 130

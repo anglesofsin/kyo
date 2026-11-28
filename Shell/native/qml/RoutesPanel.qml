@@ -38,6 +38,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         KyoCombo {
+            reducedMotion: shell.look.reduced_motion
             id: destination
             dark: panel.shell.dark
             Layout.fillWidth: true

@@ -9,6 +9,11 @@ Item {
     property bool floating: false
     readonly property bool toolbarInSidebar: floating || shell.look.toolbar_in_sidebar
     readonly property bool hasPins: shell.visibleTabs.some(tab => tab.pinned)
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.RightButton
+        onClicked: shell.openBrowserMenu()
+    }
     Component {
         id: newTabAction
         NewTabAction { shell: sidebar.shell }
@@ -233,6 +238,9 @@ Item {
             sourceComponent: newTabAction
         }
         ScrollView {
+            id: tabScroller
+            Layout.minimumHeight: 0
+            Layout.preferredHeight: 0
             Layout.fillWidth: true
             Layout.topMargin: !sidebar.toolbarInSidebar && !sidebar.hasPins ? 1 : 0
             Layout.fillHeight: true
@@ -389,19 +397,20 @@ Item {
             objectName: "sidebarFooter"
             Layout.fillWidth: true
             Layout.preferredHeight: 30
+            Layout.minimumHeight: 30
+            Layout.maximumHeight: 30
+            Layout.fillHeight: false
             spacing: 4
             KyoButton {
                 objectName: "sidebarHomeButton"
                 symbol: "home"
-                text: qsTr("Home and browser library")
+                text: qsTr("Home")
                 hintEnabled: false
                 dark: shell.dark
                 reducedMotion: shell.look.reduced_motion
                 size: 28
-                onClicked: homeMenu.popup()
-                onPressAndHold: homeMenu.popup()
-                Keys.onMenuPressed: homeMenu.popup()
-                TapHandler { acceptedButtons: Qt.RightButton; onTapped: homeMenu.popup() }
+                onClicked: shell.send({type: "new_tab"})
+                Keys.onMenuPressed: shell.openBrowserMenu()
             }
             Item {
                 Layout.fillWidth: true
@@ -475,19 +484,6 @@ Item {
                 onClicked: shell.askName("space")
             }
         }
-    }
-    KyoMenu {
-        id: homeMenu
-        dark: shell.dark
-        reducedMotion: shell.look.reduced_motion
-        KyoMenuItem { text: qsTr("Home"); onTriggered: shell.send({type: "new_tab"}) }
-        KyoMenuSeparator {}
-        KyoMenuItem { text: qsTr("Downloads"); onTriggered: shell.nativeAction("downloads") }
-        KyoMenuItem { text: qsTr("History"); onTriggered: shell.nativeAction("history") }
-        KyoMenuItem { text: qsTr("Bookmarks"); onTriggered: shell.nativeAction("bookmarks") }
-        KyoMenuSeparator {}
-        KyoMenuItem { text: qsTr("Settings and appearance…"); onTriggered: shell.panel = "appearance" }
-        KyoMenuItem { text: qsTr("Browser menu…"); onTriggered: shell.openBrowserMenu() }
     }
     KyoMenu {
         reducedMotion: shell.look.reduced_motion
