@@ -20,6 +20,12 @@ if [[ -z ${LADYBIRD_SYSTEM_FFMPEG_LIBAVCODEC:-} && -r "$kyo_shell_dir/../Build/r
         export LADYBIRD_SYSTEM_FFMPEG_LIBAVCODEC="$kyo_system_ffmpeg"
     fi
 fi
+# Nix-wrapped docks export their own Qt/QML plugins to child applications.
+# Mixing those with Kyo's linked Qt can abort before a window is created.
+# Qt's compiled-in paths resolve the matching build dependencies.
+if [[ -d /nix/store ]]; then
+    unset QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH QML_IMPORT_PATH QML2_IMPORT_PATH
+fi
 # Qt chrome uses OpenGL independently of Ladybird's Vulkan page painter.
 # OpenGL chrome is supported; software remains an explicit recovery option.
 if [[ ${KYO_UI_GPU:-1} != 1 || ${KYO_SAFE_RENDERING:-0} == 1 ]]; then
