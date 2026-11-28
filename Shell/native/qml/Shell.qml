@@ -135,6 +135,7 @@ Item {
     property string panel: ""
     property string settingsCategory: "appearance"
     signal settingsCategoryRequested(string category)
+    signal settingsNavigationRequested(bool forward)
     function openSettingsCategory(category) {
         settingsCategory = category;
         panel = "appearance";
@@ -142,6 +143,8 @@ Item {
     }
     readonly property bool commandAtField: panel === "command" && !!browserState.preferences && browserState.preferences.command_bar_placement === "field"
     property string commandText: ""
+    property bool commandPaletteMode: false
+    signal commandRefocusRequested(string text)
     property string namePurpose: ""
     property var nameTarget: 0
     property string nameInitial: ""
@@ -195,15 +198,28 @@ Item {
     }
     property bool commandCreatesTab: false
     function openCommand() {
+        const reuse = panel === "command";
+        commandPaletteMode = false;
         commandCreatesTab = false;
         commandText = newTab ? "" : activeUrl;
-        panel = "command";
+        if (reuse) commandRefocusRequested(commandText);
+        else panel = "command";
+    }
+    function openCommandPalette() {
+        const reuse = panel === "command";
+        commandPaletteMode = true;
+        commandCreatesTab = false;
+        commandText = "";
+        if (reuse) commandRefocusRequested(commandText);
+        else panel = "command";
     }
     function openNewTabCommand() {
+        const reuse = panel === "command";
+        commandPaletteMode = false;
         commandCreatesTab = true;
         commandText = "";
-        panel = "command";
-        backend.command({type: "query", text: ""});
+        if (reuse) commandRefocusRequested(commandText);
+        else panel = "command";
     }
     function askName(purpose, target = 0, initial = "") {
         namePurpose = purpose;
@@ -869,10 +885,10 @@ Item {
             // A closing/destroyed popup must not dismiss a newly opened panel.
             onClosed: if (panelOverlayLoader.item === chromePanel) appShell.panel = ""
             onOpened: {
-                chromePanel.contentItem.forceActiveFocus(Qt.ShortcutFocusReason);
                 panelFade.restart();
                 panelMove.restart();
                 if (panelLoader.item && typeof panelLoader.item.focusInput === "function") panelLoader.item.focusInput();
+                else chromePanel.contentItem.forceActiveFocus(Qt.ShortcutFocusReason);
             }
             background: Item {}
             contentItem: Item {
@@ -935,9 +951,11 @@ Item {
             id: settingsView
             shell: appShell
             category: appShell.settingsCategory
+            onCategoryChanged: if (navigationReady) appShell.settingsCategory = category
             Connections {
                 target: appShell
                 function onSettingsCategoryRequested(category) { settingsView.category = category; }
+                function onSettingsNavigationRequested(forward) { settingsView.navigateHistory(forward); }
             }
         }
     }
@@ -1074,10 +1092,14 @@ Item {
         }
     }
     function activateShortcut(id) {
+        if ((id === "back" || id === "forward") && panel === "appearance") {
+            settingsNavigationRequested(id === "forward");
+            return;
+        }
         if (id === "tab_switcher_forward" || id === "tab_switcher_backward") appShell.openTabSwitcher(id === "tab_switcher_backward");
         else if (id === "next_tab" || id === "previous_tab" || (id.startsWith("tab_") && id.length === 5) || ["duplicate","pin","mute","close_others","close_right","unsplit"].includes(id)) appShell.send({type:"activate_shortcut",action:id});
         else if (id === "address") appShell.openCommand();
-        else if (id === "command") { appShell.commandText = ""; appShell.panel = "command"; }
+        else if (id === "command") appShell.openCommandPalette();
         else if (id === "settings") appShell.panel = "appearance";
         else if (id === "history" || id === "bookmarks") appShell.panel = id;
         else if (id === "close_tab") appShell.send({type:"request_close",id:browserState.active_tab});

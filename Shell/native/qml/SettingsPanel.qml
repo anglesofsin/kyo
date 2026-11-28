@@ -9,6 +9,21 @@ Rectangle {
     objectName: "settingsPanel"
     required property var shell
     property string category: "appearance"
+    property var visits: []
+    property int visitIndex: -1
+    property bool restoringVisit: false
+    property bool navigationReady: false
+    readonly property bool canGoBack: visitIndex > 0
+    readonly property bool canGoForward: visitIndex >= 0 && visitIndex < visits.length - 1
+    Component.onCompleted: { visits = [category]; visitIndex = 0; navigationReady = true; }
+    function navigateHistory(forward) {
+        const next = visitIndex + (forward ? 1 : -1);
+        if (next < 0 || next >= visits.length) return;
+        restoringVisit = true;
+        visitIndex = next;
+        category = visits[next];
+        restoringVisit = false;
+    }
     property var scrollPositions: ({})
     property string previousCategory: "appearance"
     property var paneScroll: null
@@ -27,9 +42,13 @@ Rectangle {
     function tr(en, pt) { return portuguese ? (pt || SettingsLocale.text(en,"pt-BR")) : en; }
     // Preserve callers using the original category names; internal IDs stay locale-independent.
     onCategoryChanged: {
-        rememberAndRestoreScroll();
         const aliases = {"Appearance":"appearance", "Tabs & spaces":"tabs", "Privacy":"privacy", "Shortcuts":"shortcuts", "About Kyo":"about", "Search":"search"};
-        if (aliases[category]) category = aliases[category];
+        if (aliases[category]) { category = aliases[category]; return; }
+        rememberAndRestoreScroll();
+        if (navigationReady && !restoringVisit && visits[visitIndex] !== category) {
+            visits = visits.slice(0, visitIndex + 1).concat([category]);
+            visitIndex = visits.length - 1;
+        }
     }
     readonly property var categories: backend.presentation.categories || []
     readonly property var categoryIds: categories.length ? categories.map(c => c.id) : ["appearance", "tabs", "shortcuts", "profiles", "search", "privacy", "passwords", "downloads", "navigation", "accessibility", "languages", "permissions", "about"]
@@ -86,15 +105,43 @@ Rectangle {
         ColumnLayout {
             width: categoryScroll.availableWidth
             spacing: 3
-            Text {
-                text: settings.tr("Settings", "Configurações")
-                color: shell.ink
-                font.family: kyoFontFamily
-                font.pixelSize: 17
-                font.weight: Font.DemiBold
+            RowLayout {
+                Layout.fillWidth: true
                 Layout.leftMargin: 9
                 Layout.topMargin: 12
                 Layout.bottomMargin: 18
+                spacing: 2
+                Text {
+                    text: settings.tr("Settings", "Configurações")
+                    color: shell.ink
+                    font.family: kyoFontFamily
+                    font.pixelSize: 17
+                    font.weight: Font.DemiBold
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                }
+                KyoButton {
+                    objectName: "settingsBack"
+                    visible: settings.sidebarWidth >= 180
+                    symbol: "‹"
+                    size: 24
+                    dark: shell.dark
+                    reducedMotion: shell.look.reduced_motion
+                    text: qsTr("Back in settings")
+                    enabled: settings.canGoBack
+                    onClicked: settings.navigateHistory(false)
+                }
+                KyoButton {
+                    objectName: "settingsForward"
+                    visible: settings.sidebarWidth >= 180
+                    symbol: "›"
+                    size: 24
+                    dark: shell.dark
+                    reducedMotion: shell.look.reduced_motion
+                    text: qsTr("Forward in settings")
+                    enabled: settings.canGoForward
+                    onClicked: settings.navigateHistory(true)
+                }
             }
             TextField {
                 id: categorySearch

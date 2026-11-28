@@ -48,6 +48,36 @@ Rectangle {
     property bool editingFolder: false
     property bool selecting: false
     property var selectedIds: []
+    property var pendingRemoval: []
+    function entryKey(entry) { return kind === "history" ? entry.url : entry.id; }
+    function selectAllShown() { selectedIds = (list.model || []).filter(entry => !entry.isFolder).map(entry => panel.entryKey(entry)); }
+    function selectionEntries() { return (list.model || []).filter(entry => !entry.isFolder && selectedIds.includes(entryKey(entry))); }
+    function showEntryMenu(entry) {
+        menuEntry = entry;
+        if (kind === "history" && selectedIds.length > 1 && selectedIds.includes(entry.url)) historySelectionMenu.popup();
+        else entryMenu.popup();
+    }
+    function requestRemoveSelected() {
+        if (kind !== "history" || !selectedIds.length) return;
+        pendingRemoval = selectedIds.slice();
+        if (pendingRemoval.length > 1) historyRemoval.open();
+        else confirmHistoryRemoval();
+    }
+    function confirmHistoryRemoval() {
+        if (!pendingRemoval.length) return;
+        shell.send({type: "remove_history_many", urls: pendingRemoval});
+        selectedIds = [];
+        pendingRemoval = [];
+    }
+    function copySelectedLinks() { shell.send({type: "copy_links", urls: selectionEntries().map(entry => entry.url)}); }
+    function openSelectedNow() {
+        shell.send({type: "open_history_many", urls: selectionEntries().map(entry => entry.url)});
+    }
+    function requestOpenSelected() {
+        if (!selectedIds.length || selectedIds.length > 100) return;
+        if (selectedIds.length > 10) openSelection.open();
+        else openSelectedNow();
+    }
     onCurrentFolderChanged: selectedIds = []
     function toggleSelection(id) {
         selectedIds = selectedIds.includes(id) ? selectedIds.filter(value => value !== id) : selectedIds.concat([id]);
@@ -75,7 +105,7 @@ Rectangle {
     Connections {
         target: backend
         function onStateChanged() {
-            const existing = (backend.state.bookmarks || []).map(b => b.id);
+            const existing = panel.kind === "history" ? (backend.state.history || []).map(entry => entry.url) : (backend.state.bookmarks || []).map(entry => entry.id);
             panel.selectedIds = panel.selectedIds.filter(id => existing.includes(id));
             if (panel.currentFolder !== null && !(backend.state.bookmark_folders || []).some(f => f.id === panel.currentFolder))
                 panel.currentFolder = null;
@@ -253,8 +283,9 @@ Rectangle {
             selectByMouse: true
         }
         RowLayout {
-            visible: panel.kind === "bookmarks"
+            Layout.fillWidth: true
             KyoAction {
+                objectName: "collectionSelect-" + panel.kind
                 text: panel.selecting ? qsTr("Done") : qsTr("Select")
                 dark: shell.dark
                 reducedMotion: shell.look.reduced_motion
@@ -265,7 +296,7 @@ Rectangle {
                 text: qsTr("Select all")
                 dark: shell.dark
                 reducedMotion: shell.look.reduced_motion
-                onClicked: panel.selectedIds = list.model.filter(b => !b.isFolder).map(b => b.id)
+                onClicked: panel.selectAllShown()
             }
             Text {
                 visible: panel.selecting
@@ -276,7 +307,7 @@ Rectangle {
                 Layout.fillWidth: true
             }
             KyoAction {
-                visible: panel.selecting
+                visible: panel.selecting && panel.kind === "bookmarks"
                 enabled: panel.selectedIds.length > 0
                 text: qsTr("Move…")
                 dark: shell.dark
@@ -284,13 +315,41 @@ Rectangle {
                 onClicked: batchMoveMenu.popup()
             }
             KyoAction {
-                visible: panel.selecting
+                visible: panel.selecting && panel.kind === "bookmarks"
                 enabled: panel.selectedIds.length > 0
                 text: qsTr("Remove")
                 destructive: true
                 dark: shell.dark
                 reducedMotion: shell.look.reduced_motion
                 onClicked: { shell.send({type: "remove_bookmarks", ids: panel.selectedIds}); panel.selectedIds = []; }
+            }
+        }
+        RowLayout {
+            visible: panel.kind === "history" && panel.selecting
+            Layout.fillWidth: true
+            KyoAction {
+                text: panel.selectedIds.length > 100 ? qsTr("Open up to 100 at a time") : qsTr("Open in New Tabs")
+                enabled: panel.selectedIds.length > 0 && panel.selectedIds.length <= 100
+                dark: shell.dark
+                reducedMotion: shell.look.reduced_motion
+                onClicked: panel.requestOpenSelected()
+            }
+            KyoAction {
+                text: qsTr("Copy Links")
+                enabled: panel.selectedIds.length > 0
+                dark: shell.dark
+                reducedMotion: shell.look.reduced_motion
+                onClicked: panel.copySelectedLinks()
+            }
+            Item { Layout.fillWidth: true }
+            KyoAction {
+                objectName: "removeHistorySelection"
+                text: qsTr("Remove…")
+                enabled: panel.selectedIds.length > 0
+                destructive: true
+                dark: shell.dark
+                reducedMotion: shell.look.reduced_motion
+                onClicked: panel.requestRemoveSelected()
             }
         }
         ListView {
@@ -338,20 +397,19 @@ Rectangle {
                 hoverEnabled: true
                 focusPolicy: Qt.TabFocus
                 Accessible.name: modelData.title || modelData.url
-                Accessible.selected: panel.selectedIds.includes(modelData.id)
+                Accessible.selected: panel.selectedIds.includes(panel.entryKey(modelData))
                 background: Rectangle {
                     radius: 7
-                    color: panel.selectedIds.includes(entryRow.modelData.id) ? (shell.dark ? "#304d7195" : "#204d7195") : entryRow.hovered || entryRow.visualFocus ? (shell.dark ? "#18ffffff" : "#0d000000") : "transparent"
+                    color: panel.selectedIds.includes(panel.entryKey(entryRow.modelData)) ? (shell.dark ? "#304d7195" : "#204d7195") : entryRow.hovered || entryRow.visualFocus ? (shell.dark ? "#18ffffff" : "#0d000000") : "transparent"
                     Behavior on color { ColorAnimation { duration: shell.look.reduced_motion ? 0 : 100 } }
                 }
                 MouseArea {
                     id: bookmarkPointer
                     anchors.fill: parent
-                    enabled: panel.kind === "bookmarks"
                     acceptedButtons: Qt.LeftButton
                     property bool didDrag: false
                     property point pressedAt: Qt.point(0, 0)
-                    drag.target: bookmarkDragHandle
+                    drag.target: panel.kind === "bookmarks" ? bookmarkDragHandle : null
                     preventStealing: drag.active
                     onPressed: mouse => {
                         didDrag = false;
@@ -359,7 +417,7 @@ Rectangle {
                         entryRow.forceActiveFocus(Qt.MouseFocusReason);
                     }
                     onPositionChanged: mouse => {
-                        if (pressed && Math.abs(mouse.x - pressedAt.x) + Math.abs(mouse.y - pressedAt.y) >= 12 && !panel.selecting) {
+                        if (panel.kind === "bookmarks" && pressed && Math.abs(mouse.x - pressedAt.x) + Math.abs(mouse.y - pressedAt.y) >= 12 && !panel.selecting) {
                             didDrag = true;
                             panel.bookmarkDragging = true;
                             const point = mapToItem(list, mouse.x, mouse.y);
@@ -375,9 +433,14 @@ Rectangle {
                         bookmarkDragHandle.y = 0;
                     }
                     onCanceled: { panel.bookmarkDragging = false; panel.dropIndex = -1; }
-                    onClicked: {
+                    onClicked: mouse => {
                         if (didDrag) return;
-                        if (panel.selecting && !entryRow.modelData.isFolder) panel.toggleSelection(entryRow.modelData.id);
+                        if (panel.kind === "history" && (mouse.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) {
+                            panel.selecting = true;
+                            panel.toggleSelection(panel.entryKey(entryRow.modelData));
+                            return;
+                        }
+                        if (panel.selecting && !entryRow.modelData.isFolder) panel.toggleSelection(panel.entryKey(entryRow.modelData));
                         else panel.openEntry(entryRow.modelData);
                     }
                 }
@@ -428,22 +491,20 @@ Rectangle {
                         opacity: entryRow.hovered || entryRow.visualFocus || activeFocus ? 1 : 0
                         text: qsTr("Page actions")
                         onClicked: {
-                            panel.menuEntry = entryRow.modelData;
-                            entryMenu.popup();
+                            panel.showEntryMenu(entryRow.modelData);
                         }
                     }
                 }
                 onClicked: {
                     if (panel.selecting && !modelData.isFolder)
-                        panel.toggleSelection(modelData.id);
+                        panel.toggleSelection(panel.entryKey(modelData));
                     else
                         panel.openEntry(modelData);
                 }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
                     onTapped: {
-                        panel.menuEntry = entryRow.modelData;
-                        entryMenu.popup();
+                        panel.showEntryMenu(entryRow.modelData);
                     }
                 }
                 TapHandler {
@@ -452,20 +513,19 @@ Rectangle {
                 }
                 Keys.onDeletePressed: {
                     if (panel.selectedIds.length > 0) {
-                        shell.send({type: "remove_bookmarks", ids: panel.selectedIds});
-                        panel.selectedIds = [];
+                        if (panel.kind === "history") panel.requestRemoveSelected();
+                        else { shell.send({type: "remove_bookmarks", ids: panel.selectedIds}); panel.selectedIds = []; }
                     } else panel.removeEntry(modelData);
                 }
                 Keys.onPressed: event => {
-                    if (panel.kind === "bookmarks" && event.key === Qt.Key_A && (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) {
+                    if (event.key === Qt.Key_A && (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) {
                         panel.selecting = true;
-                        panel.selectedIds = list.model.filter(item => !item.isFolder).map(item => item.id);
+                        panel.selectAllShown();
                         event.accepted = true;
                     }
                 }
                 Keys.onMenuPressed: {
-                    panel.menuEntry = modelData;
-                    entryMenu.popup();
+                    panel.showEntryMenu(modelData);
                 }
             }
             Text {
@@ -513,6 +573,46 @@ Rectangle {
             visible: panel.kind === "history"
             text: qsTr("Clear browsing history…")
             onClicked: confirm.open()
+        }
+    }
+    KyoConfirmDialog {
+        id: historyRemoval
+        objectName: "historySelectionConfirmation"
+        title: qsTr("Remove selected items?")
+        message: qsTr("Remove %1 pages from your history? Your tabs and bookmarks will be kept.").arg(panel.pendingRemoval.length)
+        acceptText: qsTr("Remove")
+        destructive: true
+        dark: shell.dark
+        reducedMotion: shell.look.reduced_motion
+        onConfirmed: panel.confirmHistoryRemoval()
+    }
+    KyoConfirmDialog {
+        id: openSelection
+        title: qsTr("Open %1 tabs?").arg(panel.selectedIds.length)
+        message: qsTr("Each selected page will open in a background tab.")
+        acceptText: qsTr("Open Tabs")
+        dark: shell.dark
+        reducedMotion: shell.look.reduced_motion
+        onConfirmed: panel.openSelectedNow()
+    }
+    KyoMenu {
+        id: historySelectionMenu
+        objectName: "historyBatchMenu"
+        dark: shell.dark
+        reducedMotion: shell.look.reduced_motion
+        KyoMenuItem {
+            text: qsTr("Open %1 Tabs").arg(panel.selectedIds.length)
+            enabled: panel.selectedIds.length <= 100
+            onTriggered: panel.requestOpenSelected()
+        }
+        KyoMenuItem {
+            text: qsTr("Copy %1 Links").arg(panel.selectedIds.length)
+            onTriggered: panel.copySelectedLinks()
+        }
+        KyoMenuSeparator {}
+        KyoMenuItem {
+            text: qsTr("Remove %1 Pages from History…").arg(panel.selectedIds.length)
+            onTriggered: panel.requestRemoveSelected()
         }
     }
     KyoMenu {
@@ -569,11 +669,7 @@ Rectangle {
             text: qsTr("Copy Link as Markdown")
             visible: !panel.menuEntry.isFolder
             height: visible ? implicitHeight : 0
-            onTriggered: {
-                const title = String(panel.menuEntry.title || panel.menuEntry.url).replace(/[\[\]\\]/g, "\\$&").replace(/[\r\n]+/g, " ");
-                const url = String(panel.menuEntry.url).replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29");
-                shell.send({type: "copy_value", text: "[" + title + "](" + url + ")"});
-            }
+            onTriggered: shell.send({type: "copy_links", urls: [panel.menuEntry.url], markdown: true})
         }
         KyoMenuItem {
             objectName: "historyMoreFromSite"

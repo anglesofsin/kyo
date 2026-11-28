@@ -65,7 +65,8 @@ ShellBackend::ShellBackend(QString binary, QString session, bool privateMode, QO
                 stateDirty = false;
             }
             // Page metadata updates must not erase a query while the user types.
-            if (response.value("query").toBool()) {
+            if (response.value("query").toBool() && (!response.contains("query_text") || response.value("query_text").toString() == m_latestQuery)) {
+                m_suggestionsQuery = response.value("query_text", m_latestQuery).toString();
                 m_suggestions = response.value("suggestions").toList();
                 emit suggestionsChanged();
             }
@@ -124,6 +125,7 @@ void ShellBackend::command(QVariantMap const& command)
         fail(tr("The browser is still starting."));
         return;
     }
+    if (command.value("type").toString() == "query") m_latestQuery = command.value("text").toString();
     auto bytes = QJsonDocument(QJsonObject::fromVariantMap(command)).toJson(QJsonDocument::Compact);
     if (bytes.size() > 1024 * 1024) {
         fail(tr("This command is too large."));

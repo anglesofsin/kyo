@@ -128,7 +128,7 @@ KyoMenu {
     KyoMenuItem {
         text: qsTr("Settings…")
         keyHint: Qt.platform.os === "osx" ? "⌘," : "Ctrl+,"
-        onTriggered: menu.shell.openSettingsCategory("appearance")
+        onTriggered: menu.shell.panel = "appearance"
     }
     KyoMenu {
         title: qsTr("Help")

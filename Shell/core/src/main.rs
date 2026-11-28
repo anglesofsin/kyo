@@ -233,6 +233,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     &serde_json::json!({
                         "query": true,
                         "suggestions": state.query(&text),
+                        "query_text": text,
                         "effects": [],
                         "error": null,
                     }),
@@ -253,7 +254,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     | Command::RequestSleep { .. }
                     | Command::Native { .. }
                     | Command::CopyValue { .. }
-                    | Command::CopyLink { .. } => false,
+                    | Command::CopyLink { .. }
+                    | Command::CopyLinks { .. } => false,
                     Command::EngineSession { id, history } => state
                         .tabs
                         .iter()

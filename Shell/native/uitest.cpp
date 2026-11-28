@@ -991,6 +991,124 @@ private slots:
         QVERIFY(shell.backend().error().isEmpty());
         QVERIFY(changes.count() > 0);
     }
+    void commandPaletteExecutesLocallyAndUnknownCommandsDoNotNavigate()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        shell.activateWindow();
+        shell.quick().setFocus();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        auto* root = shell.quick().rootObject();
+        auto initialTabs = shell.backend().state().value("tabs").toList().size();
+        auto initialUrl = root->property("activeUrl").toString();
+        QVERIFY(QMetaObject::invokeMethod(root, "openCommandPalette"));
+        QQuickItem* input = nullptr;
+        QTRY_VERIFY((input = shell.quick().quickWindow()->activeFocusItem()) && input->objectName() == "commandInput");
+        QTest::keyClicks(&shell.quick(), "> settings");
+        QTest::keyClick(&shell.quick(), Qt::Key_Return);
+        QTRY_COMPARE(root->property("panel").toString(), QString("appearance"));
+        QCOMPARE(shell.backend().state().value("tabs").toList().size(), initialTabs);
+        QCOMPARE(root->property("activeUrl").toString(), initialUrl);
+        root->setProperty("panel", "");
+        QVERIFY(QMetaObject::invokeMethod(root, "openCommandPalette"));
+        QTRY_VERIFY((input = shell.quick().quickWindow()->activeFocusItem()) && input->objectName() == "commandInput");
+        QTest::keyClicks(&shell.quick(), "> non-existing-command");
+        QTest::keyClick(&shell.quick(), Qt::Key_Return);
+        QTRY_COMPARE(shell.backend().suggestionsQuery(), QString("> non-existing-command"));
+        QVERIFY(shell.backend().suggestions().isEmpty());
+        QCOMPARE(root->property("panel").toString(), QString("command"));
+        QCOMPARE(shell.backend().state().value("tabs").toList().size(), initialTabs);
+        QDir().mkpath("output/kyo-command-history-flow");
+        QVERIFY(shell.quick().grab().save("output/kyo-command-history-flow/unknown-command.png"));
+    }
+    void bulkHistoryConfirmationAndBackgroundOpening()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        shell.activateWindow();
+        shell.quick().setFocus();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        auto id = shell.backend().state().value("active_tab").toULongLong();
+        for (auto const& url : {"https://one.example/", "https://two.example/", "https://three.example/"})
+            shell.backend().command({{"type", "engine_update"}, {"id", QVariant::fromValue(id)}, {"url", url}, {"title", url}, {"loading", false}});
+        QTRY_COMPARE(shell.backend().state().value("history").toList().size(), 3);
+        shell.backend().command({{"type", "bookmark"}});
+        QTRY_COMPARE(shell.backend().state().value("bookmarks").toList().size(), 1);
+        auto* root = shell.quick().rootObject();
+        root->setProperty("panel", "history");
+        QQuickItem* panel = nullptr;
+        QTRY_VERIFY((panel = findVisualItem(root, "collectionPanel-history")));
+        panel->setProperty("selecting", true);
+        QVERIFY(QMetaObject::invokeMethod(panel, "selectAllShown"));
+        QTRY_COMPARE(panel->property("selectedIds").toList().size(), 3);
+        QSignalSpy copyEffects(&shell.backend(), &ShellBackend::effect);
+        QVERIFY(QMetaObject::invokeMethod(panel, "copySelectedLinks"));
+        QTRY_VERIFY(!copyEffects.isEmpty());
+        QCOMPARE(copyEffects.last().first().toMap().value("type").toString(), QString("copy_text"));
+        QCOMPARE(copyEffects.last().first().toMap().value("value").toString().split('\n').size(), 3);
+        QVERIFY(QMetaObject::invokeMethod(panel, "openSelectedNow"));
+        QTRY_COMPARE(shell.backend().state().value("tabs").toList().size(), 4);
+        QCOMPARE(shell.backend().state().value("active_tab").toULongLong(), id);
+        QCOMPARE(root->property("panel").toString(), QString("history"));
+        QVERIFY(QMetaObject::invokeMethod(panel, "requestRemoveSelected"));
+        auto* confirmation = panel->findChild<QObject*>("historySelectionConfirmation");
+        QVERIFY(confirmation);
+        QTRY_VERIFY(confirmation->property("visible").toBool());
+        QTest::qWait(150);
+        QDir().mkpath("output/kyo-command-history-flow");
+        QVERIFY(shell.quick().grab().save("output/kyo-command-history-flow/history-confirmation.png"));
+        QTest::keyClick(&shell.quick(), Qt::Key_Escape);
+        QTRY_VERIFY(!confirmation->property("visible").toBool());
+        QCOMPARE(root->property("panel").toString(), QString("history"));
+        QCOMPARE(shell.backend().state().value("history").toList().size(), 3);
+        QVERIFY(QMetaObject::invokeMethod(panel, "requestRemoveSelected"));
+        QTRY_VERIFY(confirmation->property("visible").toBool());
+        QTest::qWait(100);
+        auto* accept = findVisualItem(root, "confirmationAccept");
+        QVERIFY(accept);
+        QTest::mouseClick(&shell.quick(), Qt::LeftButton, Qt::NoModifier, accept->mapToScene(QPointF(accept->width()/2, accept->height()/2)).toPoint());
+        QTRY_VERIFY(shell.backend().state().value("history").toList().isEmpty());
+        QCOMPARE(shell.backend().state().value("tabs").toList().size(), 4);
+        QCOMPARE(shell.backend().state().value("bookmarks").toList().size(), 1);
+        QVERIFY(shell.backend().error().isEmpty());
+    }
+    void staleQueriesCannotReplaceCurrentResults()
+    {
+        ShellBackend backend(KYO_CORE_BINARY, {}, false);
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 10000);
+        for (int i = 0; i < 30; ++i) backend.command({{"type", "query"}, {"text", QString("> no-match-%1").arg(i)}});
+        backend.command({{"type", "query"}, {"text", "> history"}});
+        QTRY_COMPARE(backend.suggestionsQuery(), QString("> history"));
+        QVERIFY(!backend.suggestions().isEmpty());
+        QCOMPARE(backend.suggestions().first().toMap().value("action").toString(), QString("history"));
+    }
+    void settingsNavigationTruncatesForwardBranch()
+    {
+        ShellView shell(KYO_CORE_BINARY, {}, false);
+        shell.resize(1200, 800);
+        shell.show();
+        shell.activateWindow();
+        shell.quick().setFocus();
+        QTRY_VERIFY_WITH_TIMEOUT(shell.backend().ready(), 10000);
+        auto* root = shell.quick().rootObject();
+        root->setProperty("panel", "appearance");
+        QQuickItem* settings = nullptr;
+        QTRY_VERIFY((settings = findVisualItem(root, "settingsPanel")));
+        settings->setProperty("category", "privacy");
+        settings->setProperty("category", "tabs");
+        QVERIFY(settings->property("canGoBack").toBool());
+        QTest::keyClick(&shell.quick(), Qt::Key_Left, Qt::AltModifier);
+        QTRY_COMPARE(settings->property("category").toString(), QString("privacy"));
+        QVERIFY(settings->property("canGoForward").toBool());
+        QTest::keyClick(&shell.quick(), Qt::Key_Right, Qt::AltModifier);
+        QTRY_COMPARE(settings->property("category").toString(), QString("tabs"));
+        QVERIFY(QMetaObject::invokeMethod(settings, "navigateHistory", Q_ARG(QVariant, QVariant(false))));
+        settings->setProperty("category", "search");
+        QVERIFY(!settings->property("canGoForward").toBool());
+        QCOMPARE(settings->property("visits").toList(), QVariantList({"appearance", "privacy", "search"}));
+    }
     void controlsAndKeyboard()
     {
         ShellView shell(KYO_CORE_BINARY, {}, false);

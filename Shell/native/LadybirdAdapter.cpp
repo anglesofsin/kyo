@@ -322,6 +322,11 @@ bool KyoAdapter::eventFilter(QObject* object, QEvent* event)
         event->accept();
         return true;
     }
+    if (auto* root = m_shell->quick().rootObject(); root && root->property("panel").toString() == "appearance" && (action == "back" || action == "forward")) {
+        if (event->type() == QEvent::KeyPress) QMetaObject::invokeMethod(root, "activateShortcut", Q_ARG(QVariant, QVariant(action)));
+        event->accept();
+        return true;
+    }
     auto priority = m_shell->backend().state().value("preferences").toMap().value("shortcut_priority").toMap().value(action, "browser").toString();
     auto* currentPage = tab(m_shell->backend().state().value("active_tab").toULongLong());
     auto* focus = QApplication::focusWidget();
@@ -394,12 +399,9 @@ bool KyoAdapter::eventFilter(QObject* object, QEvent* event)
     auto& core = m_shell->backend();
     auto id = core.state().value("active_tab");
     if (control && (code == Qt::Key_L || code == Qt::Key_K)) {
-        showCommandBar();
         if (code == Qt::Key_K) {
-            if (auto* root = m_shell->quick().rootObject())
-                root->setProperty("commandText", "");
-            core.command({ { "type", "query" }, { "text", "" } });
-        }
+            if (auto* root = m_shell->quick().rootObject()) QMetaObject::invokeMethod(root, "openCommandPalette");
+        } else showCommandBar();
     } else if (control && code == Qt::Key_T) {
         if (auto* root = m_shell->quick().rootObject())
             QMetaObject::invokeMethod(root, "openNewTabCommand");
@@ -1001,6 +1003,19 @@ void KyoAdapter::execute(QVariantMap const& effect)
     } else if (type == "clear_history_since") {
         if (m_window.is_private() == WebView::IsPrivate::No)
             Application::history_store().remove_entries_accessed_since(UnixDateTime::from_seconds_since_epoch(effect.value("since").toLongLong()));
+    } else if (type == "remove_history_many") {
+        if (m_window.is_private() == WebView::IsPrivate::No) {
+            auto pending = std::make_shared<QVariantList>(effect.value("urls").toList());
+            auto position = std::make_shared<qsizetype>(0);
+            auto* timer = new QTimer(this);
+            connect(timer, &QTimer::timeout, this, [timer, pending, position] {
+                auto end = qMin(*position + 32, pending->size());
+                while (*position < end)
+                    Application::history_store().remove_entry_for_url(parsedURL(pending->at((*position)++).toString()));
+                if (*position == pending->size()) { timer->stop(); timer->deleteLater(); }
+            });
+            timer->start(0);
+        }
     } else if (type == "remove_history") {
         if (m_window.is_private() == WebView::IsPrivate::No)
             Application::history_store().remove_entry_for_url(parsedURL(effect.value("url").toString()));

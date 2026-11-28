@@ -19,11 +19,11 @@ are checked. This inventory is not a claim that these features exist in Kyo.
 | Sidebar and tabs | Preserve current identity; close-slot width no longer changes on hover; footer buttons survive title updates | Drag preview polish, pin variants, rename/icon flows, all ordering and multi-selection cases |
 | Application menu | New-window entry, compact grouping, Page/Library tools, Browser Layout, Settings and Help destinations | Ardia native platform rendering; Kyo keeps Page/Library submenus to retain existing tools |
 | Browser Layout | Left/right/top tabs, address toolbar/sidebar, auto-hide, bookmarks bar | Distinct minimalism/compact-toolbar variants, fullscreen frame details |
-| Settings navigation | Vertical label centering, measured 11px category glyphs; direct Shortcuts/About destinations | Exact eight-pane organization, section layouts, settings search/reveal/back-forward |
-| History | Exact-host filter via More from This Site, clear-filter control, Markdown copy | Bulk-selection confirmation and complete Ardia page layout |
+| Settings navigation | Vertical label centering, measured 11px category glyphs; direct Shortcuts/About destinations; back/forward with branch truncation, keyboard navigation and remembered category | Exact eight-pane organization, section layouts, settings search/reveal |
+| History | Exact-host filter; bulk selection, background opening, multiline link copy and confirmed removal; cancel preserves records | Complete Ardia page layout and real-engine bulk-removal validation |
 | Bookmarks | Markdown copy; existing folders, editor, reordering, batch actions retained | Ardia page/header/dialog parity, native opening variants |
 | Downloads | Existing native bridge; per-item context menu for open/reveal/pause/resume/cancel by status | Source-link copy, per-item removal, full Ardia row layout |
-| Command bar | Immediate focus, safe rapid reopening and direct URL submission retained | Command actions, complete sections, matched transitions and placement variants |
+| Command bar | Immediate focus and direct URL submission; local command actions, shortcut hints, stale-query rejection and queued keyboard selection | Complete sections, matched transitions and placement variants |
 | Themes | Existing color/material controls retained | Circular multi-stop picker, OKLab color/brightness behavior, direction dial, per-look draft/commit |
 | Media | Existing real play/pause/track bridge retained | Artwork, scrubbing, expanded controls, session/source switching, dismissal |
 | Profiles | Existing local profile manager and spaces retained | Ardia creation/editor/icon-picker sheets and all privacy/isolation flows |
@@ -42,3 +42,29 @@ Regenerate the declaration index:
 ```sh
 python3 Shell/tools/inventory_ardia.py /path/to/ardia Shell/docs/ARDIA_DECLARATIONS.json
 ```
+
+## Command/history validation (2026-11-28)
+
+Reference flows examined directly: `state/omnibox/barActions.ts`, `runBar.ts`,
+`state/history/historyMenus.ts` and settings-window navigation in the local Ardia
+clone. Kyo implements these flows independently using its Rust state and QML UI.
+
+- Rust: 112 core tests and one persistence test passed.
+- Live QML: 41 Qt interaction checks passed, including immediate Enter, stale query
+  responses, highlighted-tab activation, multiline clipboard effects, bulk history
+  cancellation/removal and settings navigation branch truncation.
+- Disposable X-server interaction flows passed in light and dark themes. Captures
+  are in `output/kyo-command-history-verified-light` and
+  `output/kyo-command-history-verified-dark` (local, ignored artifacts).
+- Ladybird source merged through `06a293b6d9c`. This is source synchronization;
+  the installed full browser was not rebuilt in this batch. Live previews use the
+  newly built Rust core and lightweight Qt harness. Native history-store removal
+  and native shortcut dispatch still require the next full-browser build/test.
+  The adapter syntax check passed before that merge; repeating it afterward stops
+  at the new upstream-generated `LibHTTP/Cookie/CookieCodecs.h`, which the old
+  runtime build directory does not contain yet. No full-runtime build is claimed.
+
+Bulk commands validate their complete input before effects; background opening is
+bounded to 100 selected history URLs. Clipboard copy has a separate bounded URL
+command, preserving the calculator-only validation of `copy_value`. Normal address
+submission still navigates directly rather than treating unselected commands as URLs.

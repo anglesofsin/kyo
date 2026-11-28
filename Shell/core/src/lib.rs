@@ -11,6 +11,7 @@ pub mod backup;
 mod bookmark_import;
 mod calculator;
 mod collections;
+mod command_search;
 pub use collections::{BookmarkFolder, BookmarkRemoval};
 mod groups;
 mod splits;
@@ -670,6 +671,11 @@ pub enum Command {
         folders: Vec<BookmarkFolder>,
         entries: Vec<Bookmark>,
     },
+    CopyLinks {
+        urls: Vec<String>,
+        #[serde(default)]
+        markdown: bool,
+    },
     CopyLink {
         url: String,
     },
@@ -692,6 +698,12 @@ pub enum Command {
     },
     RemoveHistory {
         url: String,
+    },
+    RemoveHistoryMany {
+        urls: Vec<String>,
+    },
+    OpenHistoryMany {
+        urls: Vec<String>,
     },
     ClearHistory,
     Split {
@@ -1079,6 +1091,9 @@ impl State {
         if text.len() > 16384 {
             return suggestions;
         }
+        if let Some(commands) = command_search::query(text, &self.preferences.custom_bindings) {
+            return commands;
+        }
         if let Some(value) = calculator::calculate(text) {
             suggestions.push(
                 json!({"kind":"calculation", "title":format!("{text} = {value}"), "url":"Copy result", "value":value}),
@@ -1109,6 +1124,12 @@ impl State {
                 if visit.title.to_lowercase().contains(&query) || visit.url.to_lowercase().contains(&query) {
                     suggestions.push(json!({"kind":"history", "title":visit.title, "url":visit.url}));
                 }
+            }
+        }
+        if text.trim().chars().count() >= 2 && !text.contains(['.', '/', ':']) && suggestions.len() < 12 {
+            if let Some(commands) = command_search::query(&format!("> {text}"), &self.preferences.custom_bindings) {
+                let remaining = 12 - suggestions.len();
+                suggestions.extend(commands.into_iter().take(remaining));
             }
         }
         suggestions
@@ -1699,6 +1720,53 @@ impl State {
                     }
                 }
             }
+            Command::CopyLinks { urls, markdown } => {
+                if urls.len() > 10000 {
+                    return Err("Too many links to copy".into());
+                }
+                let mut pieces = Vec::with_capacity(urls.len());
+                let mut size = 0usize;
+                for original in urls {
+                    if original.len() > 16384 || original.chars().any(char::is_control) {
+                        return Err("Invalid link".into());
+                    }
+                    let parsed = Url::parse(&original).map_err(|_| "Choose complete web links")?;
+                    if !matches!(parsed.scheme(), "http" | "https") {
+                        return Err("Choose web links".into());
+                    }
+                    let url = if self.preferences.clean_copied_links {
+                        clean_link(parsed.as_str())
+                    } else {
+                        parsed.to_string()
+                    };
+                    let piece = if markdown {
+                        let title = self
+                            .bookmarks
+                            .iter()
+                            .map(|entry| (&entry.url, &entry.title))
+                            .chain(self.history.iter().map(|entry| (&entry.url, &entry.title)))
+                            .find(|(address, _)| **address == original || address.as_str() == parsed.as_str())
+                            .map(|(_, title)| title.as_str())
+                            .unwrap_or(&original);
+                        let title: String = title.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+                        let title = title.replace('\\', "\\\\").replace('[', "\\[").replace(']', "\\]");
+                        format!(
+                            "[{title}]({})",
+                            url.replace('(', "%28").replace(')', "%29").replace(' ', "%20")
+                        )
+                    } else {
+                        url
+                    };
+                    size += piece.len() + 1;
+                    if size > 512 * 1024 {
+                        return Err("Copy fewer links at a time".into());
+                    }
+                    pieces.push(piece);
+                }
+                if !pieces.is_empty() {
+                    effects.push(json!({"type":"copy_text", "value":pieces.join("\n")}));
+                }
+            }
             Command::CopyLink { url } => {
                 if url.len() > 16384 || url.chars().any(char::is_control) {
                     return Err("Invalid link".into());
@@ -1823,6 +1891,37 @@ impl State {
                 self.history.retain(|visit| visit.url != url);
                 if !self.private {
                     effects.push(json!({"type":"remove_history", "url":url}));
+                }
+            }
+            Command::OpenHistoryMany { urls } => {
+                if urls.len() > 100 || self.tabs.len() + urls.len() > MAX_TABS {
+                    return Err("Open at most 100 history pages at a time, within the tab limit".into());
+                }
+                let mut seen = std::collections::HashSet::new();
+                for url in urls {
+                    if !seen.insert(url.clone()) {
+                        continue;
+                    }
+                    if !self.history.iter().any(|visit| visit.url == url) {
+                        return Err("A selected history page no longer exists".into());
+                    }
+                    self.apply(Command::OpenBackground { input: url }, now, effects, suggestions)?;
+                }
+            }
+            Command::RemoveHistoryMany { urls } => {
+                if urls.len() > 10000 || urls.iter().any(|url| url.len() > 16384) {
+                    return Err("History selection exceeds its supported limit".into());
+                }
+                let selected: std::collections::HashSet<_> = urls.iter().map(String::as_str).collect();
+                let removed: Vec<_> = self
+                    .history
+                    .iter()
+                    .filter(|visit| selected.contains(visit.url.as_str()))
+                    .map(|visit| visit.url.clone())
+                    .collect();
+                self.history.retain(|visit| !selected.contains(visit.url.as_str()));
+                if !self.private && !removed.is_empty() {
+                    effects.push(json!({"type":"remove_history_many", "urls":removed}));
                 }
             }
             Command::ClearHistory => {
@@ -3109,10 +3208,17 @@ mod expanded_preferences_tests {
                 .any(|v| v["kind"] == "history")
         );
         s.preferences.history_suggestions = false;
+        let suggestions = s.dispatch(Command::Query { text: "visit".into() }, 3).suggestions;
         assert!(
-            s.dispatch(Command::Query { text: "visit".into() }, 3)
-                .suggestions
-                .is_empty()
+            suggestions
+                .iter()
+                .all(|row| row["kind"] != "history" && row["url"] != "https://visit.example/")
+        );
+        // Hiding visited-page suggestions does not disable the local History command.
+        assert!(
+            suggestions
+                .iter()
+                .any(|row| row["kind"] == "command" && row["action"] == "history")
         );
         assert_eq!(s.history.len(), 1);
     }
@@ -3656,5 +3762,186 @@ mod deferred_tab_presence_tests {
     fn legacy_preferences_enable_overflow_menu_by_default() {
         let prefs: Preferences = serde_json::from_str("{}").unwrap();
         assert!(prefs.show_tab_menu_button);
+    }
+}
+
+#[cfg(test)]
+mod bulk_history_tests {
+    use super::*;
+    #[test]
+    fn link_copy_supports_multiple_urls_without_weakening_calculator_clipboard_limits() {
+        let mut state = populated();
+        let response = state.dispatch(
+            Command::CopyLinks {
+                urls: vec!["https://one.example/".into(), "https://two.example/".into()],
+                markdown: false,
+            },
+            2,
+        );
+        assert!(response.error.is_none());
+        assert_eq!(
+            response.effects[0]["value"],
+            "https://one.example/\nhttps://two.example/"
+        );
+        assert!(
+            state
+                .dispatch(Command::CopyValue { text: "a\nb".into() }, 2)
+                .error
+                .is_some()
+        );
+        let response = state.dispatch(
+            Command::CopyLinks {
+                urls: vec!["https://one.example/".into(), "javascript:alert(1)".into()],
+                markdown: false,
+            },
+            3,
+        );
+        assert!(response.error.is_some());
+        assert!(response.effects.is_empty());
+    }
+    #[test]
+    fn markdown_copy_accepts_long_links_and_escapes_title_and_destination() {
+        let mut state = populated();
+        state.history[0].title = "A [title]".into();
+        let url = state.history[0].url.clone();
+        let response = state.dispatch(
+            Command::CopyLinks {
+                urls: vec![url],
+                markdown: true,
+            },
+            2,
+        );
+        assert!(response.error.is_none());
+        assert_eq!(response.effects[0]["value"], "[A \\[title\\]](https://keep.example/)");
+        let url = format!("https://long.example/{}(end)", "a".repeat(200));
+        let response = state.dispatch(
+            Command::CopyLinks {
+                urls: vec![url],
+                markdown: true,
+            },
+            3,
+        );
+        assert!(response.error.is_none());
+        assert!(response.effects[0]["value"].as_str().unwrap().contains("%28end%29"));
+    }
+    #[test]
+    fn ordinary_action_names_offer_commands_without_classifying_urls_as_actions() {
+        let state = State::default();
+        assert!(
+            state
+                .query("settings")
+                .iter()
+                .any(|row| row["kind"] == "command" && row["action"] == "settings")
+        );
+        assert!(
+            !state
+                .query("https://settings.example/")
+                .iter()
+                .any(|row| row["kind"] == "command")
+        );
+    }
+    fn populated() -> State {
+        let mut state = State::default();
+        for url in ["https://one.example/", "https://two.example/", "https://keep.example/"] {
+            let id = state.active_tab;
+            assert!(
+                state
+                    .dispatch(
+                        Command::EngineUpdate {
+                            id,
+                            url: url.into(),
+                            title: url.into(),
+                            loading: false
+                        },
+                        1
+                    )
+                    .error
+                    .is_none()
+            );
+        }
+        state
+    }
+    #[test]
+    fn bulk_removal_deduplicates_stale_selection_and_keeps_other_collections() {
+        let mut state = populated();
+        let tabs = serde_json::to_value(&state.tabs).unwrap();
+        let response = state.dispatch(
+            Command::RemoveHistoryMany {
+                urls: vec![
+                    "https://one.example/".into(),
+                    "https://one.example/".into(),
+                    "https://two.example/".into(),
+                    "https://stale.example/".into(),
+                ],
+            },
+            2,
+        );
+        assert!(response.error.is_none());
+        assert_eq!(state.history.len(), 1);
+        assert_eq!(state.history[0].url, "https://keep.example/");
+        assert_eq!(response.effects[0]["urls"].as_array().unwrap().len(), 2);
+        assert_eq!(serde_json::to_value(&state.tabs).unwrap(), tabs);
+    }
+    #[test]
+    fn bulk_open_preserves_active_tab_and_stale_selection_is_atomic() {
+        let mut state = populated();
+        let active = state.active_tab;
+        let response = state.dispatch(
+            Command::OpenHistoryMany {
+                urls: vec!["https://one.example/".into(), "https://two.example/".into()],
+            },
+            2,
+        );
+        assert!(response.error.is_none());
+        assert_eq!(state.tabs.len(), 3);
+        assert_eq!(state.active_tab, active);
+        let before = serde_json::to_value(&state).unwrap();
+        let response = state.dispatch(
+            Command::OpenHistoryMany {
+                urls: vec!["https://one.example/".into(), "https://stale.example/".into()],
+            },
+            3,
+        );
+        assert!(response.error.is_some());
+        assert!(response.effects.is_empty());
+        assert_eq!(serde_json::to_value(&state).unwrap(), before);
+        assert!(
+            state
+                .dispatch(
+                    Command::OpenHistoryMany {
+                        urls: vec!["https://one.example/".into(); 101]
+                    },
+                    4
+                )
+                .error
+                .is_some()
+        );
+    }
+    #[test]
+    fn oversized_removal_is_transactional_and_private_removal_has_no_engine_effect() {
+        let mut state = populated();
+        let before = serde_json::to_value(&state).unwrap();
+        assert!(
+            state
+                .dispatch(
+                    Command::RemoveHistoryMany {
+                        urls: vec!["x".repeat(16385)]
+                    },
+                    2
+                )
+                .error
+                .is_some()
+        );
+        assert_eq!(serde_json::to_value(&state).unwrap(), before);
+        state.private = true;
+        let response = state.dispatch(
+            Command::RemoveHistoryMany {
+                urls: vec!["https://one.example/".into()],
+            },
+            3,
+        );
+        assert!(response.error.is_none());
+        assert!(response.effects.is_empty());
+        assert_eq!(state.history.len(), 2);
     }
 }

@@ -7,6 +7,39 @@ Rectangle {
     id: bar
     required property var shell
     property int selectedRow: -1
+    property bool submitWhenReady: false
+    property int pendingMove: 0
+    property bool hasEditedText: false
+    Connections {
+        target: bar.shell
+        function onCommandRefocusRequested(text) {
+            field.text = text;
+            bar.hasEditedText = false;
+            bar.submitWhenReady = false;
+            bar.selectedRow = -1;
+            bar.pendingMove = 0;
+            bar.focusInput();
+            backend.command({type: "query", text: bar.queryText(text)});
+        }
+    }
+    readonly property bool commandsOnly: shell.commandPaletteMode || field.text.trim().startsWith(">")
+    function queryText(value) { return shell.commandPaletteMode && !value.trim().startsWith(">") ? "> " + value : value; }
+    function currentResults() { return backend.suggestionsQuery === queryText(field.text); }
+    readonly property string lookupText: queryText(field.text)
+    readonly property bool resultsCurrent: backend.suggestionsQuery === lookupText
+    function reconcileResults() {
+        if (!currentResults()) return;
+        if (commandsOnly && selectedRow < 0 && backend.suggestions.length > 0) selectedRow = 0;
+        if (pendingMove) {
+            selectedRow = Math.max(-1, Math.min(backend.suggestions.length - 1, selectedRow + pendingMove));
+            pendingMove = 0;
+        }
+        if (submitWhenReady) { submitWhenReady = false; choose(); }
+    }
+    Connections {
+        target: backend
+        function onSuggestionsChanged() { if (bar) bar.reconcileResults(); }
+    }
     objectName: "commandBar"
     implicitHeight: Math.min(480, 112 + results.count * 49)
     radius: 16
@@ -19,12 +52,25 @@ Rectangle {
     border.width: 1
     border.color: "#35ffffff"
     function focusInput() {
-        bar.forceActiveFocus(Qt.ShortcutFocusReason);
-        field.forceActiveFocus(Qt.ShortcutFocusReason);
-        field.selectAll();
+        if (!field.activeFocus) field.forceActiveFocus(Qt.ShortcutFocusReason);
+        if (!hasEditedText) field.selectAll();
     }
     function choose() {
-        let result = backend.suggestions[selectedRow];
+        if (!currentResults()) {
+            if (commandsOnly || selectedRow >= 0 || pendingMove) { submitWhenReady = true; return; }
+            shell.send({type: shell.commandCreatesTab ? "new_tab" : "navigate", input: field.text});
+            shell.panel = "";
+            return;
+        }
+        let result = backend.suggestions[selectedRow >= 0 ? selectedRow : commandsOnly ? 0 : -1];
+        if (result && result.kind === "command") {
+            const action = result.action;
+            shell.panel = "";
+            const target = shell;
+            Qt.callLater(function() { if (target) target.activateShortcut(action); });
+            return;
+        }
+        if (commandsOnly && !result) return;
         if (result && result.kind === "calculation")
             shell.send({
                 type: "copy_value",
@@ -61,7 +107,7 @@ Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 42
                 text: shell.commandText
-                placeholderText: qsTr("Search or enter address")
+                placeholderText: bar.commandsOnly ? qsTr("Search browser commands") : qsTr("Search or enter address")
                 color: "#f1f4f6"
                 placeholderTextColor: "#b4bec7"
                 font.family: kyoFontFamily
@@ -70,14 +116,20 @@ Rectangle {
                 background: Item {}
                 Accessible.name: qsTr("Search tabs, bookmarks, history or the web")
                 onTextEdited: {
+                    bar.hasEditedText = true;
                     selectedRow = -1;
+                    pendingMove = 0;
+                    submitWhenReady = false;
                     backend.command({
                         type: "query",
-                        text: text
+                        text: bar.queryText(text)
                     });
                 }
                 Keys.onReturnPressed: {
-                    if (selectedRow >= 0 && backend.suggestions.length)
+                    if (bar.commandsOnly) {
+                        if (bar.currentResults()) bar.choose();
+                        else bar.submitWhenReady = true;
+                    } else if (selectedRow >= 0 || pendingMove)
                         bar.choose();
                     else {
                         shell.send({
@@ -87,16 +139,22 @@ Rectangle {
                         shell.panel = "";
                     }
                 }
-                Keys.onDownPressed: selectedRow = Math.min(backend.suggestions.length - 1, selectedRow + 1)
-                Keys.onUpPressed: selectedRow = Math.max(-1, selectedRow - 1)
+                Keys.onDownPressed: {
+                    if (bar.currentResults()) selectedRow = Math.min(backend.suggestions.length - 1, selectedRow + 1);
+                    else pendingMove++;
+                }
+                Keys.onUpPressed: {
+                    if (bar.currentResults()) selectedRow = Math.max(-1, selectedRow - 1);
+                    else pendingMove--;
+                }
                 Keys.onEscapePressed: shell.panel = ""
             }
             KyoButton {
                 reducedMotion: shell.look.reduced_motion
                 objectName: "commandGo"
-                text: qsTr("Go")
+                text: bar.commandsOnly ? qsTr("Run") : qsTr("Go")
                 dark: true
-                size: 34
+                size: bar.commandsOnly ? 44 : 34
                 onClicked: bar.choose()
             }
         }
@@ -109,7 +167,7 @@ Rectangle {
             id: results
             Layout.fillWidth: true
             Layout.fillHeight: true
-            model: backend.suggestions
+            model: bar.resultsCurrent ? backend.suggestions : []
             currentIndex: bar.selectedRow
             onCurrentIndexChanged: {
                 if (currentIndex >= 0)
@@ -129,7 +187,7 @@ Rectangle {
                 }
                 contentItem: RowLayout {
                     Image {
-                        source: "icons/" + "dark/" + (resultRow.modelData.kind === "tab" ? "globe" : resultRow.modelData.kind === "bookmark" ? "bookmark" : resultRow.modelData.kind === "calculation" ? "corner-down-left" : "history") + ".svg"
+                        source: "icons/" + "dark/" + (resultRow.modelData.kind === "tab" ? "globe" : resultRow.modelData.kind === "bookmark" ? "bookmark" : resultRow.modelData.kind === "calculation" ? "corner-down-left" : resultRow.modelData.kind === "command" ? "keyboard" : "history") + ".svg"
                         sourceSize.width: 18
                         sourceSize.height: 18
                         Layout.preferredWidth: 24
@@ -160,7 +218,7 @@ Rectangle {
                     }
                     Text {
                         textFormat: Text.PlainText
-                        text: resultRow.modelData.kind === "tab" ? qsTr("Switch to tab") : resultRow.modelData.kind === "calculation" ? qsTr("Copy result") : qsTr("Open")
+                        text: resultRow.modelData.kind === "tab" ? qsTr("Switch to tab") : resultRow.modelData.kind === "calculation" ? qsTr("Copy result") : resultRow.modelData.kind === "command" ? qsTr("Run") : qsTr("Open")
                         color: "#b4bec7"
                         font.family: kyoFontFamily
                         font.pixelSize: 10
@@ -176,7 +234,7 @@ Rectangle {
             Layout.fillWidth: true
             Text {
                 textFormat: Text.PlainText
-                text: qsTr("Tabs, bookmarks & history")
+                text: bar.commandsOnly ? (bar.resultsCurrent && !backend.suggestions.length ? qsTr("No matching commands") : qsTr("Browser commands")) : qsTr("Tabs, bookmarks & history · > commands")
                 color: "#b4bec7"
                 font.family: kyoFontFamily
                 font.pixelSize: 10
@@ -194,7 +252,7 @@ Rectangle {
     Component.onCompleted: {
         backend.command({
             type: "query",
-            text: shell.commandText
+            text: bar.queryText(field.text)
         });
         Qt.callLater(focusInput);
     }

@@ -24,6 +24,7 @@ class ShellBackend final : public QObject {
     Q_PROPERTY(bool shortcutRecording MEMBER m_shortcutRecording NOTIFY shortcutRecordingChanged)
     Q_PROPERTY(QVariantMap icons READ icons NOTIFY iconsChanged)
     Q_PROPERTY(QVariantList suggestions READ suggestions NOTIFY suggestionsChanged)
+    Q_PROPERTY(QString suggestionsQuery READ suggestionsQuery NOTIFY suggestionsChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(bool nativeContent READ nativeContent NOTIFY nativeContentChanged)
     Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
@@ -70,6 +71,7 @@ public:
     QVariantMap icons() const { return m_icons; }
     void iconUpdated(qulonglong id, bool present);
     QVariantList suggestions() const { return m_suggestions; }
+    QString suggestionsQuery() const { return m_suggestionsQuery; }
     QString error() const { return m_error; }
     bool nativeContent() const { return m_nativeContent; }
     void setNativeContent() { m_nativeContent = true; emit nativeContentChanged(); }
@@ -138,6 +140,8 @@ private:
     QVariantMap m_icons;
     qulonglong m_iconRevision { 0 };
     QVariantList m_suggestions;
+    QString m_latestQuery;
+    QString m_suggestionsQuery;
     QString m_error;
     bool m_ready { false };
     bool m_nativeContent { false };
