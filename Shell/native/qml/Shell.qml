@@ -381,6 +381,15 @@ Item {
         visible: sidebarWidth > 0
         clip: true
     }
+    readonly property bool pointerAtRevealEdge: immersive && backend.pointerPosition.y >= 0 && backend.pointerPosition.y < height && (sidebarOnRight ? backend.pointerPosition.x >= width - 24 && backend.pointerPosition.x <= width : backend.pointerPosition.x >= 0 && backend.pointerPosition.x <= 24)
+    readonly property bool pointerNearFloatingSidebar: backend.pointerPosition.y >= -12 && backend.pointerPosition.y <= height + 12 && (sidebarOnRight ? backend.pointerPosition.x >= width - floatingSidebar.width - 32 && backend.pointerPosition.x <= width + 12 : backend.pointerPosition.x >= -12 && backend.pointerPosition.x <= floatingSidebar.width + 32)
+    onPointerAtRevealEdgeChanged: {
+        if (pointerAtRevealEdge && panel === "" && !floatingSidebar.visible) revealDelay.restart();
+    }
+    onPointerNearFloatingSidebarChanged: {
+        if (pointerNearFloatingSidebar) dismissFloatingSidebar.stop();
+        else if (floatingSidebar.opened) dismissFloatingSidebar.restart();
+    }
     MouseArea {
         id: revealEdge
         objectName: "floatingSidebarRevealEdge"
@@ -392,18 +401,18 @@ Item {
         hoverEnabled: true
         acceptedButtons: Qt.NoButton
         onEntered: revealDelay.restart()
-        onExited: revealDelay.stop()
+        onExited: if (!appShell.pointerAtRevealEdge) revealDelay.stop()
     }
     Timer {
         id: revealDelay
-        interval: 100
-        onTriggered: if (revealEdge.containsMouse && appShell.immersive && appShell.panel === "") floatingSidebar.open()
+        interval: 80
+        onTriggered: if ((revealEdge.containsMouse || appShell.pointerAtRevealEdge) && appShell.immersive && appShell.panel === "") floatingSidebar.open()
     }
     Timer {
         id: dismissFloatingSidebar
-        interval: 260
+        interval: 1000
         onTriggered: {
-            if (!floatingHover.hovered && !revealEdge.containsMouse && !backend.chromeMenusOpen)
+            if (!floatingHover.hovered && !appShell.pointerNearFloatingSidebar && !backend.chromeMenusOpen)
                 floatingSidebar.close();
             else if (!floatingHover.hovered)
                 restart();
@@ -450,8 +459,18 @@ Item {
         }
         onOpened: dismissFloatingSidebar.restart()
         onClosed: dismissFloatingSidebar.stop()
-        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: appShell.look.reduced_motion ? 0 : 100 } }
-        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: appShell.look.reduced_motion ? 0 : 80 } }
+        enter: Transition {
+            ParallelAnimation {
+                NumberAnimation { property: "x"; from: appShell.sidebarOnRight ? appShell.width : -floatingSidebar.width; to: appShell.sidebarOnRight ? appShell.width - floatingSidebar.width - 8 : 8; duration: appShell.look.reduced_motion ? 0 : 180; easing.type: Easing.OutCubic }
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: appShell.look.reduced_motion ? 0 : 120 }
+            }
+        }
+        exit: Transition {
+            ParallelAnimation {
+                NumberAnimation { property: "x"; to: appShell.sidebarOnRight ? appShell.width : -floatingSidebar.width; duration: appShell.look.reduced_motion ? 0 : 160; easing.type: Easing.InOutCubic }
+                NumberAnimation { property: "opacity"; from: 1; to: 0; duration: appShell.look.reduced_motion ? 0 : 140 }
+            }
+        }
     }
     onImmersiveChanged: if (!immersive) floatingSidebar.close()
     MouseArea {

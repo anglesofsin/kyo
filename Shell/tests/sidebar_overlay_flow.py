@@ -110,7 +110,7 @@ try:
             raise AssertionError('New tab did not reach the typed address')
         capture('06-new-page-from-command')
 
-        (args.output / 'result.json').write_text(json.dumps({'checks': ['settings preserves original page', 'address command overlay', 'same-window navigation', 'no blank/home URL observed during address navigation'], 'observed_urls': seen, 'limitations': 'CPU/software Xvfb; screenshots require visual review, not GPU proof'}, indent=2))
+        (args.output / 'result.json').write_text(json.dumps({'checks': ['settings preserves original page', 'address command overlay', 'same-window navigation', 'Ctrl+T focuses input without creating an empty tab', 'submission creates exactly one target tab', 'no blank/home URL observed during address navigation'], 'observed_urls': seen, 'limitations': 'CPU/software Xvfb; screenshots require visual review, not GPU proof'}, indent=2))
         print('Sidebar/panel/navigation flow passed')
 finally:
     if session:

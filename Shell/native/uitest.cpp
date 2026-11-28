@@ -130,13 +130,26 @@ private slots:
         QVERIFY(!root->property("horizontalTabs").toBool());
         QTRY_COMPARE(page->geometry().y(), 6);
         QTRY_VERIFY(page->isVisible());
-        QTest::mouseMove(&shell.quick(), QPoint(2, 200));
+        // Exercise the native-page pointer bridge outside the six-pixel QML edge.
+        shell.backend().setPointerPosition(QPoint(18, 200));
         auto* popup = root->findChild<QObject*>("floatingSidebarPopup");
         QVERIFY(popup);
         QTRY_VERIFY(popup->property("visible").toBool());
         QVERIFY(page->isVisible());
         QCOMPARE(page->geometry().y(), 6);
         QVERIFY(root->property("panel").toString().isEmpty());
+        shell.backend().setPointerPosition(QPoint(600, 200));
+        QTest::qWait(350);
+        QVERIFY(popup->property("visible").toBool());
+        // Returning through the tolerance area cancels dismissal.
+        shell.backend().setPointerPosition(QPoint(40, 200));
+        QTest::qWait(1100);
+        QVERIFY(popup->property("visible").toBool());
+        QTest::mouseMove(&shell.quick(), QPoint(700, 200));
+        shell.backend().setPointerPosition(QPoint(700, 200));
+        QTRY_VERIFY_WITH_TIMEOUT(!popup->property("visible").toBool(), 2500);
+        shell.backend().setPointerPosition(QPoint(18, 200));
+        QTRY_VERIFY(popup->property("visible").toBool());
         QMetaObject::invokeMethod(popup, "close");
         QTRY_VERIFY(!popup->property("visible").toBool());
         QVERIFY(page->isVisible());

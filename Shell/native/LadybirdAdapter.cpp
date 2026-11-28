@@ -19,6 +19,7 @@
 #include <QApplication>
 #include <QBuffer>
 #include <QClipboard>
+#include <QCursor>
 #include <QCheckBox>
 #include <QUrl>
 #include <QDir>
@@ -87,6 +88,15 @@ KyoAdapter::KyoAdapter(BrowserWindow& window)
     }
     m_shell = new ShellView(binary, privateMode ? QString() : directory + "/" + name + ".json", privateMode, &window);
     connect(&m_shell->backend(), &ShellBackend::effect, this, &KyoAdapter::execute);
+    auto* edgePointerTimer = new QTimer(this);
+    edgePointerTimer->setInterval(50);
+    connect(edgePointerTimer, &QTimer::timeout, this, [this] {
+        if (!m_window.isVisible() || m_window.isMinimized()) return;
+        auto preferences = m_shell->backend().state().value("preferences").toMap();
+        if (preferences.value("sidebar_visible", true).toBool() && !m_shell->backend().preview()) return;
+        m_shell->backend().setPointerPosition(m_shell->mapFromGlobal(QCursor::pos()));
+    });
+    edgePointerTimer->start();
     connect(m_shell, &ShellView::nativeBackdropRequested, this, [this](qulonglong token) {
         QList<QPointer<Tab>> pages;
         if (m_splitViews.isEmpty()) {
@@ -723,6 +733,14 @@ void KyoAdapter::metadataChanged(Tab& t, bool immediate)
                 displayUrl = "about:newtab";
         }
     }
+    auto requestedUrl = t.property("kyoRequestedUrl").toString();
+    if (!requestedUrl.isEmpty()) {
+        // A newly allocated browsing context begins at about:blank. It is not
+        // a user navigation and must never overwrite the requested shell URL.
+        if (displayUrl == "about:blank" || displayUrl == "about:newtab" || displayUrl == "about:welcome")
+            return;
+        t.setProperty("kyoRequestedUrl", QVariant {});
+    }
     if (displayUrl == "about:newtab")
         m_shell->setTabIcon(id, {});
     m_metadataUpdates.insert(id, { { "type", "engine_update" }, { "id", QVariant::fromValue(id) }, { "url", displayUrl }, { "title", displayUrl == "about:newtab" ? tr("New Tab") : t.title().left(512) }, { "loading", t.is_loading() } });
@@ -953,6 +971,9 @@ void KyoAdapter::execute(QVariantMap const& effect)
         }
         auto& t = pending ? *pending : m_window.create_new_tab(background ? Web::HTML::ActivateTab::No : Web::HTML::ActivateTab::Yes, BrowserWindow::TabLocation::end());
         if (!pending) {
+            auto targetUrl = effect.value("url").toString();
+            if (targetUrl.startsWith("https://") || targetUrl.startsWith("http://"))
+                t.setProperty("kyoRequestedUrl", targetUrl);
             bool restored = false;
             for (auto const& record : m_shell->backend().state().value("tabs").toList()) {
                 auto info = record.toMap();
@@ -983,8 +1004,11 @@ void KyoAdapter::execute(QVariantMap const& effect)
         m_metadataUpdates.remove(id);
         m_shell->setTabIcon(id, {});
         if (auto* t = tab(id)) {
+            auto targetUrl = effect.value("url").toString();
+            if (targetUrl.startsWith("https://") || targetUrl.startsWith("http://"))
+                t->setProperty("kyoRequestedUrl", targetUrl);
             t->ensure_loaded();
-            t->navigate(parsedURL(effect.value("url").toString()));
+            t->navigate(parsedURL(targetUrl));
         }
     } else if (type == "activate") {
         auto ids = m_shell->backend().state().value("split").toList();
