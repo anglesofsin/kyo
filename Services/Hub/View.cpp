@@ -824,7 +824,7 @@ namespace Hub {
 bool View::kyo_request_sleep()
 {
     auto reason = WebView::ViewImplementation::DiscardReason::Inactivity;
-    if (!may_be_discarded(reason, Duration::from_seconds(0), MonotonicTime::now()))
+    if (!may_be_discarded(reason, AK::Duration::from_seconds(0), MonotonicTime::now()))
         return false;
     request_discard(reason);
     return true;

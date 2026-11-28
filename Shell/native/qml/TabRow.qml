@@ -273,10 +273,6 @@ Item {
         type: "select_tab",
         id: row.tab.id
     })
-    Keys.onSpacePressed: shell.send({
-        type: "select_tab",
-        id: row.tab.id
-    })
     Keys.onMenuPressed: menu.popup()
     Keys.onDeletePressed: shell.send({
         type: "request_close",
